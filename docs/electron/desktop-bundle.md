@@ -117,6 +117,37 @@ agent bundle 完整重建两次（实测每次约 258s），同时让 `--skip-pr
 Windows 的 `signing with signtool.exe` 日志——那行在证书检查之前就已打印，Windows 上本来就因
 缺少证书而跳过签名。需要真正签名时由发布流水线覆盖该变量并配置证书。
 
+## prepare:agent-bundle 内容哈希缓存
+
+`prepare:agent-bundle`（`packages/desktop/scripts/prepare-agent-node-bundle.mjs`）过去每次都完整
+重建 agent 运行时：17 次 pnpm/tsc 依赖构建 + esbuild 产出 `zcode.cjs` + 8 个官方插件 runtime
+构建，再把整棵 `bundled-agents/<key>/glm/` 删除重拷，实测约 258s。
+
+现在由 `packages/desktop/scripts/agent-bundle-cache.mjs` 做内容哈希缓存：对下列输入算一次 sha256
+指纹，命中且产物齐全就整步跳过，否则重建。
+
+- **缓存键**：`process.versions.node` + `AGENT_BUNDLE_ENV_NAMES`（`ZCODE_ENV`、`NODE_ENV`、
+  `ZCODE_TARGET_OS`、`ZCODE_TARGET_ARCH`、`ZCODE_BOOTSTRAP_WITH_REMOTE`、`ZCODE_E2E_COVERAGE`、
+  `ZCODE_CUA_HELPER_BUILD_ID`、`ZCODE_DESKTOP_AGENT_BUILD_MODE`、`ZCODE_CUA_DEV_MODE` 的
+  set/unset + 值）+ `AGENT_BUNDLE_INPUT_ROOTS` 下所有源文件的相对路径与字节。
+- **输入范围**：`apps/zcode-cli/packages`（递归，排除 `dist`/`node_modules`/`.turbo`/`coverage`/
+  `.venv`/`__pycache__`）、`apps/zcode-cli` 的 `package.json`/锁文件/`turbo.json`、被内联进
+  `zcode.cjs` 的 `packages/shared/src`、`packages/provider`、`packages/provider-node`、
+  `packages/model-option-map`、`config/provider/*.json`、相关构建/staging 脚本、`THIRD-PARTY-NOTICES.md`、
+  `third-party/inventory.json`、`patches`、根锁文件与存在的 `.env*`。
+- **命中要求产物齐全**：`apps/zcode-cli/packages/cli/dist/zcode.cjs`、`glm/zcode.cjs`、
+  `glm/.node-bundle-meta.json`、`glm/provider/zcode-builtin.json`、技能包与各官方插件的
+  `requiredRuntimePaths`/`requiredSeedPaths`（由脚本里的官方插件清单直接派生）。
+- **stamp 位置**：`packages/desktop/.cache/agent-bundle/<platformKey>/stamp.json`（已被 `.cache`
+  忽略）；跨进程写锁复用 `ensure-e2e-desktop-build.mjs`，构建前先删 stamp，产物校验通过后才原子写。
+- **日志**：命中打印 `[prepare:agent-bundle][cache] hit <hash12> (skip)`，未命中打印 `miss <hash12>`。
+- **维护契约**：新增任何影响 `zcode.cjs` 或官方插件 runtime 的输入路径/环境变量时，必须同步加入
+  `AGENT_BUNDLE_INPUT_ROOTS` / `AGENT_BUNDLE_ENV_NAMES`，否则可能命中过期产物。逃生阀：
+  `ZCODE_FORCE_PREPARE_AGENT_BUNDLE=1` 强制重建。
+
+与 `--skip-prepare` 的区别：`--skip-prepare` 无条件跳过整个 prepare（假设外部已准备好产物）；
+本缓存是幂等的，输入未变才跳过，输入变化仍会自动重建。
+
 ## 生产产物安全收口
 
 - `packages/desktop/scripts/run-production-build.mjs` 必须为 `tsup` 和 `vite build` 显式注入

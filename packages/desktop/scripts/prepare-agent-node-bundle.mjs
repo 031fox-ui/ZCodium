@@ -18,6 +18,7 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { runCommand } from "../../../scripts/spawn-command.mjs";
 import { stageAgentBundle } from "./stage-agent-bundle.mjs";
+import { ensureAgentBundleBuild } from "./agent-bundle-cache.mjs";
 import {
   isSharpRequiredByComputerUse,
   stageSharpIntoBundledAgents,
@@ -486,16 +487,50 @@ function stageKoffiForCuaPlugin() {
   );
 }
 
+// 缓存命中所需的产物清单：任一缺失都必须重建，避免把上次失败/被删的 staging 结果
+// 误判为可用。路径由上面的官方插件清单与技能包清单直接派生，不另维护一份。
+function collectAgentBundleRequiredOutputs() {
+  const outputs = [
+    cliBundlePath,
+    resolve(glmDir, "zcode.cjs"),
+    resolve(glmDir, ".node-bundle-meta.json"),
+    resolve(glmDir, "provider", "zcode-builtin.json"),
+  ];
+  for (const plugin of officialPluginPackages) {
+    const stagedRoot = resolve(glmDir, plugin.stagedPath);
+    for (const runtimePath of plugin.requiredRuntimePaths ?? []) {
+      outputs.push(resolve(stagedRoot, runtimePath));
+    }
+    for (const seedPath of plugin.requiredSeedPaths ?? []) {
+      outputs.push(resolve(stagedRoot, seedPath));
+    }
+  }
+  for (const requiredPath of bundledSkillPack.requiredPaths ?? []) {
+    outputs.push(resolve(glmDir, bundledSkillPack.stagedPath, requiredPath));
+  }
+  return outputs;
+}
+
 // 修复原因：Electron 生产包只带 resources/glm/zcode.cjs 时，app-server 进程的
 // __dirname 附近没有官方插件目录，启动时 seed 找不到 source，用户侧不会自动得到内置插件。
 // 这里把官方插件按 bootstrap 的 rootCandidates 期望放到 glm/packages/*-plugin，
 // 让 Electron Node 运行 zcode.cjs 时复用同一套 filesystem seed 逻辑。
 // browser-use runtime 的声明生成依赖 @zcode/core/dist。CI 干净检出没有该产物，
 // 必须先构建 CLI 依赖，再构建官方插件；开发机残留的 dist 曾掩盖这个顺序问题。
-buildCliBundle();
-buildOfficialPluginRuntimes();
-stageBundle();
-stageOfficialPlugins();
-stageBundledSkillPack();
-stageKoffiForCuaPlugin();
-stageSharpForNodeReplPlugin();
+//
+// 用内容哈希缓存包裹整段流水线：agent 源码/官方插件/provider 配置/锁文件/关键 env 未变
+// 且上次产物完整时直接跳过（约省 258s）；任一变则重建。
+ensureAgentBundleBuild({
+  platformKey,
+  repoRoot,
+  requiredOutputs: collectAgentBundleRequiredOutputs(),
+  build: () => {
+    buildCliBundle();
+    buildOfficialPluginRuntimes();
+    stageBundle();
+    stageOfficialPlugins();
+    stageBundledSkillPack();
+    stageKoffiForCuaPlugin();
+    stageSharpForNodeReplPlugin();
+  },
+});
