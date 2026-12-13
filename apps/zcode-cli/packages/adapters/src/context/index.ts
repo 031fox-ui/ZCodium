@@ -6,6 +6,7 @@ import { readFile, stat } from "node:fs/promises";
 import { arch, homedir, release } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { formatLocalIsoDate } from "@zcode/contracts";
+import { USER_INSTRUCTIONS_MAX_BYTES } from "@zcode/shared";
 import type {
   ContextSourceDiagnostic,
   ContextSourcePort,
@@ -22,7 +23,8 @@ import type {
 import { resolveGitSnapshot } from "./git-snapshot.js";
 
 const DEFAULT_PRIORITY_FILES = ["AGENTS.md"];
-const DEFAULT_MAX_BYTES = 100 * 1024;
+// 与设置页服务端校验共用同一常量，两侧改动必须同步。
+const DEFAULT_MAX_BYTES = USER_INSTRUCTIONS_MAX_BYTES;
 
 export interface NodeContextSourceAdapterOptions {
   env?: NodeJS.ProcessEnv;

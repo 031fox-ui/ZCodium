@@ -934,7 +934,7 @@ describe("desktopRuntimeEnv runtime identity", () => {
   });
 
   it("e2e 可通过环境变量隔离应用名和 Electron 数据目录", async () => {
-    process.env["ZCODE_DESKTOP_APPLICATION_NAME"] = "ZCode E2E";
+    process.env["ZCODE_DESKTOP_APPLICATION_NAME"] = "ZCodium E2E";
     process.env["ZCODE_DESKTOP_HOME_DIR"] = "/tmp/zcode-e2e/home";
     process.env["ZCODE_DESKTOP_USER_DATA_DIR"] = "/tmp/zcode-e2e/user-data";
     process.env["ZCODE_DESKTOP_SESSION_DATA_DIR"] = "/tmp/zcode-e2e/session-data";
@@ -942,7 +942,7 @@ describe("desktopRuntimeEnv runtime identity", () => {
     const { runtimeApplicationName, runtimeHomePath, runtimeSessionDataPath, runtimeUserDataPath } =
       await import("../src/main/desktopRuntimeEnv.js");
 
-    expect(runtimeApplicationName).toBe("ZCode E2E");
+    expect(runtimeApplicationName).toBe("ZCodium E2E");
     expect(runtimeHomePath).toBe("/tmp/zcode-e2e/home");
     expect(runtimeUserDataPath).toBe("/tmp/zcode-e2e/user-data");
     expect(runtimeSessionDataPath).toBe("/tmp/zcode-e2e/session-data");
@@ -959,13 +959,13 @@ describe("desktopRuntimeEnv runtime identity", () => {
     } = await import("../src/main/desktopRuntimeEnv.js");
 
     expect(isPreviewPackagedRuntime).toBe(true);
-    expect(runtimeApplicationName).toBe("ZCode Preview");
+    expect(runtimeApplicationName).toBe("ZCodium Preview");
     // Bugfix：这两条路径由实现用宿主 path.join 从 app.getPath("appData") 拼出，
-    // Windows 上是 `\mock\appData\ZCode Preview`，写死 POSIX 字面量必然失败。
+    // Windows 上是 `\mock\appData\ZCodium Preview`，写死 POSIX 字面量必然失败。
     // 用例要断言的是「Preview 单独占一个 Electron 数据目录」的目录结构，与分隔符无关，
     // 所以用同样的 join 表达；在 POSIX 上是恒等变换。
-    expect(runtimeUserDataPath).toBe(join("/mock/appData", "ZCode Preview"));
-    expect(runtimeSessionDataPath).toBe(join("/mock/appData", "ZCode Preview", "session"));
+    expect(runtimeUserDataPath).toBe(join("/mock/appData", "ZCodium Preview"));
+    expect(runtimeSessionDataPath).toBe(join("/mock/appData", "ZCodium Preview", "session"));
   });
 
   it("e2e 可保留 Chromedriver 注入的 Electron userData 目录", async () => {

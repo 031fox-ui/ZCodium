@@ -73,15 +73,6 @@ vi.mock("@/components/ui/toast.js", () => ({
   dismissToast: captured.dismissToast,
 }));
 
-vi.mock("@/feedback/feedbackStore.js", () => ({
-  useFeedbackStore: (
-    selector: (state: {
-      openSubmit: (draft?: unknown) => void;
-      openFeatureRequest: () => void;
-    }) => unknown,
-  ) => selector({ openSubmit: vi.fn(), openFeatureRequest: vi.fn() }),
-}));
-
 vi.mock("@/hooks/useDesktopUpdateMenu.js", () => ({
   useDesktopUpdateMenu: (isDesktop: boolean) => ({
     ...captured.updateMenu,
@@ -115,7 +106,7 @@ describe("WorkspaceHelpMenuButton", () => {
     return renderToStaticMarkup(createElement(WorkspaceHelpMenuButton, { isDesktop }));
   }
 
-  it("桌面和 Web 的漏洞入口紧跟问题上报，打开配置地址；缺失时隐藏", async () => {
+  it("桌面和 Web 的漏洞入口位于菜单首项，打开配置地址；缺失时隐藏", async () => {
     for (const desktop of [true, false]) {
       captured.zsrcUrl = "https://security.example.test/report";
       captured.openExternal.mockClear();
@@ -124,8 +115,7 @@ describe("WorkspaceHelpMenuButton", () => {
         const index = captured.menuItems.findIndex(
           (item) => item.label === "workspaceHeader.help.reportVulnerability",
         );
-        expect(index).toBeGreaterThan(0);
-        expect(captured.menuItems[index - 1]?.label).toBe("workspaceHeader.help.issueReport");
+        expect(index).toBe(0);
         await captured.menuItems[index]?.onSelect?.();
         expect(captured.openExternal).toHaveBeenCalledExactlyOnceWith(captured.zsrcUrl);
       } finally {
@@ -250,37 +240,59 @@ describe("WorkspaceHelpMenuButton", () => {
     }
   });
 
-  it("桌面两组一条分隔线，导出日志位于桌面组首项，Web 仅帮助组", async () => {
+  it("分割线仅在第一组存在可见项时渲染，避免孤立分割线", async () => {
+    // 漏洞项可见：桌面端两组之间一条分隔线，Web 无分隔线。
+    captured.zsrcUrl = "https://security.example.test/report";
+    try {
+      for (const desktop of [true, false]) {
+        const html = await render(desktop);
+        expect(captured.menuItems.map((item) => item.label)).toEqual([
+          "workspaceHeader.help.reportVulnerability",
+          ...(desktop
+            ? [
+                "titleBar.menu.help.exportLogs",
+                "titleBar.menu.help.resourceManager",
+                "titleBar.menu.help.checkForUpdates",
+                "titleBar.menu.help.about",
+              ]
+            : []),
+        ]);
+        expect((html.match(/<hr/g) ?? []).length).toBe(desktop ? 1 : 0);
+      }
+    } finally {
+      captured.zsrcUrl = null;
+    }
+
+    // 漏洞项缺失：第一组为空，桌面端也不渲染分隔线，不出现孤立分割线。
     for (const desktop of [true, false]) {
       const html = await render(desktop);
-      expect(captured.menuItems.map((item) => item.label)).toEqual([
-        "workspaceHeader.help.docs",
-        "workspaceHeader.help.community",
-        "workspaceHeader.help.issueReport",
-        "workspaceHeader.help.productRequest",
-        ...(desktop
+      expect(captured.menuItems.map((item) => item.label)).toEqual(
+        desktop
           ? [
               "titleBar.menu.help.exportLogs",
               "titleBar.menu.help.resourceManager",
               "titleBar.menu.help.checkForUpdates",
               "titleBar.menu.help.about",
             ]
-          : []),
-      ]);
-      expect((html.match(/<hr/g) ?? []).length).toBe(desktop ? 1 : 0);
+          : [],
+      );
+      expect((html.match(/<hr/g) ?? []).length).toBe(0);
     }
   });
 
-  it("桌面端与 Web 端都保留原有帮助项", async () => {
-    for (const isDesktop of [true, false]) {
+  it("产品文档、用户社群、问题上报、给产品提需求已隐藏，桌面与 Web 均不渲染", async () => {
+    for (const isDesktop of [true, false, undefined]) {
       const html = await render(isDesktop);
       for (const id of [
+        "workspaceHeader.help.docs",
+        "workspaceHeader.help.community",
         "workspaceHeader.help.issueReport",
         "workspaceHeader.help.productRequest",
-        "workspaceHeader.help.community",
-        "workspaceHeader.help.docs",
       ]) {
-        expect(html).toContain(id);
+        expect(html).not.toContain(id);
+        expect(
+          captured.menuItems.some((item) => item.label === id),
+        ).toBe(false);
       }
     }
   });

@@ -3,8 +3,9 @@ import type { Locale } from "@zcode/shared";
 import { TID_LOCALE_TOGGLE } from "@zcode/shared";
 import { useZCodeIntl } from "./IntlProvider.js";
 
-const LOCALE_CYCLE: Locale[] = ["zh-CN", "en-US", "fa-IR"];
+const LOCALE_CYCLE: Locale[] = ["zh-CN", "en-US"];
 
+// fa-IR 已从切换循环隐藏；标签保留仅满足 Record<Locale, string> 类型，不会渲染。
 const LOCALE_LABELS: Record<Locale, string> = {
   "zh-CN": "中",
   "en-US": "En",

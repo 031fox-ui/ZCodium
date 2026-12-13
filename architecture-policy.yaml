@@ -1070,3 +1070,9 @@ exceptions:
       - packages/shared/src/subagent-profile.ts
       - packages/shared/src/subagent-profile-parser.ts
     reason: 已准入的存量文件为插件 agent 的 permissionMode 只能收紧（ZP-20261028-13）增加进程内 profile 标记字段并更新注释；跨进程 schema 与解析行为不变，接管 shared 目录不在本次范围内。
+  - id: personalization-settings-new-files
+    rule: unmanaged-new-file
+    paths:
+      - packages/shared/src/userInstructions.ts
+      - packages/ui/src/settings/PersonalizationSection.tsx
+    reason: 「个性化」设置新增的两个文件：shared 侧仅承载用户指令字节上限常量（与 CLI adapter 共用同一数值），ui 侧为设置页的一个分区组件，读写经 ISettingService 落到 ~/.zcodium/AGENTS.md；边界与签名未变，接管 shared 与 ui 整个目录需要单独的模块边界重构，不在本次范围内。

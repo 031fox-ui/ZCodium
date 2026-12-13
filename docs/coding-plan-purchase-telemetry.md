@@ -2,6 +2,11 @@
 
 日期：2026-06-25
 
+> **状态：已废弃（2026-12）**。平台遥测出口已整体移除（见 `packages/ui/specs/no-telemetry.md`，
+> 提交 `9336fe5e`），购买/升级入口也已删除（`openCodingPlanUpgrade` 恒返回 false），
+> 本文记录的 `purchase_pay_ck` / `purchase_result` / `coding_plan_upgrade_ck` 链路与
+> 依赖它的 e2e 均不再存在。保留本文仅作历史设计记录。
+
 ## 目标
 
 Coding Plan 购买主链路补充两个最小埋点：
@@ -168,10 +173,12 @@ Web fallback 当前是 no-op，Desktop 会自动补齐 `device_mid`、`app_versi
 - 团队订单 `order_no` 有值，个人链路 `biz_id` 有值，互不混用。
 - 上报失败只记录 warn，不影响 UI 和支付状态。
 
-## 2026-09-09 验证记录
+## 2026-09-09 验证记录（历史）
+
+> 下表中的 spec 与入口随后均已删除，仅记录当时的验证结论。
 
 - 32 个相关单测通过，覆盖入口字段、重渲染不重复、再次点击、上报异常不阻塞。
-- `coding-plan-upgrade-webview-refresh-provider.test.ts` 的 BigModel / Z.ai 两例通过。
+- `coding-plan-upgrade-webview-refresh-provider.test.ts`（已删除）的 BigModel / Z.ai 两例通过。
   在 App `net.fetch` 边界捕获请求，校验入口一次、同漏斗上下文、刷新不新增；网关响应为 mock，
   不等同于生产网关收包成功。报告运行 ID：`desktop-e2e-20260909-083415-672`。
 - CUA 在开发版点击 Start Plan 升级，官网购买页正常打开。

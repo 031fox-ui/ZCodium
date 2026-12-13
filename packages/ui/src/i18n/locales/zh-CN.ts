@@ -2550,6 +2550,20 @@ const zhCN: Record<string, string> = {
   "settings.nativeSearchEnhancements": "增强 Find 和 Grep",
   "settings.nativeSearchEnhancementsDescription":
     "在新建会话或应用重启后恢复的会话中使用增强 Find 和 Grep。当前会话保持现有设置；Windows 的 Find 保持不变。",
+  "settings.personalization.title": "个性化",
+  "settings.personalization.description":
+    "添加自定义指令来个性化 Agent 的回复，指令会应用到你本机 Agent 的后续会话；远程设备需单独配置。",
+  "settings.personalization.placeholder": "添加自定义指令…",
+  "settings.personalization.editorLabel": "个性化指令编辑器",
+  "settings.personalization.saved": "已保存，新会话生效",
+  "settings.personalization.saveFailed": "保存失败，请查看日志",
+  "settings.personalization.loadFailed": "读取个性化指令失败，请查看日志",
+  "settings.personalization.localOnly":
+    "个性化指令仅支持在本地桌面端设置，请前往本地桌面端的“个性化”设置。",
+  "settings.personalization.unsaved": "有未保存的修改",
+  "settings.personalization.sizeCount": "{used} / {limit}",
+  "settings.personalization.sizeOverLimit":
+    "内容超出 Agent 读取上限 100 KB，超出部分不会生效；请精简后再保存。",
   "settings.memory": "记忆",
   "settings.memory.workspaceMemory": "工作区记忆",
   "settings.memoryDescription":
@@ -7376,7 +7390,6 @@ const zhCN: Record<string, string> = {
   "orcaRouter.title": "OrcaRouter",
   "settings.dataBaseDirImport": "导入旧数据",
   "settings.dataBaseDirImportHint": "从旧版数据目录复制数据并重启应用（当前数据目录会先整体备份）",
-  "settings.locale.fa-IR": "فارسی",
   "settings.modelProvider.balance.error": "余额查询失败，请稍后重试。",
   "settings.modelProvider.balance.notConfigured": "填写 API Key 后即可查询余额。",
   "settings.modelProvider.balance.refresh": "刷新余额",
@@ -7400,7 +7413,6 @@ const zhCN: Record<string, string> = {
   "settings.officialServicesTitle": "Z.AI 服务",
   "settings.plugins.store.officialMarketplaceDisabled":
     "Z.AI 官方插件市场已关闭。可在“设置 → Z.AI 服务”中打开“Z.AI 插件市场与 CDN”。",
-  "sidebar.settings.locale.fa-IR": "فارسی",
   "webRemoteControl.botChannel.astrbot.description": "通过 AstrBot 打开的聊天平台访问这个工作区。",
   "webRemoteControl.botChannel.astrbot.title": "AstrBot",
   "zcode.error.providerBusiness.3007": "请求被网关安全校验拒绝，请稍后重试或联系支持。",

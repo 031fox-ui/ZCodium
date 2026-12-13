@@ -1,7 +1,6 @@
 /* eslint-disable max-lines -- Electron Builder config keeps related packaging hooks together so build order stays explicit. */
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { readdir, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import { HELPER_APP_NAME } from "@zcode/zcode-cua/broker/helperConstants";
@@ -15,7 +14,7 @@ import {
   resolvePackagedNodePtyPrebuildPath,
   restoreTargetNodePtyPrebuild,
 } from "./scripts/node-pty-package-assets.mjs";
-import { cleanupPackagedSourcemaps } from "./scripts/packaged-sourcemap-cleanup.mjs";
+import { optimizePackagedAsar } from "./scripts/packaged-asar-optimize.mjs";
 import { pruneIncompatiblePlatformPackages } from "./scripts/packaged-platform-dependency-prune.mjs";
 import { getTargetPlatform } from "./scripts/target-platform.mjs";
 import {
@@ -229,7 +228,7 @@ if (
   !macSigningIdentity
 ) {
   throw new Error(
-    "ZCode Preview macOS packaging requires APPLE_SIGNING_IDENTITY or CSC_NAME when ZCODE_ENABLE_MAC_SIGN=1",
+    "ZCodium Preview macOS packaging requires APPLE_SIGNING_IDENTITY or CSC_NAME when ZCODE_ENABLE_MAC_SIGN=1",
   );
 }
 
@@ -353,81 +352,46 @@ function resolveMissingRuntimeModules(appAsarPath) {
   });
 }
 
-async function injectHoistedRuntimeModulesIntoAsar(context) {
-  const appAsarPath = resolveAppAsarPath(context);
-  if (!existsSync(appAsarPath)) {
-    throw new Error(`打包产物缺少 app.asar: ${appAsarPath}`);
-  }
+/**
+ * 把缺失的 hoisted 运行时模块写进已解包的 staging 目录。
+ *
+ * pnpm hoisted 布局下，electron-builder 可能把主包打进 app.asar，
+ * 却漏掉它解析时还要去根 node_modules 找的运行时依赖。历史上 require-in-the-middle
+ * 漏过 module-details-from-path、@fiahfy/icns 漏过 pngjs，最终都会在已安装应用里触发
+ * Cannot find module 并让主进程启动直接崩溃。这里按 package.json 递归补齐依赖闭包，
+ * 避免每次只补一个缺失包、上线后再暴露下一个子依赖。
+ */
+function copyMissingRuntimeModulesIntoStaging(stagingDir, missingRuntimeModules) {
+  const stagingNodeModulesDir = resolve(stagingDir, "node_modules");
+  mkdirSync(stagingNodeModulesDir, { recursive: true });
 
-  const missingRuntimeModules = runTimedSync("afterPack:scan-missing-runtime-modules", () =>
-    resolveMissingRuntimeModules(appAsarPath),
-  );
-  if (missingRuntimeModules.length === 0) {
-    // 之前 afterPack 每次都完整 extract/pack app.asar，即使运行时依赖已经齐全也会重复重写。
-    // 这会把每次打包固定拉长十几秒到几十秒。先做缺失扫描，只有真的缺包才执行重写流程。
-    console.log("[afterPack] runtime modules already complete, skip app.asar rewrite");
-    return;
-  }
-  console.log(`[afterPack] missing runtime modules count=${missingRuntimeModules.length}`);
+  for (const runtimeModule of missingRuntimeModules) {
+    const { moduleName, sourceModulePath } = runtimeModule;
+    const targetModulePath = resolve(stagingNodeModulesDir, moduleName);
 
-  // CI 会把 TMPDIR 指到项目内 .tmp，GitLab get_sources/clean 可能在脚本启动前清掉该目录。
-  // afterPack 里重写 app.asar 同样依赖 mkdtempSync，必须自己兜底创建父目录，避免后续签名阶段只看到 .app 消失。
-  mkdirSync(tmpdir(), { recursive: true });
-  const stagingDir = mkdtempSync(resolve(tmpdir(), "zcode-app-asar-"));
-  try {
-    runTimedSync("afterPack:asar-extract", () =>
-      runAsarCommand(["extract", appAsarPath, stagingDir]),
-    );
+    if (!sourceModulePath) {
+      throw new Error(
+        `未找到运行时依赖 ${moduleName}，已搜索: ${runtimeModuleLookupRoots
+          .map((lookupRoot) => resolve(lookupRoot, "node_modules", moduleName))
+          .join(", ")}`,
+      );
+    }
 
-    const stagingNodeModulesDir = resolve(stagingDir, "node_modules");
-    mkdirSync(stagingNodeModulesDir, { recursive: true });
-
-    runTimedSync("afterPack:copy-runtime-modules", () => {
-      for (const runtimeModule of missingRuntimeModules) {
-        const { moduleName, sourceModulePath } = runtimeModule;
-        const targetModulePath = resolve(stagingNodeModulesDir, moduleName);
-
-        if (!sourceModulePath) {
-          throw new Error(
-            `未找到运行时依赖 ${moduleName}，已搜索: ${runtimeModuleLookupRoots
-              .map((lookupRoot) => resolve(lookupRoot, "node_modules", moduleName))
-              .join(", ")}`,
-          );
-        }
-
-        // pnpm hoisted 布局下，electron-builder 可能把主包打进 app.asar，
-        // 却漏掉它解析时还要去根 node_modules 找的运行时依赖。
-        // 之前 require-in-the-middle 漏过 module-details-from-path，这次 @fiahfy/icns 又漏了 pngjs，
-        // 最终都会在已安装应用里触发 Cannot find module 并让主进程启动直接崩溃。
-        // 这里按 package.json 递归补齐依赖闭包，避免每次只补一个缺失包、上线后再暴露下一个子依赖。
-        // 只靠 package.json 显式依赖、本包 node_modules 镜像、files include 都没让它稳定进 asar，
-        // 所以在 afterPack 阶段直接重写 app.asar，先把这些运行时包补进去，再交给后续签名和出包。
-        mkdirSync(dirname(targetModulePath), { recursive: true });
-        rmSync(targetModulePath, { force: true, recursive: true });
-        cpSync(sourceModulePath, targetModulePath, { recursive: true });
-      }
-    });
-
-    await runTimedAsync("afterPack:asar-pack", () =>
-      replaceAppAsarFromStaging({
-        sourceDir: stagingDir,
-        appAsarPath,
-        targetPlatformKey: targetPlatform.key,
-        runAsarCommand,
-      }),
-    );
-  } finally {
-    rmSync(stagingDir, { force: true, recursive: true });
+    mkdirSync(dirname(targetModulePath), { recursive: true });
+    rmSync(targetModulePath, { force: true, recursive: true });
+    cpSync(sourceModulePath, targetModulePath, { recursive: true });
   }
 }
 
-async function stripPackagedSourcemapReferences(context) {
-  // electron-builder 的 files 规则能排除 .map 文件，但无法删除 JS/CSS 末尾
-  // 指向 sourcemap 的注释；afterPack 注入运行时依赖后也可能重新带入第三方 sourceMappingURL。
-  // 这里统一清理 app.asar 与 unpacked/extraResources，保证最终发布包不暴露 sourcemap 路径入口。
-  await cleanupPackagedSourcemaps({
+async function optimizePackagedAppAsar(context) {
+  // electron-builder 的 files 规则能排除 .map 文件，但无法删除 JS/CSS 末尾指向 sourcemap 的
+  // 注释；afterPack 注入运行时依赖后也可能重新带入第三方 sourceMappingURL。
+  // 注入与清理共用一次解包，避免对 300MB 量级的 asar 做两轮 extract/pack（实测单轮约 130s）。
+  await optimizePackagedAsar({
     appAsarPath: resolveAppAsarPath(context),
     resourcesDir: resolvePackagedResourcesDir(context),
+    resolveMissingRuntimeModules: () => resolveMissingRuntimeModules(resolveAppAsarPath(context)),
+    injectRuntimeModules: copyMissingRuntimeModulesIntoStaging,
     runAsarCommand,
     runTimedSync,
     runTimedAsync,
@@ -668,11 +632,10 @@ export default {
             configuredTargetPlatform: targetPlatform,
           })
         : null;
-    await runTimedAsync("afterPack:injectHoistedRuntimeModulesIntoAsar", () =>
-      injectHoistedRuntimeModulesIntoAsar(context),
-    );
-    await runTimedAsync("afterPack:stripPackagedSourcemapReferences", () =>
-      stripPackagedSourcemapReferences(context),
+    // 一次解包内完成运行时依赖注入与 sourcemap 清理，避免对 300MB 量级的 app.asar
+    // 做两轮 extract/pack（实测单轮约 130s）。
+    await runTimedAsync("afterPack:optimizePackagedAsar", () =>
+      optimizePackagedAppAsar(context),
     );
     runTimedSync("afterPack:assertPackagedNativeResourcePolicy", () =>
       assertPackagedNativeResourcePolicy(context),

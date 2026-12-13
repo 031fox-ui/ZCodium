@@ -174,7 +174,7 @@ claim success -> 并行 entitlement snapshot + providerSettingsService.refresh
 | MTE-12 | 服务端翻译、空/非法 message、Popup 内 claim         | 失败并关闭提示           | 纯文本、无 msg、恢复原 Popup；无重试/上报                    | App/HTTP             |
 | MTE-13 | 复制正常/权限失败/超时/迟到                         | 重复点击、关闭           | 精确文本、成功后反馈与上报、失败恢复、不创建任务             | App/剪贴板           |
 | MTE-14 | 设置默认/各分区、市场首页/详情/缺失                 | navigate                 | 目标接管后 confirm、已有目标复用、不安装、不跨身份误确认     | App/配置             |
-| MTE-15 | 升级页真实 fixture ready/失败/挂起                  | 打开、提前关闭/超时      | ready 前不 confirm；失败恢复；原升级入口不变                 | App/真实 webview     |
+| MTE-15 | 升级页真实 fixture ready/失败/挂起（用例已随购买入口删除而移除）                  | 打开、提前关闭/超时      | ready 前不 confirm；失败恢复；原升级入口不变                 | App/真实 webview     |
 | MTE-16 | HTML/Markdown/plaintext + class/style/theme         | 展示并点击               | 安全样式、无嵌套交互、链接按平台处理、主题和窄屏可用         | App/DOM/截图         |
 | MTE-17 | image dark/视频、解码失败/减少动效                  | 展示/隐藏/恢复           | 选择主题资源、暂停恢复、fallback、Banner 96px                | App/媒体             |
 | MTE-18 | 新权益/旧权益/当前结构连接                          | 刷新与用户显式连接切换   | 权益呈现与 Subagent 候选联动、不被营销导航覆盖               | App/HTTP/设置        |

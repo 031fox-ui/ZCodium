@@ -259,8 +259,9 @@ function printHelp() {
 参数:
   --os, -o <mac|win|linux>     目标操作系统，默认 mac
   --arch, -a <x64|arm64>       目标 CPU 架构，默认 arm64
-  --skip-prepare               跳过 prepare:runtime-assets
-  --skip-build                 跳过 pnpm build
+  --skip-prepare               跳过 prepare:runtime-assets（复用已有 agent/插件 runtime 产物）
+  --skip-build                 跳过桌面端 tsup/vite 构建（build:no-runtime-assets）
+  --dir                        产出解包目录（win-unpacked 等）而非安装包，便于直接打开测试
   --dry-run                    只打印最终命令，不执行打包
   -h, --help                   查看帮助
 
@@ -292,6 +293,7 @@ function parseArgs(argv) {
     arch: process.env.ZCODE_TARGET_ARCH ?? null,
     skipPrepare: process.env.ZCODE_SKIP_PREPARE === "1",
     skipBuild: process.env.ZCODE_SKIP_BUILD === "1",
+    dir: process.env.ZCODE_DIR_BUILD === "1",
     dryRun: false,
     positionals: [],
   };
@@ -320,6 +322,11 @@ function parseArgs(argv) {
 
     if (arg === "--skip-build") {
       options.skipBuild = true;
+      continue;
+    }
+
+    if (arg === "--dir") {
+      options.dir = true;
       continue;
     }
 
@@ -367,8 +374,29 @@ function parseArgs(argv) {
     arch: resolvedArch,
     skipPrepare: options.skipPrepare,
     skipBuild: options.skipBuild,
+    dir: options.dir,
     dryRun: options.dryRun,
   };
+}
+
+/**
+ * 计算构建阶段要执行的 pnpm 脚本序列。
+ *
+ * 为什么单独抽出来：desktop 的 `build` 脚本本身是
+ * `prepare:runtime-assets && build:no-runtime-assets`，bundle 过去先跑一次
+ * `prepare:runtime-assets` 再跑 `build`，导致默认构建把 agent bundle 完整重建两次
+ * （实测每次约 258s），同时让 `--skip-prepare` 完全失效。
+ * 现在 prepare 只由这里统一决定，构建阶段固定调用不含 prepare 的脚本。
+ */
+export function resolveBuildStepPlan({ skipPrepare, skipBuild }) {
+  const steps = [];
+  if (!skipPrepare) {
+    steps.push("prepare:runtime-assets");
+  }
+  if (!skipBuild) {
+    steps.push("build:no-runtime-assets");
+  }
+  return steps;
 }
 
 function run(command, args, envPatch = {}) {
@@ -607,6 +635,35 @@ async function runElectronBuilderWithRetry(args, envPatch) {
   }
 }
 
+function resolveUnpackedDir(os, arch) {
+  if (os === "mac") {
+    return resolve(
+      desktopRoot,
+      desktopDistDir,
+      arch === "arm64" ? "mac-arm64" : "mac",
+      `${desktopProductIdentity.productName}.app`,
+    );
+  }
+
+  if (os === "win") {
+    return resolve(
+      desktopRoot,
+      desktopDistDir,
+      arch === "arm64" ? "win-arm64-unpacked" : "win-unpacked",
+    );
+  }
+
+  if (os === "linux") {
+    return resolve(
+      desktopRoot,
+      desktopDistDir,
+      arch === "arm64" ? "linux-arm64-unpacked" : "linux-unpacked",
+    );
+  }
+
+  throw new Error(`不支持的目标操作系统: ${os}`);
+}
+
 function resolveAppAsarPath(os, arch) {
   if (os === "mac") {
     return resolve(
@@ -707,7 +764,7 @@ function verifyPackagedRuntimeDependencies(os, arch) {
 }
 
 async function main() {
-  const { os, arch, skipPrepare, skipBuild, dryRun } = parseArgs(process.argv.slice(2));
+  const { os, arch, skipPrepare, skipBuild, dir, dryRun } = parseArgs(process.argv.slice(2));
   const buildArgs = [
     "exec",
     "electron-builder",
@@ -718,11 +775,19 @@ async function main() {
   ];
 
   console.log(`[bundle] target=${os}/${arch}`);
-  console.log(`[bundle] skipPrepare=${skipPrepare} skipBuild=${skipBuild}`);
+  console.log(`[bundle] skipPrepare=${skipPrepare} skipBuild=${skipBuild} dir=${dir}`);
 
   const buildEnv = {
     ZCODE_TARGET_OS: os,
     ZCODE_TARGET_ARCH: arch,
+    // 本仓库没有可用的代码签名证书，构建产物应为未签名态（实测 ZCodium.exe 为 NotSigned）。
+    // 显式关闭自动发现：macOS 上跳过钥匙串身份探测，避免无证书时反复查找并输出误导性告警；
+    // Windows 上签名本来就因缺少证书而跳过，但 electron-builder 仍会为每个 exe/dll 打印
+    // "signing with signtool.exe"（该日志在证书检查之前打印），因此本变量不会消除这些行。
+    // 需要真正签名时由发布流水线覆盖该变量（设为 true 并配置证书）。
+    ...(process.env.CSC_IDENTITY_AUTO_DISCOVERY === undefined
+      ? { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      : {}),
     ...createElectronRuntimeMirrorEnv(resolveElectronMirror()),
     ...createElectronBuilderBinariesMirrorEnv(resolveElectronBuilderBinariesMirror()),
   };
@@ -732,23 +797,27 @@ async function main() {
     process.exit(0);
   }
 
-  if (!skipPrepare) {
-    run(pnpmCommand, ["prepare:runtime-assets"], buildEnv);
-  }
-
-  if (!skipBuild) {
-    run(pnpmCommand, ["build"], buildEnv);
+  // 修复原因：desktop 的 `build` 脚本本身是 `prepare:runtime-assets && build:no-runtime-assets`，
+  // 这里再调 `build` 会让 agent bundle 在默认构建中被完整重建两次（实测每次约 258s），
+  // 同时也让 --skip-prepare 失效。prepare 与构建的脚本序列统一由 resolveBuildStepPlan 决定。
+  for (const script of resolveBuildStepPlan({ skipPrepare, skipBuild })) {
+    run(pnpmCommand, [script], buildEnv);
   }
 
   await runTimedAsync("bundle:electron-builder", () =>
-    runElectronBuilderWithRetry(buildArgs, buildEnv),
+    runElectronBuilderWithRetry(dir ? [...buildArgs, "--dir"] : buildArgs, buildEnv),
   );
 
   runTimedSync("bundle:verify-runtime-dependencies", () =>
     verifyPackagedRuntimeDependencies(os, arch),
   );
 
-  const artifactPath = findBuiltArtifact(os, arch);
+  // --dir 模式产出的是解包目录（win-unpacked 等），安装包审计针对单文件；
+  // 解包目录没有单一产物文件，体积审计直接对目录树做递归统计。
+  const artifactPath = dir
+    ? resolveUnpackedDir(os, arch)
+    : findBuiltArtifact(os, arch);
+  console.log(`[bundle] artifact=${artifactPath}`);
   runTimedSync("bundle:audit-bundle-size", () =>
     run(process.execPath, [
       resolve(desktopRoot, "scripts", "audit-bundle-size.mjs"),

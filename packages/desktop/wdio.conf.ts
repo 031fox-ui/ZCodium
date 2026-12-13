@@ -382,7 +382,7 @@ const CODING_PLAN_MODEL_SSE_BODY =
 const E2E_AUTH_PROVIDER_ID = "zai";
 const E2E_AUTH_TOKEN = "e2e-oauth-token";
 const E2E_USER_PROFILE = {
-  displayName: "ZCode E2E",
+  displayName: "ZCodium E2E",
   id: "zcode-e2e-user",
   username: "zcode-e2e-user",
 };
@@ -601,13 +601,13 @@ process.env.USERPROFILE = E2E_HOME_DIR;
 process.env.ZCODE_E2E_HOME_DIR = E2E_HOME_DIR;
 process.env.ZCODE_E2E_RUN_ID = E2E_RUN_ID;
 process.env.ZCODE_DATA_BASE_DIR = E2E_HOME_DIR;
-process.env.ZCODE_DESKTOP_APPLICATION_NAME = "ZCode E2E";
+process.env.ZCODE_DESKTOP_APPLICATION_NAME = "ZCodium E2E";
 process.env.ZCODE_DESKTOP_HOME_DIR = E2E_HOME_DIR;
 process.env.ZCODE_DESKTOP_USE_ELECTRON_DEFAULT_USER_DATA = "1";
 // Bugfix: renderer E2E store bridge 只能由 WDIO 进程显式打开，避免 ZCODE_ENV=test 的产品测试环境暴露全局可变 store。
 process.env.VITE_ZCODE_E2E_STORE_BRIDGE = "1";
 // Bugfix: e2e session 由 Chromedriver 管理调试端口；禁用主进程开发态固定的 9229，
-// 避免和本机已打开的 ZCode Dev 冲突后出现空白窗口并卡在 session 创建阶段。
+// 避免和本机已打开的 ZCodium Dev 冲突后出现空白窗口并卡在 session 创建阶段。
 process.env.ZCODE_DISABLE_FIXED_REMOTE_DEBUGGING_PORT = "1";
 
 let upstreamCaptureProxy: E2ENetworkCaptureProxy | null = null;
@@ -2439,7 +2439,9 @@ async function startCodingPlanUpgradeE2EMock(
   const scenario =
     resolvedScenario ??
     (options.prepareForBuild && shouldPrepareCodingPlanUpgradeMockForBuild(specs)
-      ? "webview-refresh-provider"
+      ? // 全量 glob 无法从 spec 名推断场景；构建期只需要一个能提供营销/奖励网页与
+        // 套餐余额的 origin，领取场景（manual-claim-experience）覆盖最全。
+        "manual-claim-experience"
       : null);
   if (!scenario) {
     await stopCodingPlanUpgradeE2EMock();
@@ -2695,7 +2697,7 @@ async function armCurrentElectronAppQuit(stage: string) {
     const result = (await browser.electron.execute((electron) => {
       const currentAppPid = process.pid;
       const appName = electron.app.getName();
-      if (appName !== "ZCode E2E") {
+      if (appName !== "ZCodium E2E") {
         return {
           appName,
           appPid: currentAppPid,
@@ -3351,7 +3353,7 @@ function seedE2EGitCommitDialogWorkspace(specs: string[] = []) {
   writeFileSync(resolve(workspacePath, "README.md"), "Git commit dialog E2E workspace\n", "utf-8");
   runGitE2ECommand(workspacePath, ["init"]);
   runGitE2ECommand(workspacePath, ["checkout", "-B", "main"]);
-  runGitE2ECommand(workspacePath, ["config", "user.name", "ZCode E2E"]);
+  runGitE2ECommand(workspacePath, ["config", "user.name", "ZCodium E2E"]);
   runGitE2ECommand(workspacePath, ["config", "user.email", "zcode-e2e@example.com"]);
   runGitE2ECommand(workspacePath, ["add", "README.md"]);
   runGitE2ECommand(workspacePath, ["commit", "-m", "chore: seed git commit dialog e2e"]);
@@ -4641,7 +4643,7 @@ export const config: WebdriverIO.Config = {
     ZCODE_DATA_BASE_DIR: E2E_HOME_DIR,
     ZCODE_BUILTIN_PROVIDER_CONFIG_FILE:
       INITIAL_ZCODE_BUILTIN_PROVIDER_CONFIG_FILE ?? E2E_DEFAULT_ZCODE_BUILTIN_PROVIDER_CONFIG_FILE,
-    ZCODE_DESKTOP_APPLICATION_NAME: "ZCode E2E",
+    ZCODE_DESKTOP_APPLICATION_NAME: "ZCodium E2E",
     ZCODE_DESKTOP_HOME_DIR: E2E_HOME_DIR,
     ZCODE_DESKTOP_USE_ELECTRON_DEFAULT_USER_DATA: "1",
     ZCODE_DISABLE_FIXED_REMOTE_DEBUGGING_PORT: "1",

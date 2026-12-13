@@ -2709,6 +2709,20 @@ const enUS: Record<string, string> = {
   "settings.nativeSearchEnhancements": "Enhanced Find and Grep",
   "settings.nativeSearchEnhancementsDescription":
     "Use enhanced Find and Grep in new sessions and sessions restored after an app restart. Active sessions keep their current setting; Find remains unchanged on Windows.",
+  "settings.personalization.title": "Personalization",
+  "settings.personalization.description":
+    "Add custom instructions to personalize the Agent's replies. They apply to this machine's future Agent sessions; remote devices need separate configuration.",
+  "settings.personalization.placeholder": "Add custom instructions…",
+  "settings.personalization.editorLabel": "Personalization instruction editor",
+  "settings.personalization.saved": "Saved, effective in new sessions",
+  "settings.personalization.saveFailed": "Save failed, see the logs",
+  "settings.personalization.loadFailed": "Failed to read personalization instructions, see the logs",
+  "settings.personalization.localOnly":
+    "Personalization instructions can only be set in the local desktop app. Open the Personalization settings there.",
+  "settings.personalization.unsaved": "Unsaved changes",
+  "settings.personalization.sizeCount": "{used} / {limit}",
+  "settings.personalization.sizeOverLimit":
+    "Content exceeds the Agent read limit of 100 KB; the excess will not apply. Shorten it before saving.",
   "settings.memory": "Memory",
   "settings.memory.workspaceMemory": "Workspace Memory",
   "settings.memoryDescription":
@@ -7752,7 +7766,6 @@ const enUS: Record<string, string> = {
   "settings.dataBaseDirImport": "Import legacy data",
   "settings.dataBaseDirImportHint":
     "Copy data from the legacy data directory and restart (the current directory is backed up first)",
-  "settings.locale.fa-IR": "فارسی",
   "settings.modelProvider.balance.error": "Could not load the balance. Try again later.",
   "settings.modelProvider.balance.notConfigured": "Enter an API key to check the balance.",
   "settings.modelProvider.balance.refresh": "Refresh balance",
@@ -7777,7 +7790,6 @@ const enUS: Record<string, string> = {
   "settings.officialServicesTitle": "Z.AI services",
   "settings.plugins.store.officialMarketplaceDisabled":
     'The Z.AI official plugin marketplace is off. Enable "Z.AI marketplace and CDN" under Settings → Z.AI services.',
-  "sidebar.settings.locale.fa-IR": "فارسی",
   "webRemoteControl.botChannel.astrbot.description":
     "Open this workspace through a chat platform connected via AstrBot.",
   "webRemoteControl.botChannel.astrbot.title": "AstrBot",

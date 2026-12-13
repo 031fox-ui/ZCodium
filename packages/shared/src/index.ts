@@ -254,6 +254,7 @@ export * from "./plugin-types.js";
 export * from "./subagents-types.js";
 export * from "./settings-source.js";
 export * from "./settings-errors.js";
+export * from "./userInstructions.js";
 export * from "./app-runtime-preferences.js";
 export * from "./command-types.js";
 export * from "./plugin-marketplaces.js";

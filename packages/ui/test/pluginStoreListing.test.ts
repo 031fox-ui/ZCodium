@@ -11,6 +11,7 @@ import {
   formatCanonicalPluginName,
   formatCanonicalMarketplaceName,
   groupItemsByCategory,
+  resolveItemDescription,
   resolveItemDisplayName,
   resolvePluginDisplayName,
   resolveUniquePluginListingByName,
@@ -569,6 +570,31 @@ describe("pluginStoreListing", () => {
       "zcode-plugins-test",
       "never-refreshed",
     ]);
+  });
+
+  it("localizes builtin plugins that ship without a marketplace listing", () => {
+    const [item] = buildStoreItems({
+      marketplaces: [makeMarketplace({ id: "zcode-plugins-official" })],
+      marketplaceAvailabilityKnown: true,
+      availablePlugins: [],
+      installedPlugins: [],
+      plugins: [
+        makeInfo({
+          id: "node-repl-host@zcode-plugins-official",
+          description: "Shared node_repl runtime host for ZCode official capabilities.",
+        }),
+      ],
+      restorableBuiltins: [],
+    });
+
+    // 内置宿主插件没有 listing，展示名与描述来自 UI 侧按完整 ID 的本地化表。
+    expect(resolveItemDisplayName(item!, "zh-CN")).toBe("Node REPL 宿主");
+    expect(resolveItemDescription(item!, "zh-CN")).toContain("node_repl 运行时宿主");
+    // 英文保持 manifest 原文，不引入第二份英文文案。
+    expect(resolveItemDisplayName(item!, "en-US")).toBe("Node Repl Host");
+    expect(resolveItemDescription(item!, "en-US")).toBe(
+      "Shared node_repl runtime host for ZCode official capabilities.",
+    );
   });
 });
 

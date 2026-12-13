@@ -179,6 +179,6 @@ packages/ui  resolveAccountProviderInspectionAccess()  accountProviderAccess.ts:
 
 - upgrade mock 能提供该数据（`subscription/list` 为空 + quota 返回 `当前用户不存在coding plan`），但该 mock 场景下设置页**不渲染家族连接方式选择器**（实测 nav 只有 `preset:account:bigmodel-start-plan` 与两个 custom provider，`model-provider-connection-mode-trigger` 数量为 0），无法导航到个人套餐卡；
 - team mock 只有 `personalOnly` / `teamOnly` / `both` 三种场景，均含套餐，无法表达"无套餐"；
-- 相关既有 e2e 已因 provider-refactor 的 id 变化失效：`coding-plan-upgrade-personal-sold-out`（以及使用同一 `preset:builtin:bigmodel` 的用例）在本机实测失败于 `model-provider-nav-item-preset:builtin:bigmodel: missing`。
+- 相关既有 e2e 已因 provider-refactor 的 id 变化失效；`coding-plan-upgrade-personal-sold-out` 与 `coding-plan-upgrade-personal-system-busy` 两条购买用例随后因购买入口整体删除而移除（见 2026-12 的“订阅/购买在线功能废弃”收口）。
 
 **落地建议**：给 team mock 增加 `personalNone` 场景（或让 upgrade mock 场景渲染家族根卡），再按 `provider-family-responsive.test.ts` 的 `visible()` 模式（导航存在隐藏副本，必须操作可见元素）补一条设置页用例；同时单独修复失效的 coding-plan e2e test id。

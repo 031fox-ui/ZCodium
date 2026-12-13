@@ -110,7 +110,6 @@ export function GeneralSectionContent({
   onZCodeInteractionBehaviorChange,
   onAskUserQuestionAutoResolutionEnabledChange = async () => {},
   onModelIoFullRetentionEnabledChange = async () => {},
-  onOpenOnboardingDialog,
   onOpenDataRootImport,
 }: {
   localePreference: LocalePreference;
@@ -187,7 +186,8 @@ export function GeneralSectionContent({
   onZCodeInteractionBehaviorChange: (behavior: ZCodeInteractionBehavior) => Promise<void>;
   onAskUserQuestionAutoResolutionEnabledChange?: (enabled: boolean) => Promise<void>;
   onModelIoFullRetentionEnabledChange?: (enabled: boolean) => Promise<void>;
-  onOpenOnboardingDialog: () => void;
+  /** 兼容旧调用方：引导入口已隐藏，该 prop 不再被消费。 */
+  onOpenOnboardingDialog?: () => void;
   onOpenDataRootImport?: () => void;
 }) {
   const { intl } = useZCodeIntl();
@@ -331,12 +331,6 @@ export function GeneralSectionContent({
                   data-testid={testId(TID_SETTINGS_LOCALE_SELECT_ITEM, "en-US")}
                 >
                   {intl.formatMessage({ id: "settings.locale.en-US" })}
-                </SelectItem>
-                <SelectItem
-                  value="fa-IR"
-                  data-testid={testId(TID_SETTINGS_LOCALE_SELECT_ITEM, "fa-IR")}
-                >
-                  {intl.formatMessage({ id: "settings.locale.fa-IR" })}
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -919,20 +913,8 @@ export function GeneralSectionContent({
           }
         />
       </SettingsGroupCard>
-
-      <SettingsGroupCard>
-        <SettingsRow
-          label={intl.formatMessage({ id: "settings.onboarding" })}
-          description={intl.formatMessage({
-            id: "settings.onboardingDescription",
-          })}
-          control={
-            <Button type="button" size="lg" variant="outline" onClick={onOpenOnboardingDialog}>
-              {intl.formatMessage({ id: "settings.onboardingOpen" })}
-            </Button>
-          }
-        />
-      </SettingsGroupCard>
+      {/* 「引导」行已从常规设置隐藏（产品决策）；onboarding 弹窗与状态保留，
+          仍由首启流程与迁移入口触发。 */}
     </div>
   );
 }

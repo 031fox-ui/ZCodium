@@ -10,7 +10,7 @@ ZCode Computer Use Helper 必须作为独立 `.app` 运行，才能成为 macOS 
 ${ZCODE_HOME:-$HOME/.zcode}/computer-use/ZCode Computer Use.app
 ```
 
-内部 `ZCode Preview` 与生产版共享 `ZCODE_HOME` 里的任务、配置和凭据，但使用独立的 Helper
+内部 `ZCodium Preview` 与生产版共享 `ZCODE_HOME` 里的任务、配置和凭据，但使用独立的 Helper
 版本目录，避免两个不同 App 版本依次使用 CUA 时互相覆盖或触发降级保护：
 
 ```text

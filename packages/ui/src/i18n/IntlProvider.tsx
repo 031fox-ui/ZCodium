@@ -19,6 +19,8 @@ import {
 } from "@/lib/browserEnvironment.js";
 import zhCN from "./locales/zh-CN.js";
 import enUS from "./locales/en-US.js";
+// 波斯语（fa-IR）已从界面隐藏：不再提供选择入口、系统语言也不再解析为 fa-IR。
+// 翻译文本保留但冻结，后续修改不再更新，仅维持类型与历史数据兼容。
 import faIR from "./locales/fa.js";
 
 /** 语言 → 翻译消息映射 */
@@ -42,7 +44,7 @@ interface LocaleBroadcastPayload {
 }
 
 function isLocale(value: unknown): value is Locale {
-  return value === "zh-CN" || value === "en-US" || value === "fa-IR";
+  return value === "zh-CN" || value === "en-US";
 }
 
 function isLocalePreference(value: unknown): value is LocalePreference {
@@ -169,7 +171,6 @@ export function ZCodeIntlProvider({
 
     const normalizedLanguage = language.toLowerCase();
     if (normalizedLanguage.startsWith("zh")) return "zh-CN";
-    if (normalizedLanguage.startsWith("fa")) return "fa-IR";
     return "en-US";
   }, []);
   const resolveSystemLocale = useCallback(async (): Promise<Locale> => {
@@ -273,11 +274,11 @@ export function ZCodeIntlProvider({
     return localePreference === "system" ? systemLocale : localePreference;
   }, [localePreference, systemLocale]);
 
-  // html 的 lang/dir 必须跟随界面语言；fa-IR 是 RTL，其余语言保持 LTR。
+  // html 的 lang/dir 必须跟随界面语言；当前支持的两种语言均为 LTR，dir 固定为 ltr。
   useEffect(() => {
     if (typeof document === "undefined") return;
     document.documentElement.lang = locale;
-    document.documentElement.dir = locale === "fa-IR" ? "rtl" : "ltr";
+    document.documentElement.dir = "ltr";
   }, [locale]);
 
   const setLocalePreference = useCallback(
@@ -377,8 +378,8 @@ export function ZCodeIntlProvider({
   return (
     <IntlContext value={value}>
       {/* Radix 组件（dropdown/select/dialog 等 portal）不读 html[dir]，必须由
-          DirectionProvider 显式给方向，否则 fa-IR 下所有浮层仍是 LTR。 */}
-      <DirectionPrimitive.DirectionProvider dir={locale === "fa-IR" ? "rtl" : "ltr"}>
+          DirectionProvider 显式给方向；当前两种界面语言均为 LTR，固定传 ltr。 */}
+      <DirectionPrimitive.DirectionProvider dir="ltr">
         {children}
       </DirectionPrimitive.DirectionProvider>
     </IntlContext>

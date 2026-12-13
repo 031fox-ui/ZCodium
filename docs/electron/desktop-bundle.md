@@ -100,6 +100,23 @@ pnpm bundle:desktop -- --os mac --arch arm64 --skip-prepare --skip-build
 ZCODE_SKIP_PREPARE=1 ZCODE_SKIP_BUILD=1 pnpm bundle:desktop
 ```
 
+`bundle.mjs` 自己负责 `prepare:runtime-assets`，构建阶段固定调用不含 prepare 的
+`build:no-runtime-assets`。原因是 `packages/desktop` 的 `build` 脚本本身是
+`prepare:runtime-assets && build:no-runtime-assets`，bundle 若再调一次 `build`，默认构建会把
+agent bundle 完整重建两次（实测每次约 258s），同时让 `--skip-prepare` 静默失效。脚本序列由
+`resolveBuildStepPlan()` 统一决定，并由 `packages/desktop/test/bundleBuildPlan.test.ts` 锁定：
+
+| 调用 | 实际执行 | 说明 |
+| --- | --- | --- |
+| 默认 | `prepare:runtime-assets` + `build:no-runtime-assets` | prepare 只跑一次 |
+| `--skip-prepare` | `build:no-runtime-assets` | 复用已有 runtime 产物 |
+| `--skip-build` | `prepare:runtime-assets` | 只准备资源 |
+
+`bundle.mjs` 还会在未显式设置时注入 `CSC_IDENTITY_AUTO_DISCOVERY=false`：本仓库没有可用的代码
+签名证书，产物应为未签名态，显式关闭自动发现可让 macOS 跳过钥匙串身份探测。该变量不影响
+Windows 的 `signing with signtool.exe` 日志——那行在证书检查之前就已打印，Windows 上本来就因
+缺少证书而跳过签名。需要真正签名时由发布流水线覆盖该变量并配置证书。
+
 ## 生产产物安全收口
 
 - `packages/desktop/scripts/run-production-build.mjs` 必须为 `tsup` 和 `vite build` 显式注入
@@ -110,10 +127,19 @@ ZCODE_SKIP_PREPARE=1 ZCODE_SKIP_BUILD=1 pnpm bundle:desktop
 - `packages/desktop/tsup.config.ts` 在生产态必须对 `main`、`host`、`preload` 三组 Node 产物开启
   `minify`，关闭 `sourcemap`，并设置 `legalComments: "none"`，避免发布包保留源码注释或
   `sourceMappingURL=*.map` 入口。
-- `packages/desktop/electron-builder.config.js` 的 `afterPack` 需要继续清理最终资源里的 `*.map` 和
-  JS/CSS `sourceMappingURL` 注释。原因是 electron-builder 的 `files` 裁剪只能覆盖主包文件，
-  afterPack 运行时依赖注入、`app.asar.unpacked` 和 `extraResources` 仍可能重新带入第三方
-  sourcemap 尾注。
+- `packages/desktop/electron-builder.config.js` 的 `afterPack` 通过
+  `packages/desktop/scripts/packaged-asar-optimize.mjs` 的 `optimizePackagedAsar()`，在**一次**
+  `app.asar` 解包内完成运行时依赖注入与 sourcemap 清理，然后才按需重打包。原因是这两步作用在
+  同一份 asar 内容上且顺序固定（先注入、后清理），过去各自完整 extract/pack 一次；发布包 asar
+  已达 300MB 量级，单轮约 130s，合并后省掉一轮磁盘往返，产物字节级等价。
+  - 清理范围仍是 asar 内部 + `app.asar.unpacked` / `extraResources`：前者随解包处理，后者就地清理。
+  - 保持短路：没有缺失模块、没有 `sourceMappingURL` 引用、没有裁剪结果时不重打包。
+  - 重打包复用 `replaceAppAsarFromStaging()`（先写 `.next`、校验 `.unpacked`、再 rename），
+    unpack 规则固定为 `*.{node,dll,dylib,exe}` + `node_modules/node-pty/prebuilds/<key>`，
+    `app.asar.unpacked` 的 native 不会被写回 asar。
+  - electron-builder 的 `files` 裁剪只能覆盖主包文件；afterPack 运行时依赖注入、
+    `app.asar.unpacked` 和 `extraResources` 仍可能重新带入第三方 sourcemap 尾注，所以这条清理链
+    必须保留。
 - `packages/desktop/scripts/bundle.mjs` 的 `requiredRuntimeModules`（产物机械校验）必须是
   `packages/desktop/electron-builder.config.js` 的 `REQUIRED_ASAR_RUNTIME_MODULES`（afterPack 注入）
   的子集。原因是校验只判断模块在不在 app.asar 里，真正把依赖闭包补进产物的是 afterPack 注入；

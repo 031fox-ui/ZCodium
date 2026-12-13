@@ -17,12 +17,12 @@ Electron bundle 的 `Info.plist` 没有 `CFBundleURLTypes`，系统登记后得�
 
 ## 方案
 
-仅在 macOS Dev 启动脚本中准备一个本地 `ZCode Dev.app` bundle：
+仅在 macOS Dev 启动脚本中准备一个本地 `ZCodium Dev.app` bundle：
 
 1. 以当前 checkout 的 Electron runtime 为源，在 `.codex-runtime/desktop-dev/` 下准备副本。
 2. 只修改副本的 `Info.plist`，写入：
-   - `CFBundleIdentifier=dev.zcode.app.development`；
-   - `CFBundleName/CFBundleDisplayName=ZCode Dev`；
+   - `CFBundleIdentifier=dev.zcodium.app.development`；
+   - `CFBundleName/CFBundleDisplayName=ZCodium Dev`；
    - `CFBundleURLTypes` 中的 `zcode` scheme。
 3. 仍以 `packages/desktop` 目录作为 Electron 的开发入口启动副本，保留 Vite、HMR、
    `ELECTRON_RENDERER_URL`、`ZCODE_ENV` 和现有单实例锁语义。
@@ -35,7 +35,7 @@ Electron bundle 的 `Info.plist` 没有 `CFBundleURLTypes`，系统登记后得�
 ```text
 pnpm dev:desktop:test
   -> dev.mjs 等待 main/host/preload/Vite 就绪
-  -> 准备 ZCode Dev.app + Info.plist(zcode)
+  -> 准备 ZCodium Dev.app + Info.plist(zcode)
   -> 从 Dev.app 启动 Electron packages/desktop
   -> main 注册 zcode 默认 handler
   -> 浏览器点击 zcode://share/import?code=...

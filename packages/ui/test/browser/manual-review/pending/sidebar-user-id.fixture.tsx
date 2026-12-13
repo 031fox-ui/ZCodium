@@ -6,8 +6,8 @@ import "@/styles.css";
 
 const params = new URLSearchParams(location.search);
 const theme = params.get("theme") === "dark" ? "dark" : "light";
-const locale =
-  params.get("locale") === "fa-IR" ? "fa-IR" : params.get("locale") === "en-US" ? "en-US" : "zh-CN";
+// 波斯语已隐藏：locale 参数只接受 en-US，其余（含历史 fa-IR）回退 zh-CN。
+const locale = params.get("locale") === "en-US" ? "en-US" : "zh-CN";
 document.documentElement.className = `theme-zai-${theme}`;
 createRoot(document.getElementById("root")!).render(
   <ZCodeIntlProvider initialLocale={locale}>

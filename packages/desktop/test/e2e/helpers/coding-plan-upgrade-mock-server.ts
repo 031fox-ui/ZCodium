@@ -9,9 +9,7 @@ import { rewardsWebsiteFixture } from "./rewards-website-fixture.js";
 
 export type CodingPlanUpgradeMockScenario =
   | "manual-claim-experience"
-  | "personal-sold-out"
-  | "personal-system-busy"
-  | "webview-refresh-provider";
+  | "account-key-usage-scene";
 
 export interface CodingPlanUpgradeMockRequest {
   method: string;
@@ -28,18 +26,11 @@ export interface CodingPlanUpgradeMockServer {
 }
 
 interface CodingPlanUpgradeMockState {
-  webviewMode: "hold" | "fail" | "ready";
-  webviewWaiters: Array<() => void>;
-  customerInfoHeld: boolean;
-  customerInfoWaiters: Array<() => void>;
-  inventoryMode: "hold" | "fail" | "ready";
-  inventoryWaiters: Array<() => void>;
   clientConfigPayload: CodingPlanClientConfigFixture;
   manualClaimBucketReady: boolean;
   manualClaimCompleted: boolean;
   manualClaimShouldFail: boolean;
   startPlanExpired: boolean;
-  purchaseCompleted: boolean;
   scenario: CodingPlanUpgradeMockScenario;
 }
 
@@ -51,20 +42,8 @@ export function resolveCodingPlanUpgradeMockScenario(
   if (specs.some((spec) => spec.includes("marketing-touch-"))) {
     return "manual-claim-experience";
   }
-  if (specs.some((spec) => spec.includes("coding-plan-upgrade-personal-system-busy"))) {
-    return "personal-system-busy";
-  }
-  if (specs.some((spec) => spec.includes("coding-plan-upgrade-personal-sold-out"))) {
-    return "personal-sold-out";
-  }
-  if (
-    specs.some(
-      (spec) =>
-        spec.includes("coding-plan-upgrade-webview-refresh-provider") ||
-        spec.includes("account-key-usage-scene"),
-    )
-  ) {
-    return "webview-refresh-provider";
+  if (specs.some((spec) => spec.includes("account-key-usage-scene"))) {
+    return "account-key-usage-scene";
   }
   return null;
 }
@@ -120,13 +99,10 @@ export async function startCodingPlanUpgradeMockServer(
           sendJson(response, { code: 400, msg: "Invalid Coding Plan E2E scenario" }, 400);
           return;
         }
-        // 混合 suite 复用构建时的 origin；营销开关和投放也必须按 worker 重置，否则弹窗会遮挡购买入口。
+        // 混合 suite 复用构建时的 origin；营销开关和投放也必须按 worker 重置，否则弹窗会遮挡目标交互。
         const nextMarketing = payload.marketingTouch ? await createMarketingTouchFixture() : null;
         marketing?.stop();
         marketing = nextMarketing;
-        state.webviewWaiters.splice(0).forEach((release) => release());
-        state.customerInfoWaiters.splice(0).forEach((release) => release());
-        state.inventoryWaiters.splice(0).forEach((release) => release());
         Object.assign(
           state,
           createCodingPlanUpgradeMockState(baseClientConfigPayload, payload.scenario),
@@ -177,9 +153,6 @@ export async function startCodingPlanUpgradeMockServer(
     },
     stop: async () => {
       marketing?.stop();
-      state.webviewWaiters.splice(0).forEach((release) => release());
-      state.customerInfoWaiters.splice(0).forEach((release) => release());
-      state.inventoryWaiters.splice(0).forEach((release) => release());
       server.close();
       await once(server, "close");
     },
@@ -194,36 +167,8 @@ async function handleRequest(
   marketingTouch: boolean,
 ) {
   const url = new URL(request.url ?? "/", "http://127.0.0.1");
-  if (url.pathname === "/__e2e/coding-plan/webview-state") {
-    sendJson(response, { pending: state.webviewWaiters.length });
-    return;
-  }
-  if (request.method === "POST" && url.pathname === "/__e2e/coding-plan/webview-mode") {
-    const { mode } = await readJsonBody<{ mode: "hold" | "fail" | "ready" }>(request);
-    state.webviewMode = mode;
-    state.webviewWaiters.splice(0).forEach((release) => release());
-    sendJson(response, { ok: true });
-    return;
-  }
-
   if (request.method === "GET" && url.pathname === "/__e2e/coding-plan/requests") {
     sendJson(response, { requests });
-    return;
-  }
-
-  if (request.method === "POST" && url.pathname === "/__e2e/coding-plan/customer-info-hold") {
-    const { held } = await readJsonBody<{ held: boolean }>(request);
-    state.customerInfoHeld = held;
-    if (!held) state.customerInfoWaiters.splice(0).forEach((release) => release());
-    sendJson(response, { ok: true });
-    return;
-  }
-
-  if (request.method === "POST" && url.pathname === "/__e2e/coding-plan/inventory-mode") {
-    const { mode } = await readJsonBody<{ mode: "hold" | "fail" | "ready" }>(request);
-    state.inventoryMode = mode;
-    state.inventoryWaiters.splice(0).forEach((release) => release());
-    sendJson(response, { ok: true });
     return;
   }
 
@@ -345,23 +290,6 @@ async function handleRequest(
     return;
   }
 
-  if (request.method === "GET" && url.pathname === "/coding-plan") {
-    if (state.webviewMode === "hold")
-      await new Promise<void>((resolve) => state.webviewWaiters.push(resolve));
-    if (state.webviewMode === "fail") {
-      response.destroy();
-      return;
-    }
-    sendHtml(response, buildCodingPlanWebviewFixtureHtml(state.scenario));
-    return;
-  }
-
-  if (request.method === "POST" && url.pathname === "/__e2e/coding-plan/purchase-complete") {
-    state.purchaseCompleted = true;
-    sendJson(response, { ok: true });
-    return;
-  }
-
   if (request.method === "GET" && url.pathname === "/api/v2/releases/latest") {
     sendJson(response, {
       code: 0,
@@ -379,7 +307,7 @@ async function handleRequest(
   if (
     request.method === "GET" &&
     url.pathname === "/api/v1/zcode-plan/billing/balance" &&
-    (state.scenario === "manual-claim-experience" || state.scenario === "webview-refresh-provider")
+    (state.scenario === "manual-claim-experience" || state.scenario === "account-key-usage-scene")
   ) {
     // Bug 原因：领取 fixture 只 mock 了旧 quota 接口；当前 Start 可用性以
     // billing/balance 为准，缺失时刷新会把刚写入的 Start selectedKey 收敛回 Individual。
@@ -404,16 +332,6 @@ async function handleRequest(
   }
 
   if (request.method === "POST" && url.pathname === "/api/biz/pay/batch-preview") {
-    if (state.scenario === "personal-system-busy") {
-      // 修复原因：系统繁忙是接口整体失败语义，不能伪造成商品售罄。
-      // 服务层会把 WAF/HTML 类不可展示响应收敛成 coding_plan_system_busy，再交给 UI 本地化。
-      sendJson(response, {
-        code: 503,
-        msg: "<html>request has been blocked</html>",
-        data: null,
-      });
-      return;
-    }
     const personalProducts =
       state.clientConfigPayload.data.configs.codingPlanStaticProducts[
         BUILTIN_MODEL_PROVIDER_IDS.bigmodelIndividualCodingPlan
@@ -434,7 +352,7 @@ async function handleRequest(
   }
 
   if (request.method === "GET" && url.pathname === "/api/monitor/usage/quota/limit") {
-    if (state.scenario === "webview-refresh-provider") {
+    if (state.scenario === "account-key-usage-scene") {
       sendJson(response, { code: 200, data: { level: "pro", limits: [] } });
       return;
     }
@@ -486,7 +404,7 @@ async function handleRequest(
     sendJson(response, {
       code: 200,
       data:
-        state.scenario === "webview-refresh-provider" ||
+        state.scenario === "account-key-usage-scene" ||
         (state.scenario === "manual-claim-experience" && state.manualClaimCompleted)
           ? [
               {
@@ -502,22 +420,15 @@ async function handleRequest(
   }
 
   if (request.method === "GET" && url.pathname === "/api/biz/customer/getCustomerInfo") {
-    // 将单卡 provider 同步停在网络边界，验证全局查询已完成后的 Subscribe 加载反馈。
-    if (state.customerInfoHeld) {
-      await new Promise<void>((resolve) => state.customerInfoWaiters.push(resolve));
-    }
     sendJson(response, {
       code: 200,
       data:
-        state.purchaseCompleted ||
         // 营销升级先查询全部连接的权益；没有项目凭据会停在 unknown，无法打开升级页。
         // 只补可查询项目，不把“尚未领取”伪造成已有订阅。
         marketingTouch ||
-        // 无套餐仍需可查询的项目凭据；空项目会让 Account State 变为 unknown，遮蔽订阅入口。
-        state.scenario === "personal-sold-out" ||
-        state.scenario === "personal-system-busy" ||
-        // 当前账号服务通过组织/项目取得凭据；库存场景购买前已经拥有个人套餐，不能只伪造订阅列表。
-        state.scenario === "webview-refresh-provider" ||
+        // 当前账号服务通过组织/项目取得凭据；账号 Key 场景必须先有个人套餐凭据，
+        // 否则 Account State 变为 unknown，遮蔽 Key 创建入口。
+        state.scenario === "account-key-usage-scene" ||
         (state.scenario === "manual-claim-experience" && state.manualClaimCompleted)
           ? {
               organizations: [
@@ -546,13 +457,10 @@ async function handleRequest(
     }
     sendJson(response, {
       code: 200,
-      data: !state.purchaseCompleted
-        ? request.method === "GET"
+      data:
+        request.method === "GET"
           ? [{ name: "zcode", apiKey: "bigmodel-personal-api-key" }]
-          : { name: "zcode", apiKey: "bigmodel-personal-api-key" }
-        : request.method === "GET"
-          ? [{ name: "zcode", apiKey: "bigmodel-webview-refreshed-key" }]
-          : { name: "zcode", apiKey: "bigmodel-webview-refreshed-key" },
+          : { name: "zcode", apiKey: "bigmodel-personal-api-key" },
     });
     return;
   }
@@ -585,21 +493,14 @@ async function handleRequest(
 
   if (
     request.method === "GET" &&
-    (url.pathname ===
-      "/api/biz/v1/organization/org-e2e/projects/proj-e2e/api_keys/copy/bigmodel-webview-refreshed-key" ||
-      url.pathname ===
-        "/api/biz/v1/organization/org-e2e/projects/proj-e2e/api_keys/copy/bigmodel-personal-api-key")
+    url.pathname ===
+      "/api/biz/v1/organization/org-e2e/projects/proj-e2e/api_keys/copy/bigmodel-personal-api-key"
   ) {
     sendJson(response, {
       code: 200,
-      // Bug 原因：Z.ai 的 resolver 需要 copy secret，但 BigModel 的 apiKey 本身已是
-      // 完整凭据。fixture 若无条件返回 Z.ai secret，会把 BigModel key 错拼成 key.secret。
-      data: {
-        secretKey:
-          request.headers.authorization === "Bearer zai-webview-oauth-token"
-            ? "zai-webview-refreshed-secret"
-            : "",
-      },
+      // BigModel 的 apiKey 本身已是完整凭据，不需要 copy secret；
+      // 账号 Key 用例同时断言 Host 不会走 copy 分支。
+      data: { secretKey: "" },
     });
     return;
   }
@@ -609,14 +510,6 @@ async function handleRequest(
     (url.pathname === "/api/biz/subscription/enterprise/v2/pricing" ||
       url.pathname === "/api/biz/campaign/partner/enterprise/pricing")
   ) {
-    if (url.pathname === "/api/biz/subscription/enterprise/v2/pricing") {
-      if (state.inventoryMode === "hold")
-        await new Promise<void>((resolve) => state.inventoryWaiters.push(resolve));
-      if (state.inventoryMode === "fail") {
-        sendJson(response, { code: 503, msg: "inventory unavailable" }, 503);
-        return;
-      }
-    }
     sendJson(response, { code: 200, data: { productList: [] } });
     return;
   }
@@ -643,13 +536,6 @@ function createCodingPlanUpgradeMockState(
     manualClaimCompleted: false,
     manualClaimShouldFail: false,
     startPlanExpired: false,
-    customerInfoHeld: false,
-    customerInfoWaiters: [],
-    inventoryMode: "ready",
-    webviewMode: "ready",
-    webviewWaiters: [],
-    inventoryWaiters: [],
-    purchaseCompleted: false,
     scenario,
   };
 }
@@ -722,12 +608,7 @@ function buildManualClaimStartPlanBalance(claimed: boolean, newBucketReady: bool
 }
 
 function isCodingPlanUpgradeMockScenario(value: unknown): value is CodingPlanUpgradeMockScenario {
-  return (
-    value === "manual-claim-experience" ||
-    value === "personal-sold-out" ||
-    value === "personal-system-busy" ||
-    value === "webview-refresh-provider"
-  );
+  return value === "manual-claim-experience" || value === "account-key-usage-scene";
 }
 
 async function readJsonBody<T>(request: IncomingMessage): Promise<T> {
@@ -818,7 +699,7 @@ function enrichClientConfigPayloadForUpgradeE2E(
     Object.assign(payload.data.configs, requestSecurityClientConfig());
     return;
   }
-  if (scenario !== "webview-refresh-provider") {
+  if (scenario !== "account-key-usage-scene") {
     return;
   }
   payload.data.builtinProviders = [
@@ -837,40 +718,6 @@ function enrichClientConfigPayloadForUpgradeE2E(
       models: ["glm-5.1-highspeed"],
     },
   ];
-}
-
-function buildCodingPlanWebviewFixtureHtml(scenario: CodingPlanUpgradeMockScenario): string {
-  const label =
-    scenario === "personal-system-busy"
-      ? "System busy"
-      : scenario === "personal-sold-out"
-        ? "Sold out"
-        : "Complete purchase";
-  return `<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>Coding Plan E2E</title>
-  </head>
-  <body>
-    <main data-testid="coding-plan-webview-fixture">
-      <h1>Coding Plan E2E</h1>
-      <button id="complete" type="button">${label}</button>
-    </main>
-    <script>
-      document.getElementById("complete").addEventListener("click", async () => {
-        await fetch("/__e2e/coding-plan/purchase-complete", {
-          method: "POST",
-          keepalive: true
-        });
-        window.zcodeBridge.notifyPurchaseComplete({
-          provider: "bigmodel",
-          timestamp: Date.now()
-        });
-      });
-    </script>
-  </body>
-</html>`;
 }
 
 function recordRequest(
@@ -894,14 +741,6 @@ function recordRequest(
   };
   requests.push(recorded);
   return recorded;
-}
-
-function sendHtml(response: ServerResponse, html: string) {
-  response.writeHead(200, {
-    "content-type": "text/html; charset=utf-8",
-    "cache-control": "no-store",
-  });
-  response.end(html);
 }
 
 function sendJson(response: ServerResponse, payload: unknown, statusCode = 200) {

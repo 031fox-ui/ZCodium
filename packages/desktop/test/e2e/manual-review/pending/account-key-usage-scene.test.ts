@@ -13,7 +13,7 @@ import { skipOccupationOnboardingIfPresent } from "../../helpers/occupation-onbo
 import {
   waitForCodingPlanUpgradeMockRequest,
   readCodingPlanUpgradeMockRequests,
-} from "../../helpers/coding-plan-upgrade-webview.js";
+} from "../../helpers/coding-plan-mock-requests.js";
 
 // 复用已有账号 mock 数据；没有目标名称 Key，由真实 Host resolver 发起创建。
 describe("PAT-KEY-E2E: 账号就绪时创建 Coding Plan Key", () => {

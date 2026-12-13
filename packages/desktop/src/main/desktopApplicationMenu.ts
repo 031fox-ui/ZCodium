@@ -37,7 +37,6 @@ export function resolveSystemApplicationLocale(): Locale {
   const systemLocale = app.getPreferredSystemLanguages?.()[0] ?? app.getLocale();
   const normalizedSystemLocale = systemLocale.toLowerCase();
   if (normalizedSystemLocale.startsWith("zh")) return "zh-CN";
-  if (normalizedSystemLocale.startsWith("fa")) return "fa-IR";
   return "en-US";
 }
 

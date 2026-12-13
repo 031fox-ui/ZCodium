@@ -7,17 +7,20 @@ import type {
   ProviderFamilyConnectionSelectionSettings,
 } from "@zcode/shared";
 import {
+  USER_INSTRUCTIONS_MAX_BYTES,
   appSettingsPatchSchema,
   appSettingsSchema,
   formatLogPrefix,
   formatZodError,
 } from "@zcode/shared";
-import type { ISettingService, WorkspaceSettingsProjection } from "./setting.js";
+import { atomicWritePrivateTextFile, withFileLock } from "@zcode/shared/node";
+import type { ISettingService, UserInstructions, WorkspaceSettingsProjection } from "./setting.js";
 import { normalizeSettingsPatch } from "#src/setting/normalizeSettingsPatch.js";
 import {
   copyDataDirectory,
   getAppConfigDir,
   getDataBaseDir,
+  getUserInstructionsFilePath,
   validateDataBaseDirTarget,
 } from "../paths.js";
 import { isEffectiveDevelopmentNodeEnv } from "../runtime-tools/nodeEnv.js";
@@ -383,6 +386,34 @@ export function createSettingServiceWithMigrations(): {
       }
 
       await this.update({ dataBaseDir: newDir });
+    },
+
+    async getUserInstructions(): Promise<UserInstructions> {
+      // 与写入共用同一文件锁：读取同样排空在途写入，避免保存后立即重开读到旧内容。
+      // 文件缺失不是错误，返回空串；目录由 withFileLock 在取锁前创建。
+      const filePath = getUserInstructionsFilePath();
+      return withFileLock(filePath, async () => {
+        try {
+          return { content: await readFile(filePath, "utf-8"), filePath };
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+            return { content: "", filePath };
+          }
+          throw error;
+        }
+      });
+    },
+
+    async saveUserInstructions(content: string): Promise<void> {
+      const filePath = getUserInstructionsFilePath();
+      // 最终防线：与 CLI adapter 读取上限共用同一常量，防止其他 RPC 调用方绕过 UI 写入超限内容。
+      if (Buffer.byteLength(content, "utf8") > USER_INSTRUCTIONS_MAX_BYTES) {
+        const error = new Error("user_instructions_too_large");
+        (error as Error & { code: string }).code = "user_instructions_too_large";
+        throw error;
+      }
+      // 进程内 FIFO + OS 文件锁串行化同文件读写；原子写固定 0600，rename 后权限不回退。
+      await withFileLock(filePath, () => atomicWritePrivateTextFile(filePath, content));
     },
   };
 

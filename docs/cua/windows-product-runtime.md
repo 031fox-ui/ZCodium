@@ -222,7 +222,7 @@ Electron 官方 `checksums.json` 验证的 `electron-v41.0.3-win32-x64.zip`；zi
 `93346b31dfcd779c4c4cdfdfb2e3f9642e7a9888e388a8971ff3e95dbf948887`。
 
 本地命令执行器的 20 分钟上限恰好在 `rcedit` 修改 branded
-`ZCode Preview.exe` 时中断，遗留 exe 的版本仍是 Electron `41.0.3`，hash 也不同于
+`ZCodium Preview.exe` 时中断，遗留 exe 的版本仍是 Electron `41.0.3`，hash 也不同于
 cache 原始 `electron.exe`；Windows Application Control 因而拒绝启动它。该次命令没有
 可采信的最终 exit code，不能记为 branded unpacked build 成功。独立运行与 afterPack
 相同的 `verifyPackagedWindowsCuaHelper` 已验证最终 resources 中的 manifest、entry/addon

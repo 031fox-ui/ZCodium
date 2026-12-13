@@ -1,5 +1,5 @@
 /* oxlint-disable eslint(max-lines) */
-import { ArrowLeft, Rocket, type LucideIcon } from "lucide-react";
+import { ArrowLeft, type LucideIcon } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -72,6 +72,7 @@ import { PluginsSection } from "@/settings/PluginsSection.js";
 import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
 import { MemorySettingsSection } from "@/settings/MemorySettingsSection.js";
+import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import { OfficialServicesSettingsSection } from "@/settings/OfficialServicesSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
@@ -1061,7 +1062,7 @@ export function SettingsPage({
         setLocalePreference("system");
         return;
       }
-      if (value === "zh-CN" || value === "en-US" || value === "fa-IR") {
+      if (value === "zh-CN" || value === "en-US") {
         setLocalePreference(value as Locale);
       }
     },
@@ -1241,19 +1242,8 @@ export function SettingsPage({
                     );
                   })}
                 </div>
-
-                <SettingsSidebarButton
-                  icon={Rocket}
-                  label={intl.formatMessage({ id: "settings.onboarding" })}
-                  className="mt-4 border border-dashed border-border hover:border-border-hover"
-                  onClick={() => {
-                    requestOnboardingDialog();
-                  }}
-                >
-                  <span className="text-ui-base text-foreground">
-                    {intl.formatMessage({ id: "settings.onboarding" })}
-                  </span>
-                </SettingsSidebarButton>
+                {/* 引导入口已从设置侧栏底部隐藏（产品决策）；onboarding 弹窗与状态保留，
+                    仍可由首启流程与迁移入口触发。 */}
               </nav>
 
               <div className="max-lg:hidden">
@@ -1496,6 +1486,14 @@ export function SettingsPage({
                               onConsumePendingModelProviderTarget={() =>
                                 setPendingModelProviderTarget(undefined)
                               }
+                            />
+                          </ServiceProvider>
+                        ) : activeSection === "personalization" ? (
+                          <ServiceProvider services={localHostServices}>
+                            {/* 个性化指令是本机用户级文件，始终读写本地 Host，避免远程 workspace 写错机器。 */}
+                            <PersonalizationSection
+                              settingService={localHostServices.settingService}
+                              isDesktop={Boolean(isDesktop)}
                             />
                           </ServiceProvider>
                         ) : activeSection === "memory" ? (

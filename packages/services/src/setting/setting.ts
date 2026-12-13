@@ -8,6 +8,12 @@ export type WorkspaceSettingsProjection = Pick<
   "lastActiveWorkspace" | "lastWorkspaceSession" | "recentProjects" | "lastActiveTabIndex"
 >;
 
+/** 用户自定义指令（个性化）读取结果。文件缺失时 content 为空串。 */
+export interface UserInstructions {
+  content: string;
+  filePath: string;
+}
+
 export interface ISettingService {
   get(): Promise<AppSettings>;
   /** 完整连接映射写入必须传入原快照和操作版本；服务在锁内比较并递增版本。 */
@@ -22,6 +28,10 @@ export interface ISettingService {
   ): Promise<void>;
   /** Change the data base directory: copy data from old → new location, then persist the setting. */
   updateDataBaseDir(newDir: string | undefined): Promise<void>;
+  /** 读取用户自定义指令（个性化）文件 `~/.zcodium/AGENTS.md`。 */
+  getUserInstructions(): Promise<UserInstructions>;
+  /** 原子写入用户自定义指令（个性化）文件，按需创建 `~/.zcodium` 目录。 */
+  saveUserInstructions(content: string): Promise<void>;
 }
 
 export const ISettingService = createServiceDescriptor<ISettingService>(ServiceChannels.Setting);

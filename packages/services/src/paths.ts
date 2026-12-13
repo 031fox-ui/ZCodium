@@ -91,6 +91,18 @@ export function getAppConfigDir(): string {
   return join(getZCodeDataRootDir(), "v2");
 }
 
+/**
+ * `~/.zcodium/AGENTS.md`：用户自定义指令（个性化）的唯一事实源文件。
+ * home 解析必须与 CLI adapter 一致（HOME || USERPROFILE || os.homedir()），
+ * 不使用 ZCODE_DATA_BASE_DIR / ZCODE_DESKTOP_HOME_DIR，见 spec
+ * docs/ui/settings-personalization.md。
+ */
+export function getUserInstructionsFilePath(): string {
+  const envHome = process.env.HOME?.trim() || process.env.USERPROFILE?.trim();
+  const home = envHome && envHome.length > 0 ? envHome : homedir();
+  return join(home, ".zcodium", "AGENTS.md");
+}
+
 function readEnvValue(env: Record<string, string | undefined>, key: string): string | undefined {
   const direct = env[key]?.trim();
   if (direct) {

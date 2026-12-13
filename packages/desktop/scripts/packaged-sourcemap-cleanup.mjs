@@ -1,15 +1,11 @@
 import {
   existsSync,
-  mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { extname, resolve } from "node:path";
 
 const SOURCEMAP_REFERENCE_EXTENSIONS = new Set([".js", ".cjs", ".mjs", ".css"]);
@@ -74,55 +70,4 @@ export function removeSourceMapFilesInDirectory(rootDir) {
     summary.filesRemoved += 1;
   });
   return summary;
-}
-
-export async function cleanupPackagedSourcemaps({
-  appAsarPath,
-  resourcesDir,
-  runAsarCommand,
-  runTimedSync,
-  runTimedAsync,
-  replaceAppAsarFromStaging,
-  pruneStagingDirectory = null,
-  logger = console,
-}) {
-  if (existsSync(appAsarPath)) {
-    mkdirSync(tmpdir(), { recursive: true });
-    const stagingDir = mkdtempSync(resolve(tmpdir(), "zcode-app-asar-sourcemap-"));
-    try {
-      runTimedSync("afterPack:sourcemap-cleanup:asar-extract", () =>
-        runAsarCommand(["extract", appAsarPath, stagingDir]),
-      );
-      const stripSummary = stripSourceMappingUrlCommentsInDirectory(stagingDir);
-      const mapSummary = removeSourceMapFilesInDirectory(stagingDir);
-      const pruneSummary = pruneStagingDirectory ? await pruneStagingDirectory(stagingDir) : null;
-      if (
-        stripSummary.referencesRemoved > 0 ||
-        mapSummary.filesRemoved > 0 ||
-        (pruneSummary?.packagesRemoved ?? 0) > 0
-      ) {
-        if (pruneSummary?.packagesRemoved > 0) {
-          logger.log(
-            `[afterPack] removed incompatible platform packages count=${pruneSummary.packagesRemoved}: ${pruneSummary.removedNames.join(", ")}`,
-          );
-        }
-        logger.log(
-          `[afterPack] stripped sourceMappingURL references=${stripSummary.referencesRemoved} files=${stripSummary.filesChanged} maps=${mapSummary.filesRemoved}`,
-        );
-        await runTimedAsync("afterPack:sourcemap-cleanup:asar-pack", () =>
-          replaceAppAsarFromStaging({ sourceDir: stagingDir, appAsarPath }),
-        );
-      } else {
-        logger.log("[afterPack] app.asar sourcemap cleanup found no references");
-      }
-    } finally {
-      rmSync(stagingDir, { force: true, recursive: true });
-    }
-  }
-
-  const stripSummary = stripSourceMappingUrlCommentsInDirectory(resourcesDir);
-  const mapSummary = removeSourceMapFilesInDirectory(resourcesDir);
-  logger.log(
-    `[afterPack] resources sourcemap cleanup references=${stripSummary.referencesRemoved} files=${stripSummary.filesChanged} maps=${mapSummary.filesRemoved}`,
-  );
 }

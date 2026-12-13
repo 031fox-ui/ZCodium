@@ -30,6 +30,54 @@ export { isPublicStoreMarketplaceId };
 export { isTrustedImageUrl } from "@/lib/trustedImageUrl.js";
 
 /**
+ * 内置插件的展示文案本地化。
+ *
+ * 为什么需要这张表：官方插件通常靠 marketplace listing 的 displayName_i18n /
+ * description_i18n 本地化，但 node-repl-host 刻意没有 listing（它不进市场、不对用户
+ * 露出，只承载 node_repl 运行时产物）。设置页仍会把它列在「内置」分组里，此时展示
+ * 链路只能回退到 plugin.json 的英文 name/description。
+ *
+ * 这里按完整 Plugin ID 覆盖展示文案，不改 manifest、不生成 listing，避免把一个内部
+ * 宿主插件变成市场条目。波斯语（fa-IR）保持冻结，不新增翻译。
+ */
+const OFFICIAL_BUILTIN_PLUGIN_LOCALIZATIONS: Readonly<
+  Record<string, { name?: Record<string, string>; description?: Record<string, string> }>
+> = {
+  "node-repl-host@zcode-plugins-official": {
+    name: {
+      "zh-CN": "Node REPL 宿主",
+    },
+    description: {
+      "zh-CN":
+        "为 ZCode 官方能力提供共享的 node_repl 运行时宿主。非面向用户的插件：不携带技能，也不出现在任何市场列表中；Browser Use 与 Computer Use 启用它，并各自贡献自己的技能、文档与运行时资产。",
+    },
+  },
+};
+
+export function resolveBuiltinPluginLocalizedName(
+  pluginId: string,
+  locale: string,
+): string | undefined {
+  return resolveLocalizedText(
+    locale,
+    undefined,
+    OFFICIAL_BUILTIN_PLUGIN_LOCALIZATIONS[pluginId]?.name,
+  );
+}
+
+export function resolveBuiltinPluginLocalizedDescription(
+  pluginId: string,
+  locale: string,
+): string | undefined {
+  return resolveLocalizedText(
+    locale,
+    undefined,
+    OFFICIAL_BUILTIN_PLUGIN_LOCALIZATIONS[pluginId]?.description,
+  );
+}
+
+
+/**
  * 仅在名称唯一时允许从目录条目回退解析 listing。
  * 能力协议的旧 payload 可能没有 pluginId；同名插件并存时继续按裸名称 join
  * 会把第三方条目的品牌和图标误挂到另一个 marketplace，安全降级为 slug 更可靠。
@@ -138,10 +186,16 @@ export function formatCanonicalMarketplaceName(name: string, locale: string): st
 }
 
 export function resolveItemDisplayName(item: StorePluginItem, locale: string): string {
-  return resolvePluginDisplayName(item, locale);
+  // 无 listing 的内置插件（如 node-repl-host）在详情页也只能回退到 manifest slug，
+  // 先按完整 ID 查内置本地化表。
+  return resolveBuiltinPluginLocalizedName(item.id, locale) ?? resolvePluginDisplayName(item, locale);
 }
 
 export function resolveItemDescription(item: StorePluginItem, locale: string): string | undefined {
+  // 内置本地化表优先：这类插件没有 listing，manifest 只有英文描述，
+  // 若先读 base 会让中文界面永远显示英文。
+  const builtinDescription = resolveBuiltinPluginLocalizedDescription(item.id, locale);
+  if (builtinDescription) return builtinDescription;
   const base =
     item.summary?.description ?? item.info?.description ?? item.installedMeta?.description;
   return resolveLocalizedText(locale, base, item.listing?.descriptionI18n);
@@ -154,9 +208,15 @@ export function resolveManagedPluginDisplay(
   locale: string,
 ): { name: string; description: string | undefined } {
   const matchingItem = item?.id === plugin.id ? item : undefined;
+  // 无 listing 的内置插件（如 node-repl-host）只能回退到 manifest 英文文案，
+  // 由内置本地化表按完整 ID 补上展示名与描述。
+  const localizedName = resolveBuiltinPluginLocalizedName(plugin.id, locale);
+  const localizedDescription = resolveBuiltinPluginLocalizedDescription(plugin.id, locale);
   return {
-    name: resolvePluginDisplayName(matchingItem ?? plugin, locale),
-    description: matchingItem ? resolveItemDescription(matchingItem, locale) : plugin.description,
+    name: localizedName ?? resolvePluginDisplayName(matchingItem ?? plugin, locale),
+    description: matchingItem
+      ? resolveItemDescription(matchingItem, locale)
+      : (localizedDescription ?? plugin.description),
   };
 }
 

@@ -211,10 +211,11 @@ describe("WorkspaceHeaderActionSection", () => {
 
     expect(html).not.toContain("chat.summaryPanel.toggle");
     expect(html).toContain("workspaceHeader.help.menu");
-    expect(html).toContain("workspaceHeader.help.issueReport");
-    expect(html).toContain("workspaceHeader.help.productRequest");
-    expect(html).toContain("workspaceHeader.help.community");
-    expect(html).toContain("workspaceHeader.help.docs");
+    // 产品文档、用户社群、问题上报、给产品提需求已从帮助菜单隐藏。
+    expect(html).not.toContain("workspaceHeader.help.issueReport");
+    expect(html).not.toContain("workspaceHeader.help.productRequest");
+    expect(html).not.toContain("workspaceHeader.help.community");
+    expect(html).not.toContain("workspaceHeader.help.docs");
     expect(html).not.toContain("titleBar.menu.help.exportLogs");
     expect(html).toContain("terminal.toggle");
     expect(html).toContain("sidePane.expand");
