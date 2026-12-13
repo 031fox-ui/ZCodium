@@ -124,6 +124,48 @@ describe("useModelSelectionServiceView", () => {
     });
   });
 
+  it("同 Host 输入变化重读期间保留目录，切模型或档位不丢候选闪烁", async () => {
+    const reads: Array<{ resolve(value: ModelSelectionView): void }> = [];
+    const service: IModelSelectionService = {
+      getView: () =>
+        new Promise((resolve) => {
+          reads.push({ resolve });
+        }),
+      onDidChange: () => ({ dispose: vi.fn() }),
+    };
+    const first = { providerId: "custom-openai", modelId: "gpt-4o" };
+    const second = {
+      providerId: "custom-openai",
+      modelId: "gpt-4o",
+      options: { reasoningLevel: "high" },
+    };
+    const initialView = { ...view(4, "custom-openai"), effectiveSelection: first };
+    const hook = renderHook(
+      ({ selection }) =>
+        useModelSelectionServiceView(service, true, "remote-waiting", { selection }),
+      { initialProps: { selection: first } },
+    );
+    await act(async () => reads[0]!.resolve(initialView));
+    expect(hook.result.current.state).toMatchObject({ status: "ready" });
+
+    // 切换模型或思考档都会改写 selection 输入；重读期间必须仍持有同 Host 目录，
+    // 否则 SessionPane 只能把 null 交给 Composer，模型选择器会瞬时显示成无模型。
+    hook.rerender({ selection: second });
+    expect(hook.result.current.state).toEqual({
+      status: "loading",
+      catalog: { revision: 4, providers: initialView.providers },
+    });
+
+    await act(async () =>
+      reads[1]!.resolve({ ...view(5, "custom-openai"), effectiveSelection: second }),
+    );
+    expect(hook.result.current.state).toMatchObject({
+      status: "ready",
+      view: { revision: 5, effectiveSelection: second },
+    });
+    hook.unmount();
+  });
+
   it("公共事件只触发重读，不把别的调用者结果或空候选广播当自己的解析结果", async () => {
     let listener: ((next: ModelSelectionView) => void) | undefined;
     const selection = { providerId: "account-old", modelId: "m1" };

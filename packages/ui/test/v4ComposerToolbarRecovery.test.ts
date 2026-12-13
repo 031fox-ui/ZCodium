@@ -793,6 +793,21 @@ describe("V4ComposerModelControls recovery", () => {
     });
   });
 
+  it("同 Host 输入重读期间目录保留，合并模型触发器不禁用", () => {
+    renderToolbarMarkup({
+      modelSelectionState: {
+        status: "loading",
+        catalog: {
+          revision: mocks.modelSelectionView!.revision,
+          providers: mocks.modelSelectionView!.providers,
+        },
+      },
+    });
+    // 切模型/档位会触发 selection 重读；已有同 Host 目录时不应禁用触发器，
+    // 否则会出现一次可见的禁用闪烁。
+    expect(captured.modelSelectProps?.disabled).toBe(false);
+  });
+
   it("会话态候选档位只取目标 Host View，不取旧 Session 或 workspace 目录", () => {
     mocks.configOptions = [
       {

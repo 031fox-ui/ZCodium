@@ -1152,7 +1152,12 @@ function V4ComposerModelControlsImpl({
           onValueChange={handleModelValueChange}
           composerOptions={composerOptions}
           disabled={
-            disabled || recoveryPending || modelLocked || modelSelectionState.status !== "ready"
+            // 同 Host 重读期间目录仍可展示（官方 v4.2 的 catalog 兜底），
+            // 不能再按 ready 门禁禁用触发器，否则切模型/档位会出现禁用闪烁。
+            disabled ||
+            recoveryPending ||
+            modelLocked ||
+            (!modelSelectionView && modelSelectionState.status !== "ready")
           }
           tooltipTitle={modelTriggerDisplay.fullLabel}
           shortcutLabel={modelShortcutLabel}

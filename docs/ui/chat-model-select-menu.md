@@ -27,6 +27,9 @@
 - `packages/ui/src/v4/composer/V4ComposerToolbar.tsx`
   - 把聊天 toolbar 的模型分组、锁定状态、切换回调与 `composerOptions`（Provider / Models / Effort 文案与档位）传入 `ModelConfigSelect`。
   - 档位并入模型合并面板后，独立的 `ThoughtLevelCycleControl` 只在模型锁定或 Highspeed 倒计时期间补位。
+  - 切模型或思考档会改写 `ModelSelectionViewInput.selection`；同 Host 重读期间目录仍可展示，trigger 不再按 `ready` 门禁禁用，避免一次可见的禁用/空模型闪烁。首次加载没有目录时仍保持不可交互。
+- `packages/ui/src/hooks/useModelSelectionView.ts`
+  - selection 输入变化触发的重读期间保留同 Host 的 `revision/providers` 目录（`loading.catalog`），但绝不把旧 `effectiveSelection` 当作新选择的解析结果。展示层用目录兜底，提交与配置解析仍只消费 `ready` 的完整 View。
 - `packages/ui/src/v4/ConversationComposer.tsx`
   - 模式、模型、思考深度三个配置 picker 共享 composer-local 的打开状态；任一时刻最多一个
     picker 展开。点击另一个 trigger 时，旧 picker 必须先退出可见状态，后点击的 picker

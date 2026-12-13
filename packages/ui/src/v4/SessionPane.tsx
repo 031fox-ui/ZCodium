@@ -1295,6 +1295,13 @@ export function SessionPane({
   });
   const modelSelectionView =
     modelSelectionRead.state.status === "ready" ? modelSelectionRead.state.view : null;
+  // Bug 原因：切换模型或思考档会改写 selection 解析输入，Hook 重读期间没有 ready View；
+  // 只把 ready View 传给 Composer 会让模型选择器瞬时丢掉候选目录，显示成“无模型”。
+  // 修复依据：官方 v4.2 在同 Host 重读时保留目录（loading.catalog）供展示兜底，
+  // 提交与配置解析仍只消费 ready View。
+  const modelSelectionDisplayView =
+    modelSelectionView ??
+    (modelSelectionRead.state.status === "loading" ? modelSelectionRead.state.catalog : null);
   const draftModelSelectionRevisionRef = useRef<number | null>(null);
   useEffect(() => {
     if (sessionId !== null) {
@@ -4361,7 +4368,7 @@ export function SessionPane({
       workspacePath={workspacePath}
       workspaceIdentity={workspaceIdentity}
       remoteSessionId={remoteSessionId ?? undefined}
-      modelSelectionView={modelSelectionView}
+      modelSelectionView={modelSelectionDisplayView}
       modelSelectionState={modelSelectionRead.state}
       modelSelectionReload={modelSelectionRead.reload}
       attachmentSessionId={effectiveSessionId}
