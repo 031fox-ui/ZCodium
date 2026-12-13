@@ -4,17 +4,18 @@
 
 ## 目标
 
-聊天输入框复用 `ModelConfigSelect`，模型选择交互使用简单菜单承载，减少搜索型 Command 列表在小范围模型切换里的操作成本。
+聊天输入框复用 `ModelConfigSelect`。Composer 合并面板使用 Popover 承载 Provider、普通搜索栏、listbox 模型列表和原生滑杆；其他调用点继续使用 DropdownMenu。减少搜索型 Command 列表在小范围模型切换里的操作成本。
 
 ## 当前实现
 
 - `packages/ui/src/ModelConfigSelect.tsx`
-  - 使用现有 `DropdownMenu` 组件渲染模型菜单，保持 `bg-menu`、紧凑行高和键盘菜单语义。
-  - 多个 provider 时，一级菜单展示 provider；悬停或键盘展开二级菜单后展示该 provider 下的 model。
+  - Composer 合并入口使用 `Popover` 面板：`ComposerModelMenu` 承载 Provider 菜单、普通搜索栏、`role="listbox"` 模型列表与原生 thought/effort 滑杆；非 composer 调用点继续使用 `DropdownMenu` 组件渲染模型菜单，保持 `bg-menu`、紧凑行高和键盘菜单语义。
+  - 多个 provider 时，一级菜单展示 provider；悬停或键盘展开二级菜单后展示该 provider 下的 model。Composer 面板的模型项使用 `role="option"` 与 `aria-selected`；其他调用点使用 `DropdownMenuRadioItem`。
+  - Composer 面板的 Effort 滑杆按目录档位渲染圆点、绿色填充与最高档气泡动画（GLM FlashX / Highspeed 共用视觉）；档位为空时显示占位文案与 i 图标，不画伪档位。
   - Z.ai / BigModel family 在分组标题展示当前连接方式短徽标，例如 `Start`、`Individual`、`Team`、
     `API`；连接方式徽标使用无边框的弱表面圆形 pill，模型项本身不重复徽标。连接方式只在设置页切换，输入框菜单只消费当前 selection。
   - 只有一个 provider 时，一级菜单直接展示 model 列表，不额外包一层 provider。
-  - 选中 model 使用 `DropdownMenuRadioItem` 保留单选状态；受当前运行任务限制的 model 使用禁用语义和锁定提示，不触发切换。
+  - 非 composer 调用点选中的 model 使用 `DropdownMenuRadioItem` 保留单选状态；受当前运行任务限制的 model 使用禁用语义和锁定提示，不触发切换。
   - 模型配置的输入类型包含任意非 Text 值时，模型名后紧跟本地化的“视觉 / Vision”紧凑徽标。徽标使用轻量圆形 pill：细边框、弱表面背景、`text-ui-xs` 中等字重；徽标属于左侧模型内容，行尾选中对号的位置不变。它只描述 provider registry 中已经声明的输入类型，不承诺当前 adapter 一定能发送相应附件。
   - `Ctrl+M` 只唤起模型菜单，不按顺序循环切换模型；模型切换必须由用户在菜单中明确选择。
   - trigger 文案切换时复用 toolbar rolling label 动效，和 mode / thought level 控件保持一致；系统开启 reduced motion 时直接静态替换。
@@ -24,7 +25,8 @@
   - 模型切换 pending 时，loading spinner 放在文案后面，避免模型名左侧宽度变化造成视觉跳动。
   - “管理模型”入口继续由调用方控制，只改变承载组件，不改变 settings 导航链路。
 - `packages/ui/src/v4/composer/V4ComposerToolbar.tsx`
-  - 只负责把聊天 toolbar 的模型分组、锁定状态和切换回调传入 `ModelConfigSelect`。
+  - 把聊天 toolbar 的模型分组、锁定状态、切换回调与 `composerOptions`（Provider / Models / Effort 文案与档位）传入 `ModelConfigSelect`。
+  - 档位并入模型合并面板后，独立的 `ThoughtLevelCycleControl` 只在模型锁定或 Highspeed 倒计时期间补位。
 - `packages/ui/src/v4/ConversationComposer.tsx`
   - 模式、模型、思考深度三个配置 picker 共享 composer-local 的打开状态；任一时刻最多一个
     picker 展开。点击另一个 trigger 时，旧 picker 必须先退出可见状态，后点击的 picker
@@ -33,6 +35,12 @@
   - picker owner 只在当前 `workspaceKey + sessionId/draft scope` 内有效；scope 切换时必须
     同步清空。`ConversationComposer` React 实例可以跨 task/draft 复用，但打开状态不得跨 scope
     保留或自动弹出。
+
+## 本分支与官方 v4.2 的差异
+
+- 不启用依赖在线账号套餐的 provider「连接方式」切换：`ComposerModelMenu` 的 `providerMenu` 与
+  `group.connectionOptions` 均不传入，分组只消费 registry 当前 selection 与显示徽标。
+- `ConversationComposer` 的三 picker 互斥与 scope 清理本轮未改，仍按现状运行，后续单独对齐。
 
 ## 兼容边界
 

@@ -781,12 +781,12 @@ describe("V4ComposerModelControls recovery", () => {
     const onSelectThought = vi.fn();
 
     renderToolbarMarkup({ onSelectThought });
-    expect(captured.thoughtControlProps?.indicatorClassName).toBe("block");
-    expect(captured.thoughtControlProps?.composerCollapsePriority).toBe(3);
-    captured.thoughtControlProps?.onValueChange("");
+    // 档位已并入模型合并面板：通过 composerOptions 的 onValueChange 观察同一回调。
+    expect(captured.modelSelectProps?.composerOptions).toBeDefined();
+    captured.modelSelectProps?.composerOptions?.onValueChange("");
     expect(onSelectThought).not.toHaveBeenCalled();
 
-    captured.thoughtControlProps?.onValueChange("high");
+    captured.modelSelectProps?.composerOptions?.onValueChange("high");
     expect(onSelectThought).toHaveBeenCalledWith("high", {
       provider: "custom-openai",
       model: "gpt-4o",
@@ -824,11 +824,9 @@ describe("V4ComposerModelControls recovery", () => {
       },
     });
 
-    expect(captured.thoughtControlProps?.option.options?.map(({ value }) => value)).toEqual([
-      "low",
-      "high",
-      "max",
-    ]);
+    expect(
+      captured.modelSelectProps?.composerOptions?.levels.map(({ value }) => value),
+    ).toEqual(["low", "high", "max"]);
   });
 
   it.each([{ thoughtLevels: [] }, { thoughtLevels: ["disabled"] }])(
@@ -844,7 +842,7 @@ describe("V4ComposerModelControls recovery", () => {
           mode: "build",
         },
       });
-      expect(captured.thoughtControlProps?.option.currentValue).toBe("");
+      expect(captured.modelSelectProps?.composerOptions?.value).toBe("");
     },
   );
 
@@ -869,9 +867,9 @@ describe("V4ComposerModelControls recovery", () => {
       },
     });
 
-    expect(captured.thoughtControlProps?.option).toMatchObject({
-      currentValue: "disabled",
-      options: [{ value: "disabled" }],
+    expect(captured.modelSelectProps?.composerOptions).toMatchObject({
+      value: "disabled",
+      levels: [{ value: "disabled" }],
     });
   });
 
@@ -891,7 +889,7 @@ describe("V4ComposerModelControls recovery", () => {
       },
     });
 
-    expect(captured.thoughtControlProps).toBeNull();
+    expect(captured.modelSelectProps?.composerOptions?.value).toBe("");
   });
 
   it("输入框工具条不再渲染 provider retry 状态", () => {
