@@ -309,6 +309,11 @@ function shouldCopyOfficialPluginAsset(sourcePath) {
   return !excludedOfficialPluginAssetNames.has(name) && !name.endsWith(".pyc");
 }
 const isBootstrapWithRemote = process.env.ZCODE_BOOTSTRAP_WITH_REMOTE === "1";
+const useTurboBuild = process.env.ZCODE_DESKTOP_AGENT_BUILD_MODE === "turbo";
+// build-desktop-agent-cli.mjs 的默认 pnpm 路径会构建 requiredDevPluginRuntimeBuilds
+// （与本脚本 requiresRuntime 的 8 个插件完全相同）；只有 turbo / bootstrap 路径不构建
+// 插件 runtime。默认路径下这里只做产物断言，避免冷构建把 8 个插件重复构建两遍。
+const cliBuildAlsoBuildsPluginRuntimes = !useTurboBuild && !isBootstrapWithRemote;
 
 function buildCliBundle() {
   console.log("[prepare:agent-bundle] building zcode-cli app-server bundle ...");
@@ -342,6 +347,15 @@ function buildOfficialPluginRuntimes() {
         env: pnpmRunEnv,
       },
     );
+    assertOfficialPluginRuntime(plugin);
+  }
+}
+
+// 默认 pnpm 路径下 build-desktop-agent-cli 已经构建过这些插件 runtime，这里只校验产物，
+// 不再重复 pnpm 构建；缺失时仍会抛错，不会静默放过。
+function assertOfficialPluginRuntimes() {
+  for (const plugin of officialPluginPackages) {
+    if (!plugin.requiresRuntime) continue;
     assertOfficialPluginRuntime(plugin);
   }
 }
@@ -526,7 +540,11 @@ ensureAgentBundleBuild({
   requiredOutputs: collectAgentBundleRequiredOutputs(),
   build: () => {
     buildCliBundle();
-    buildOfficialPluginRuntimes();
+    if (cliBuildAlsoBuildsPluginRuntimes) {
+      assertOfficialPluginRuntimes();
+    } else {
+      buildOfficialPluginRuntimes();
+    }
     stageBundle();
     stageOfficialPlugins();
     stageBundledSkillPack();

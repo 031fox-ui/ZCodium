@@ -29,9 +29,8 @@ const cuaPluginRuntimeStagingEnv = {
   ZCODE_CUA_DEV_MODE: "1",
 };
 // 修复原因：桌面 Agent 构建有普通 pnpm 和 bootstrap:with-remote 直跑 tsc 两条路径。
-// 过去两条路径分别维护依赖顺序，新增 @zcode/telemetry 后只更新了 bootstrap 依赖，
-// 干净 CI 中 telemetry/dist 尚不存在，bootstrap 会因无法解析类型入口而失败。
-// 两条路径统一从这一份有序清单派生，避免后续新增 workspace 依赖时再次漂移。
+// 过去两条路径分别维护依赖顺序，新增依赖时容易只更新其中一条，干净 CI 里因上一级 dist
+// 尚未生成而解析失败。两条路径统一从这一份有序清单派生，避免后续新增 workspace 依赖时再次漂移。
 const cliWorkspaceBuilds = [
   { packageName: "@zcode/shared-types", packageDir: "shared-types" },
   { packageName: "@zcode/contracts", packageDir: "contracts" },
@@ -48,7 +47,9 @@ const cliWorkspaceBuilds = [
   { packageName: "@zcode/core", packageDir: "core" },
   { packageName: "@zcode/adapters", packageDir: "adapters" },
   { packageName: "@zcode/i18n", packageDir: "i18n" },
-  { packageName: "@zcode/telemetry", packageDir: "telemetry" },
+  // @zcode/telemetry 已随遥测下线删除（见 apps/zcode-cli/specs/no-telemetry.md）。
+  // 保留该条目会让默认 pnpm 路径打印 "No projects matched the filters"，并让
+  // bootstrap:with-remote 直跑 tsc 时 cwd 指向不存在的目录而失败，故移除。
   { packageName: "@zcode/bootstrap", packageDir: "bootstrap" },
 ];
 // 官方插件 manifest 可以在 server.js 缺失时被 filesystem seed，直到 session
