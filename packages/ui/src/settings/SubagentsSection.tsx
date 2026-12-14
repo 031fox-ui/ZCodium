@@ -72,6 +72,9 @@ import {
   PluginSearchEmptyState,
 } from "@/settings/PluginInstallEmptyState.js";
 import {
+  resolveBuiltInSubagentDescription as resolveBuiltInSubagentDescriptionByName,
+} from "@/settings/pluginBuiltInDescriptions.js";
+import {
   resolvePluginDisplayName,
   resolveUniquePluginListingByName,
 } from "@/settings/pluginStoreListing.js";
@@ -168,28 +171,13 @@ function getBuiltInSubagentName(agent: AgentSummary): BuiltInSubagentName | null
  * 设置页按名称映射到 i18n 键显示本地化描述；实际给到模型的 systemPrompt 不受影响。
  * visual-judge 由各办公插件随产品分发，描述同样来自英文 Markdown frontmatter，按名称映射。
  * 非内建子智能体沿用原始描述，插件/用户自建的描述由作者维护，不在此翻译。
+ * 具体映射逻辑抽到共享模块 pluginBuiltInDescriptions，供插件详情页与 `/` 面板复用，避免分叉。
  */
 function resolveBuiltInSubagentDescription(
   agent: AgentSummary,
   intl: IntlInstance,
 ): string | null {
-  const builtInName = getBuiltInSubagentName(agent);
-  if (builtInName === "general-purpose") {
-    return intl.formatMessage({
-      id: "settings.subagents.builtIn.generalPurpose.description",
-    });
-  }
-  if (builtInName === "Explore") {
-    return intl.formatMessage({
-      id: "settings.subagents.builtIn.explore.description",
-    });
-  }
-  if (agent.name === "visual-judge" || agent.name.endsWith(":visual-judge")) {
-    return intl.formatMessage({
-      id: "settings.subagents.builtIn.visualJudge.description",
-    });
-  }
-  return null;
+  return resolveBuiltInSubagentDescriptionByName(agent.name, intl);
 }
 
 function getKnownTools(values: readonly string[] | undefined): string[] {

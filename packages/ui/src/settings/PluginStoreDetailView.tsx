@@ -43,6 +43,7 @@ import {
   describeResultToDisplayGroups,
 } from "@/settings/pluginManagedResourceGroups.js";
 import type { PluginComponentDisplayGroup } from "@/settings/PluginComponentGroups.js";
+import { resolveBuiltInPluginComponentDescription } from "@/settings/pluginBuiltInDescriptions.js";
 import type { PluginDescribeEntry } from "@/store/pluginManagementStore.js";
 
 // 组件分区顺序与截图一致：MCP 服务器 → 技能 → 命令 → 子智能体 → Hooks。
@@ -344,7 +345,11 @@ function ComponentSection({ group }: { group: PluginComponentDisplayGroup }) {
               </div>
               {componentItem.description ? (
                 <div className="mt-0.5 line-clamp-1 text-ui-base text-foreground-subtle">
-                  {componentItem.description}
+                  {resolveBuiltInPluginComponentDescription(
+                    componentItem.name,
+                    group.kind,
+                    intl,
+                  ) ?? componentItem.description}
                 </div>
               ) : null}
             </div>

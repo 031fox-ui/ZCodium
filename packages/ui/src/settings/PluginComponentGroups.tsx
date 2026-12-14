@@ -2,6 +2,7 @@ import type { ZCodePluginComponentKind } from "@zcode/shared";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { resolveBuiltInPluginComponentDescription } from "@/settings/pluginBuiltInDescriptions.js";
 
 /** 详情中单个组件项：名称（mono）+ 可选描述（次行）。 */
 export interface PluginComponentDisplayItem {
@@ -73,7 +74,8 @@ export function PluginComponentGroups({
                   <div className="truncate font-mono text-ui-xs text-foreground">{item.name}</div>
                   {item.description ? (
                     <div className="mt-0.5 line-clamp-2 text-ui-xs leading-snug text-foreground-subtle">
-                      {item.description}
+                      {resolveBuiltInPluginComponentDescription(item.name, group.kind, intl) ??
+                        item.description}
                     </div>
                   ) : null}
                 </li>

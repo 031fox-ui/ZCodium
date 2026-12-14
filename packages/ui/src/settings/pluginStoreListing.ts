@@ -49,7 +49,7 @@ const OFFICIAL_BUILTIN_PLUGIN_LOCALIZATIONS: Readonly<
     },
     description: {
       "zh-CN":
-        "为 ZCode 官方能力提供共享的 node_repl 运行时宿主。非面向用户的插件：不携带技能，也不出现在任何市场列表中；Browser Use 与 Computer Use 启用它，并各自贡献自己的技能、文档与运行时资产。",
+        "为 ZCode 官方能力提供共享的 node_repl 运行时宿主。非面向用户的插件：不携带技能，也不出现在任何市场列表中；Browser Use 与 Computer Use 会启用它，并各自贡献自己的技能、文档与运行时资产。",
     },
   },
 };

@@ -4419,6 +4419,52 @@ const enUS: Record<string, string> = {
     "Use when ZCode needs to inspect, plan, or execute restoration of old ACP-era ZCode sessions from ~/.zcode/v2/sessions into the new ZCode task/session stores. Trigger when the user needs to choose a previous agent, select a workspace to restore, pick a specific historical conversation, dry-run legacy session migration, or reason about tasks-index.sqlite and ~/.zcode/cli/db/db.sqlite consistency.",
   "settings.skills.builtIn.dynamicWorkflows.description":
     "Use when writing, debugging, or resubmitting a dynamic-workflow script for the CreateWorkflow tool: choosing subagent topology, typing subagent results, fanning out over files or git, gating loops on world.run commands, testing pieces with EvalWorkflowSnippet, planner-reviewer loops, confirming findings before reporting them, report() salvage, the report shape a run returns, publishing artifacts the user opens, leaving typed holes to fill mid-run, and handling a backgrounded run.",
+  "settings.skills.builtIn.androidDev.description":
+    "Build, run, inspect, and lightly automate Android apps through the android-emulator MCP tools.",
+  "settings.skills.builtIn.iosDev.description":
+    "Build, run, inspect, and lightly automate iOS Simulator apps through the ios-simulator MCP tools.",
+  "settings.skills.builtIn.brainstorming.description":
+    "Use before any creative work, including creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements, and design before implementation.",
+  "settings.skills.builtIn.dispatchingParallelAgents.description":
+    "Use when facing 2+ independent tasks that can be worked on without shared state or sequential dependencies.",
+  "settings.skills.builtIn.executingPlans.description":
+    "Use when you have a written implementation plan to execute in a separate session with review checkpoints.",
+  "settings.skills.builtIn.finishingADevelopmentBranch.description":
+    "Use when implementation is complete, tests pass, and you need to decide how to integrate the work through merge, PR, or cleanup.",
+  "settings.skills.builtIn.receivingCodeReview.description":
+    "Use when receiving code review feedback before implementing suggestions, especially when feedback is unclear or technically questionable.",
+  "settings.skills.builtIn.requestingCodeReview.description":
+    "Use when completing tasks, implementing major features, or before merging to verify work meets requirements.",
+  "settings.skills.builtIn.subagentDrivenDevelopment.description":
+    "Use when executing implementation plans with independent tasks in the current session.",
+  "settings.skills.builtIn.systematicDebugging.description":
+    "Use when encountering any bug, test failure, or unexpected behavior, before proposing fixes.",
+  "settings.skills.builtIn.testDrivenDevelopment.description":
+    "Use when implementing any feature or bugfix, before writing implementation code.",
+  "settings.skills.builtIn.usingGitWorktrees.description":
+    "Use when starting feature work that needs isolation or before executing implementation plans. Ensures an isolated workspace exists via native tools or git worktree fallback.",
+  "settings.skills.builtIn.usingSuperpowers.description":
+    "Use when starting any conversation. Establishes how to find and use skills, requiring Skill tool invocation before any response including clarifying questions.",
+  "settings.skills.builtIn.verificationBeforeCompletion.description":
+    "Use before claiming work is complete, fixed, or passing. Requires running verification commands and confirming output before success claims.",
+  "settings.skills.builtIn.writingPlans.description":
+    "Use when you have a spec or requirements for a multi-step task, before touching code.",
+  "settings.skills.builtIn.writingSkills.description":
+    "Use when creating new skills, editing existing skills, or verifying skills work before deployment.",
+  "settings.skills.builtIn.computerUse.description":
+    "Use when a task needs a native desktop app's own UI or the OS. For anything inside a web page, use Browser Use. Main agent only.",
+  "settings.skills.builtIn.diagnosingCommands.description":
+    "Use to diagnose and fix ZCode custom slash-command (/command) configuration problems in the ZCode client. Applies when a command is missing, is overridden by a higher-precedence command of the same name, has a frontmatter parse error, is dropped for having an empty body, has an invalid name, does not substitute $ARGUMENTS/$1, uses a colon rather than a slash for nested names, has a misspelled frontmatter key, or disappears because the plugin providing it is disabled. Provides the discovery order, how to inspect commands in the client, common pitfalls, and a step-by-step localization and repair workflow.",
+  "settings.skills.builtIn.diagnosingHooks.description":
+    "Use to diagnose and fix ZCode hook configuration problems in the ZCode client. Applies when a hook does not trigger, an event name is wrong, a matcher does not match a tool name, a script is not executable, template variables are not expanded, a timeout unit is mistaken (seconds versus milliseconds), the command and process field styles are mixed, a hook's JSON output fails validation, a hook blocks the session unexpectedly, or configuration-file hooks are not enabled. Provides configuration sources, the hooks.json schema, how to inspect hooks in the client, and a step-by-step localization and repair workflow.",
+  "settings.skills.builtIn.diagnosingMcp.description":
+    "Use to diagnose and fix ZCode MCP (Model Context Protocol) server configuration problems in the ZCode client. Applies when an MCP server will not connect, its tools (mcp__server__tool) do not appear, it shows as disabled or failed, connections time out, a command cannot be found, template variables are not expanded, or a server defined in a configuration file has no effect. Provides configuration locations, how to inspect status in Settings, common pitfalls, and a step-by-step localization and repair workflow.",
+  "settings.skills.builtIn.diagnosingPlugins.description":
+    "Use to diagnose and fix ZCode plugin and marketplace problems in the ZCode client. Applies when a plugin is not listed, adding a marketplace or installing a plugin fails, a plugin is enabled but its skills or commands are missing, a built-in plugin still appears after being disabled, a plugin is not enabled as expected, a plugin.json manifest has a parse error, a plugin name is invalid, a dependency is unresolved or blocked across marketplaces, or a sensitive configuration value cannot be entered in the interface. Provides the plugin lifecycle, manifest schema, how to manage plugins in the client, and a step-by-step localization and repair workflow.",
+  "settings.skills.builtIn.diagnosingSkills.description":
+    "Use to diagnose and fix ZCode skill configuration problems in the ZCode client. Applies when a skill is not discovered, is installed but does not trigger automatically, is shadowed by a higher-precedence skill of the same name, is disabled by configuration, has a SKILL.md frontmatter error, fails to load because its description is too long, or disappears because the plugin providing it is disabled. Provides the discovery order, how to inspect skills in the client, common pitfalls, and a step-by-step localization and repair workflow.",
+  "settings.skills.builtIn.zcodeConfigurationGuide.description":
+    "Use when configuring ZCode's extension resources (MCP servers, slash commands, skills, hooks, and plugins) or instruction files such as AGENTS.md in the ZCode client. Explains where each resource is configured at the user and workspace scope, the discovery order, precedence, and merge rules, plus guidance on which location to choose. Use when someone asks how to add an MCP server, command, skill, hook, plugin, or AGENTS.md instructions, where a configuration file lives, why a configuration is not taking effect, or needs routing to a specific diagnostic skill.",
   "settings.skills.group.local": "Workspace and personal skills",
   "settings.skills.group.plugin": "Plugin skills",
   "settings.skills.filter.label": "Source filter",
@@ -4842,6 +4888,12 @@ const enUS: Record<string, string> = {
   "settings.plugins.detail.component.agent": "Agents",
   "settings.plugins.detail.component.command": "Commands",
   "settings.plugins.detail.component.skill": "Skills",
+  "settings.plugins.builtIn.command.restoreLegacySessions.description":
+    "Select and restore a legacy ZCode session.",
+  "settings.plugins.builtIn.command.androidDev.description":
+    "Start the Android emulator development loop.",
+  "settings.plugins.builtIn.command.iosDev.description":
+    "Start the iOS simulator development loop.",
   "settings.plugins.detail.component.hook": "Hooks",
   "settings.plugins.detail.component.mcp": "MCP servers",
   "settings.plugins.detail.component.lsp": "LSP servers",
@@ -6561,6 +6613,13 @@ const enUS: Record<string, string> = {
   "chat.slash.emptyUnavailable":
     "No slash commands have been broadcast for the current ZCodium Agent session",
   "chat.slash.emptyResults": "No matching slash commands",
+  "chat.slash.builtIn.command.goal.description": "Show or set the current session goal.",
+  "chat.slash.builtIn.command.workflow.description":
+    "Design and launch a dynamic workflow for a task.",
+  "chat.slash.builtIn.command.compact.description":
+    "Compact the current conversation with optional instructions.",
+  "chat.slash.builtIn.command.init.description":
+    "Create or update workspace AGENTS.md instructions.",
   // Errors
   "chat.error.connectionLost": "Connection to agent lost",
   "chat.error.processExited": "Agent process exited unexpectedly",

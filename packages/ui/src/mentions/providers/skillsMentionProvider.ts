@@ -5,7 +5,7 @@ import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
 import { buildSkillMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { useSkills } from "@/hooks/useSkills.js";
 import { filterSkillsForProvider } from "@/lib/skillSourceFilter.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useZCodeIntl, type IntlInstance } from "@/i18n/IntlProvider.js";
 import { resolveSkillDisplayDescription, resolveSkillSourceLabel } from "@/lib/builtinSkillI18n.js";
 
 export function mapSkillsToMentionItemsForTest(
@@ -17,6 +17,7 @@ export function mapSkillsToMentionItemsForTest(
     scope: SkillScope;
     pluginName?: string;
   }>,
+  intl?: IntlInstance,
   locale?: Locale,
 ): MentionItem[] {
   const uniqueSkillsByName = new Map<string, (typeof skills)[number]>();
@@ -39,7 +40,9 @@ export function mapSkillsToMentionItemsForTest(
 
   return uniqueSkills.map((skill) => {
     const sourceLabel = resolveSkillSourceLabel(skill.scope, locale);
-    const description = resolveSkillDisplayDescription(skill, locale);
+    const description = intl
+      ? resolveSkillDisplayDescription(skill, intl)
+      : skill.description;
     return {
       id: `skill:${skill.id}`,
       category: "skills",
@@ -67,7 +70,7 @@ export function useSkillsMentionProvider(
   emptyText: string,
   title: string,
 ): MentionCategoryResult {
-  const { locale } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const { skills, loading, error } = useSkills({
     workspacePath,
     workspaceIdentity,
@@ -79,9 +82,10 @@ export function useSkillsMentionProvider(
     () =>
       mapSkillsToMentionItemsForTest(
         filterSkillsForProvider(skills, provider).filter((skill) => skill.enabled),
+        intl,
         locale,
       ),
-    [locale, provider, skills],
+    [intl, locale, provider, skills],
   );
 
   const items = useMemo(

@@ -13,6 +13,15 @@ vi.mock("@/hooks/useSubagents.js", () => ({
   useSubagents: () => mockSubagentsState,
 }));
 
+vi.mock("@/i18n/IntlProvider.js", () => ({
+  useZCodeIntl: () => ({
+    intl: {
+      formatMessage: ({ id }: { id: string }) => id,
+    },
+    locale: "en-US",
+  }),
+}));
+
 import {
   mapSubagentsToMentionItemsForTest,
   useSubagentsMentionProvider,

@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
+import enUS from "../src/i18n/locales/en-US.js";
+import zhCN from "../src/i18n/locales/zh-CN.js";
 import { mapSkillsToMentionItemsForTest } from "../src/mentions/providers/skillsMentionProvider.js";
+import type { IntlInstance } from "../src/i18n/IntlProvider.js";
+
+// 用真实 locale 文件构造 intl，让测试覆盖「技能名 → i18n 键 → locale 值」的完整解析链路，
+// 与运行时 useZCodeIntl 行为一致。
+function intlFor(messages: Record<string, string>): IntlInstance {
+  return {
+    formatMessage: ({ id }: { id: string }) => messages[id] ?? id,
+  };
+}
 
 describe("skills mention provider", () => {
   it("dedupes same-name skills for $ panel and prefers workspace source", () => {
@@ -67,12 +78,12 @@ describe("skills mention provider", () => {
       pluginName: "document-skills",
     };
 
-    expect(mapSkillsToMentionItemsForTest([skill], "en-US")[0]?.description).toContain(
-      "Plugin · Professional PDF toolkit",
-    );
-    expect(mapSkillsToMentionItemsForTest([skill], "zh-CN")[0]?.description).toContain(
-      "插件 · 专业 PDF 工具集",
-    );
+    expect(
+      mapSkillsToMentionItemsForTest([skill], intlFor(enUS), "en-US")[0]?.description,
+    ).toContain("Plugin · Professional PDF toolkit");
+    expect(
+      mapSkillsToMentionItemsForTest([skill], intlFor(zhCN), "zh-CN")[0]?.description,
+    ).toContain("插件 · 专业的 PDF 工具集");
   });
 
   it("localizes the official Browser Use tester skill by plugin name", () => {
@@ -85,11 +96,11 @@ describe("skills mention provider", () => {
       pluginName: "browser-use",
     };
 
-    expect(mapSkillsToMentionItemsForTest([skill], "en-US")[0]?.description).toContain(
-      "Plugin · Run pure GUI black-box tests",
-    );
-    expect(mapSkillsToMentionItemsForTest([skill], "zh-CN")[0]?.description).toContain(
-      "插件 · 使用 ZCode Browser Use 对网页和本地 Web 前端执行纯 GUI 黑盒测试",
-    );
+    expect(
+      mapSkillsToMentionItemsForTest([skill], intlFor(enUS), "en-US")[0]?.description,
+    ).toContain("Plugin · Use the browser automation tooling");
+    expect(
+      mapSkillsToMentionItemsForTest([skill], intlFor(zhCN), "zh-CN")[0]?.description,
+    ).toContain("插件 · 使用会话中可用的浏览器自动化工具");
   });
 });

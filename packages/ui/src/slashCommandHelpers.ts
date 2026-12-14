@@ -6,6 +6,8 @@ import type { AgentSummary, Locale, SkillSummary, ZCodeSlashCommand } from "@zco
 import type { MentionItem } from "@/mentions/mentionTypes.js";
 import { mapSubagentsToMentionItemsForTest } from "@/mentions/providers/subagentsMentionProvider.js";
 import { mapSkillsToMentionItemsForTest } from "@/mentions/providers/skillsMentionProvider.js";
+import type { IntlInstance } from "@/i18n/IntlProvider.js";
+import { resolveBuiltInCommandDescription } from "@/settings/pluginBuiltInDescriptions.js";
 import {
   extractActivePromptInputTrigger,
   getActivePromptInputTokenTailLength,
@@ -87,7 +89,10 @@ export function normalizeSlashCommandValue(name: string): string {
   return name.trim().replace(/^\/+/, "");
 }
 
-export function buildSlashSuggestions(commands: ZCodeSlashCommand[]): PromptInputSuggestionItem[] {
+export function buildSlashSuggestions(
+  commands: ZCodeSlashCommand[],
+  intl?: IntlInstance,
+): PromptInputSuggestionItem[] {
   return commands.flatMap((command) => {
     const value = normalizeSlashCommandValue(command.name);
     // UI 曾同时维护内建白名单、GLM `/goal` fallback 和 v4 追加目录，
@@ -96,14 +101,25 @@ export function buildSlashSuggestions(commands: ZCodeSlashCommand[]): PromptInpu
     if (!value) {
       return [];
     }
+    // 内建命令（协议内建 goal/workflow/compact/init 与插件命令 android-dev/ios-dev/restore-legacy-sessions）
+    // 的描述来自英文 CLI 目录或插件 Markdown frontmatter，按名称映射到 i18n 键显示本地化描述。
+    const localizedDescription = intl ? resolveBuiltInCommandDescription(value, intl) : null;
     return [
       {
         id: `slash:${value}`,
         trigger: "/",
         value,
         label: command.inputHint?.trim() || `/${value}`,
-        description: command.description,
-        keywords: [...new Set([value, command.name, command.description, command.inputHint ?? ""])],
+        description: localizedDescription ?? command.description,
+        keywords: [
+          ...new Set([
+            value,
+            command.name,
+            command.description,
+            ...(localizedDescription ? [localizedDescription] : []),
+            command.inputHint ?? "",
+          ]),
+        ],
       },
     ];
   });
@@ -116,8 +132,10 @@ export function buildSubagentSuggestions(
       "id" | "name" | "description" | "path" | "scope" | "source" | "enabled" | "modelSelection"
     >
   >,
+  intl?: IntlInstance,
+  locale?: Locale,
 ): PromptInputSuggestionItem[] {
-  return mapSubagentsToMentionItemsForTest(agents).map((item) =>
+  return mapSubagentsToMentionItemsForTest(agents, intl, locale).map((item) =>
     mapSubagentMentionItemToSuggestion(item),
   );
 }
@@ -126,9 +144,10 @@ export function buildSkillSuggestions(
   skills: Array<
     Pick<SkillSummary, "id" | "name" | "description" | "path" | "scope" | "pluginName">
   >,
+  intl?: IntlInstance,
   locale?: Locale,
 ): PromptInputSuggestionItem[] {
-  return mapSkillsToMentionItemsForTest(skills, locale).map((item) => ({
+  return mapSkillsToMentionItemsForTest(skills, intl, locale).map((item) => ({
     id: item.id,
     trigger: "/",
     value: item.value,

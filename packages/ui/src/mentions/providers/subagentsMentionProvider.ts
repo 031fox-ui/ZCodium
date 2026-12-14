@@ -1,9 +1,12 @@
 import { useMemo } from "react";
-import type { ZCodeProvider, AgentSummary } from "@zcode/shared";
+import type { Locale, ZCodeProvider, AgentSummary } from "@zcode/shared";
 import { useSubagents } from "@/hooks/useSubagents.js";
 import { buildSubagentMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { filterMentionItemsWithOptions } from "@/mentions/mentionSearch.js";
 import type { MentionCategoryResult, MentionItem } from "@/mentions/mentionTypes.js";
+import { useZCodeIntl, type IntlInstance } from "@/i18n/IntlProvider.js";
+import { resolveSubagentSourceLabel } from "@/lib/builtinSkillI18n.js";
+import { resolveBuiltInSubagentDescription } from "@/settings/pluginBuiltInDescriptions.js";
 
 type SubagentMentionInput = Pick<
   AgentSummary,
@@ -20,20 +23,11 @@ function getSubagentSourcePriority(agent: SubagentMentionInput): number {
   return 2;
 }
 
-function getSubagentSourceLabel(agent: SubagentMentionInput): string {
-  if (agent.scope === "workspace") {
-    return "Workspace";
-  }
-  if (agent.source === "plugin") {
-    return "Plugin";
-  }
-  if (agent.source === "built-in") {
-    return "Built-in";
-  }
-  return "User";
-}
-
-export function mapSubagentsToMentionItemsForTest(agents: SubagentMentionInput[]): MentionItem[] {
+export function mapSubagentsToMentionItemsForTest(
+  agents: SubagentMentionInput[],
+  intl?: IntlInstance,
+  locale?: Locale,
+): MentionItem[] {
   const uniqueAgentsByName = new Map<string, SubagentMentionInput>();
   for (const agent of agents) {
     if (!agent.enabled) {
@@ -50,7 +44,13 @@ export function mapSubagentsToMentionItemsForTest(agents: SubagentMentionInput[]
   }
 
   return [...uniqueAgentsByName.values()].map((agent) => {
-    const sourceLabel = getSubagentSourceLabel(agent);
+    const sourceLabel = resolveSubagentSourceLabel(agent.scope, agent.source, locale);
+    // 内建子智能体（general-purpose / Explore / visual-judge）的描述在服务层或插件
+    // Markdown frontmatter 中是英文，按名称映射到 i18n 键显示本地化描述；
+    // 实际给到模型的 systemPrompt 不受影响。非内建子智能体沿用原始描述。
+    const localizedDescription = intl
+      ? resolveBuiltInSubagentDescription(agent.name, intl)
+      : null;
     const model = agent.modelSelection
       ? `${agent.modelSelection.providerId}/${agent.modelSelection.modelId}`
       : undefined;
@@ -58,7 +58,11 @@ export function mapSubagentsToMentionItemsForTest(agents: SubagentMentionInput[]
       id: `subagent:${agent.id}`,
       category: "subagents",
       label: agent.name,
-      description: agent.description ? `${sourceLabel} · ${agent.description}` : sourceLabel,
+      description: localizedDescription
+        ? `${sourceLabel} · ${localizedDescription}`
+        : agent.description
+          ? `${sourceLabel} · ${agent.description}`
+          : sourceLabel,
       value: agent.name,
       markdown: buildSubagentMentionMarkdown(agent.name),
       keywords: [
@@ -88,9 +92,13 @@ export function useSubagentsMentionProvider(
   emptyText: string,
   title: string,
 ): MentionCategoryResult {
+  const { intl, locale } = useZCodeIntl();
   const { agents, loading, error } = useSubagents(workspacePath, provider);
 
-  const allItems = useMemo(() => mapSubagentsToMentionItemsForTest(agents), [agents]);
+  const allItems = useMemo(
+    () => mapSubagentsToMentionItemsForTest(agents, intl, locale),
+    [agents, intl, locale],
+  );
 
   const items = useMemo(
     () =>

@@ -1088,3 +1088,8 @@ exceptions:
     paths:
       - packages/desktop/src/main/workflowArtifactFile.ts
     reason: 该文件仅把文档注释里过时的数据根 `~/.zcode/tmp/...` 更正为实际使用的 `~/.zcodium/tmp/...`（getZCodeDataRootDir 的真实落点）；运行行为、签名与模块边界完全不变，接管 packages/desktop/src/main 整个目录不在本次范围内。
+  - id: builtin-plugin-component-i18n-new-file
+    rule: unmanaged-new-file
+    paths:
+      - packages/ui/src/settings/pluginBuiltInDescriptions.ts
+    reason: 内建插件组件（技能/命令/子智能体）描述本地化的共享映射文件，仅承载「名称 → i18n 键」表与解析函数，供设置技能/子智能体分区、插件详情页与输入框 `/` 面板复用，统一单一来源避免分叉；不新增状态、不改协议与模块边界，接管 packages/ui/src/settings 整个目录需要单独的模块边界重构，不在本次范围内。

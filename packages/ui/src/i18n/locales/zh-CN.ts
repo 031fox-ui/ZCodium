@@ -4145,6 +4145,52 @@ const zhCN: Record<string, string> = {
     "当 ZCode 需要检查、规划或执行从旧版 ACP 时代会话（~/.zcode/v2/sessions）到新 ZCode 任务/会话存储的迁移时使用。触发场景：用户需要选择之前的智能体、选择要恢复的工作区、挑选特定历史对话、试运行旧会话迁移，或需要核对 tasks-index.sqlite 与 ~/.zcode/cli/db/db.sqlite 的一致性。",
   "settings.skills.builtIn.dynamicWorkflows.description":
     "编写、调试或重新提交 CreateWorkflow 工具的动态工作流脚本时使用：选择子智能体拓扑、为子智能体结果定义类型、按文件或 git 扇出、用 world.run 命令做循环门控、用 EvalWorkflowSnippet 测试片段、规划者-审阅者循环、报告前确认发现、report() 挽救、运行返回的报告结构、发布用户可打开的产物、留待填充的中期类型化空洞，以及处理后台运行。",
+  "settings.skills.builtIn.androidDev.description":
+    "通过 android-emulator MCP 工具构建、运行、检查并轻量自动化 Android 应用。",
+  "settings.skills.builtIn.iosDev.description":
+    "通过 ios-simulator MCP 工具构建、运行、检查并轻量自动化 iOS 模拟器应用。",
+  "settings.skills.builtIn.brainstorming.description":
+    "在任何创造性工作前使用：创建功能、构建组件、增加能力或修改行为；先探索用户意图、需求和设计。",
+  "settings.skills.builtIn.dispatchingParallelAgents.description":
+    "面对 2 个以上彼此独立、无共享状态或顺序依赖的任务时使用。",
+  "settings.skills.builtIn.executingPlans.description":
+    "已有书面实现计划，并要在带评审检查点的独立会话中执行时使用。",
+  "settings.skills.builtIn.finishingADevelopmentBranch.description":
+    "实现已完成、测试通过、需要决定如何合并、发 PR 或清理分支时使用。",
+  "settings.skills.builtIn.receivingCodeReview.description":
+    "收到代码评审反馈、准备实现建议前使用；尤其当反馈不清楚或技术上可疑时，需要严谨验证而非盲目同意。",
+  "settings.skills.builtIn.requestingCodeReview.description":
+    "完成任务、实现重大功能或合并前，用于请求代码评审以确认满足需求。",
+  "settings.skills.builtIn.subagentDrivenDevelopment.description":
+    "在当前会话中执行包含独立任务的实现计划时使用。",
+  "settings.skills.builtIn.systematicDebugging.description":
+    "遇到任何 bug、测试失败或异常行为时，在提出修复前使用。",
+  "settings.skills.builtIn.testDrivenDevelopment.description":
+    "实现任何功能或 bugfix 时，在编写实现代码前使用。",
+  "settings.skills.builtIn.usingGitWorktrees.description":
+    "开始需要隔离的功能工作或执行实现计划前使用，确保存在隔离 workspace，优先使用原生工具，否则回退 git worktree。",
+  "settings.skills.builtIn.usingSuperpowers.description":
+    "开始任何对话时使用；说明如何查找和使用技能，并要求在任何回复包括澄清问题前调用 Skill 工具。",
+  "settings.skills.builtIn.verificationBeforeCompletion.description":
+    "准备声明工作完成、已修复或测试通过前使用；要求先运行验证命令并确认输出，先有证据再下结论。",
+  "settings.skills.builtIn.writingPlans.description":
+    "已有规格或多步骤任务需求，在动代码前用于编写实现计划。",
+  "settings.skills.builtIn.writingSkills.description":
+    "创建新技能、编辑现有技能或在发布前验证技能是否有效时使用。",
+  "settings.skills.builtIn.computerUse.description":
+    "当任务需要使用原生桌面应用自身的界面或操作系统时使用。网页内的操作请使用浏览器控制。仅限主智能体使用。",
+  "settings.skills.builtIn.diagnosingCommands.description":
+    "用于诊断和修复 ZCode 客户端中自定义斜杠命令（/command）的配置问题。适用于命令缺失、被同名高优先级命令覆盖、frontmatter 解析错误、因正文为空被丢弃、名称非法、未替换 $ARGUMENTS/$1、嵌套名称误用冒号、frontmatter 键拼写错误，或因提供该命令的插件被停用而消失等场景。提供发现顺序、客户端中检查命令的方法、常见陷阱，以及逐步定位与修复流程。",
+  "settings.skills.builtIn.diagnosingHooks.description":
+    "用于诊断和修复 ZCode 客户端中的 Hook 配置问题。适用于 hook 不触发、事件名错误、matcher 未匹配工具名、脚本不可执行、模板变量未展开、超时单位误用（秒与毫秒）、命令与进程字段风格混用、hook 的 JSON 输出校验失败、hook 意外阻断会话，或配置文件中的 hook 未启用等场景。提供配置来源、hooks.json schema、客户端中检查 hook 的方法，以及逐步定位与修复流程。",
+  "settings.skills.builtIn.diagnosingMcp.description":
+    "用于诊断和修复 ZCode 客户端中 MCP（模型上下文协议）服务器的配置问题。适用于 MCP 服务器无法连接、其工具（mcp__server__tool）不出现、显示为已禁用或失败、连接超时、命令找不到、模板变量未展开，或配置文件中定义的服务器不生效等场景。提供配置位置、在设置中检查状态的方法、常见陷阱，以及逐步定位与修复流程。",
+  "settings.skills.builtIn.diagnosingPlugins.description":
+    "用于诊断和修复 ZCode 客户端中的插件与市场问题。适用于插件未列出、添加市场或安装插件失败、插件已启用但技能或命令缺失、停用后内建插件仍出现、插件未按预期启用、plugin.json manifest 解析错误、插件名称非法、依赖未解决或跨市场被阻止，或界面中无法输入敏感配置值等场景。提供插件生命周期、manifest schema、客户端中管理插件的方法，以及逐步定位与修复流程。",
+  "settings.skills.builtIn.diagnosingSkills.description":
+    "用于诊断和修复 ZCode 客户端中的技能配置问题。适用于技能未被发现、已安装但不自动触发、被同名高优先级技能遮蔽、因配置被禁用、SKILL.md frontmatter 错误、因描述过长无法加载，或因提供该技能的插件被停用而消失等场景。提供发现顺序、客户端中检查技能的方法、常见陷阱，以及逐步定位与修复流程。",
+  "settings.skills.builtIn.zcodeConfigurationGuide.description":
+    "在 ZCode 客户端中配置扩展资源（MCP 服务器、斜杠命令、技能、Hook、插件）或 AGENTS.md 等指令文件时使用。说明每种资源在用户和工作区作用域的配置位置、发现顺序、优先级和合并规则，并指导如何选择配置位置。适用于用户询问如何添加 MCP 服务器、命令、技能、Hook、插件或 AGENTS.md 指令、配置文件在哪里、配置为何不生效，或需要路由到特定诊断技能的场景。",
   "settings.skills.group.local": "工作区与个人技能",
   "settings.skills.group.plugin": "Plugin 技能",
   "settings.skills.filter.label": "来源筛选",
@@ -4543,6 +4589,10 @@ const zhCN: Record<string, string> = {
   "settings.plugins.detail.component.agent": "Agents",
   "settings.plugins.detail.component.command": "命令",
   "settings.plugins.detail.component.skill": "技能",
+  "settings.plugins.builtIn.command.restoreLegacySessions.description":
+    "选择并恢复一个旧版 ZCode 会话。",
+  "settings.plugins.builtIn.command.androidDev.description": "启动 Android 模拟器开发循环。",
+  "settings.plugins.builtIn.command.iosDev.description": "启动 iOS 模拟器开发循环。",
   "settings.plugins.detail.component.hook": "Hooks",
   "settings.plugins.detail.component.mcp": "MCP 服务器",
   "settings.plugins.detail.component.lsp": "LSP 服务器",
@@ -6265,6 +6315,10 @@ const zhCN: Record<string, string> = {
   "chat.slash.subagents.empty": "没有匹配的子智能体",
   "chat.slash.emptyUnavailable": "没有匹配的命令",
   "chat.slash.emptyResults": "没有匹配的 slash command",
+  "chat.slash.builtIn.command.goal.description": "查看或设置当前会话目标。",
+  "chat.slash.builtIn.command.workflow.description": "为任务设计并启动动态工作流。",
+  "chat.slash.builtIn.command.compact.description": "压缩当前对话，可附带摘要指令。",
+  "chat.slash.builtIn.command.init.description": "创建或更新工作区 AGENTS.md 指令。",
   // 错误
   "chat.error.connectionLost": "与代理的连接已断开",
   "chat.error.processExited": "代理进程意外退出",

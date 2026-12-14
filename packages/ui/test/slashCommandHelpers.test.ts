@@ -202,6 +202,7 @@ describe("slashCommandHelpers", () => {
           pluginName: undefined,
         },
       ],
+      undefined,
       "en-US",
     );
 
