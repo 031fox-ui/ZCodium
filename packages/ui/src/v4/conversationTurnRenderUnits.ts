@@ -10,7 +10,6 @@ import type {
   AssistantTextRow,
   ConversationRow,
   HookInvocationRow,
-  SessionPhase,
   TimelineMarkerRow,
   TurnHeaderRow,
   UserInputRow,
@@ -179,16 +178,6 @@ function resolveTurnRunning(
   return draft.assistantWorkRows.some(isCompletionBlockingWorkRowRunning);
 }
 
-function shouldForceOpenAbnormalHistory(
-  header: TurnHeaderRow | undefined,
-  sessionPhase: SessionPhase | undefined,
-): boolean {
-  if (header) {
-    return header.state === "completedInterrupted" || header.state === "failed";
-  }
-  return sessionPhase === "completedInterrupted" || sessionPhase === "error";
-}
-
 function materializeDraftUnit(
   draft: DraftTurnRenderUnit,
   index: number,
@@ -241,10 +230,9 @@ function materializeDraftUnit(
   const isInterrupted = draft.header
     ? draft.header.state === "completedInterrupted"
     : options.sessionPhase === "completedInterrupted";
-  // 旧展开规则只看 running 和最终正文，异常终态一旦保留 partial assistant text
-  // 就会被当作正常完成而收起，隐藏中断/失败上下文。终态必须以 header 为权威；冷恢复
-  // 尾窗缺 header 时才回退 session phase，desktop continuous 与 mobile replayable 共用此边界。
-  const forceOpenHistory = shouldForceOpenAbnormalHistory(draft.header, options.sessionPhase);
+  // 终态以 header 为权威，冷恢复尾窗缺 header 时才回退 session phase
+  // （desktop continuous 与 mobile replayable 共用此边界）。
+  const isFailed = draft.header ? draft.header.state === "failed" : options.sessionPhase === "error";
 
   // product turn 的最终正文仍是唯一 action target；视觉工作段只改变折叠边界。
   const assistantTextRows = flowRows.filter(isAssistantTextRow);
@@ -262,6 +250,7 @@ function materializeDraftUnit(
     isRunning,
     workDurationMs,
     isInterrupted,
+    isFailed,
   );
   const browserTurnEndRowIds = new Set(browserTurnEndRows.map((row) => row.rowId));
   const orderedBodyRows = visibleOrderedRows.filter(
@@ -278,7 +267,7 @@ function materializeDraftUnit(
     isRunning,
     isLastTurn,
     isInterrupted,
-    forceOpenHistory,
+    isFailed,
     timelineOnly,
     nowMs: options.nowMs,
     ...(options.pluginUiPinResolver ? { pluginUiPinResolver: options.pluginUiPinResolver } : {}),
@@ -350,21 +339,17 @@ function normalizeRenderUnitPosition(
   unit: ConversationTurnRenderUnit,
   index: number,
   total: number,
-  options: BuildConversationTurnRenderUnitsOptions,
 ): ConversationTurnRenderUnit {
   const isLastTurn = index === total - 1;
-  const forceOpenHistory = shouldForceOpenAbnormalHistory(unit.header, options.sessionPhase);
   const assistantHistoryDefaultOpen =
     unit.workSegments && unit.workSegments.length > 0
       ? !unit.timelineOnly &&
-        (forceOpenHistory ||
-          (isLastTurn && unit.workSegments.at(-1)?.workStatus?.state === "running") ||
+        ((isLastTurn && unit.workSegments.at(-1)?.workStatus?.state === "running") ||
           (unit.workSegments.length === 1 &&
             unit.latestAssistantTextRow === undefined &&
             unit.assistantWorkRows.length > 0))
       : !unit.timelineOnly &&
-        (forceOpenHistory ||
-          (isLastTurn && unit.workStatus?.state === "running") ||
+        ((isLastTurn && unit.workStatus?.state === "running") ||
           (unit.latestAssistantTextRow === undefined && unit.assistantWorkRows.length > 0));
   const workSegments = unit.workSegments?.map((segment, segmentIndex, segments) =>
     segmentIndex === segments.length - 1
@@ -372,8 +357,7 @@ function normalizeRenderUnitPosition(
           ...segment,
           assistantHistoryDefaultOpen:
             !unit.timelineOnly &&
-            (forceOpenHistory ||
-              (isLastTurn && segment.workStatus?.state === "running") ||
+            ((isLastTurn && segment.workStatus?.state === "running") ||
               (segments.length === 1 &&
                 unit.latestAssistantTextRow === undefined &&
                 segment.assistantWorkRows.length > 0)),
@@ -437,7 +421,7 @@ export function buildConversationTurnRenderUnits(
   );
   const keptUnits = materializedUnits.filter(shouldKeepRenderUnit);
   const normalizedUnits = keptUnits.map((unit, index) =>
-    normalizeRenderUnitPosition(unit, index, keptUnits.length, options),
+    normalizeRenderUnitPosition(unit, index, keptUnits.length),
   );
   return markHighspeedOutputFooterUnits(normalizedUnits, options.nowMs ?? Date.now());
 }

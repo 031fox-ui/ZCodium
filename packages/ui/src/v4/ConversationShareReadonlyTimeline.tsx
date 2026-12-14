@@ -793,11 +793,13 @@ function ReadonlyHistoryStatus({
   const label =
     segment.workStatus?.state === "interrupted"
       ? intl.formatMessage({ id: "chat.history.stopped" })
-      : segment.workStatus?.state === "running"
-        ? intl.formatMessage({ id: "chat.history.workingFor" }, { duration: duration ?? "" })
-        : duration
-          ? intl.formatMessage({ id: "chat.history.workedFor" }, { duration })
-          : labels.history;
+      : segment.workStatus?.state === "failed"
+        ? intl.formatMessage({ id: "chat.history.failed" })
+        : segment.workStatus?.state === "running"
+          ? intl.formatMessage({ id: "chat.history.workingFor" }, { duration: duration ?? "" })
+          : duration
+            ? intl.formatMessage({ id: "chat.history.workedFor" }, { duration })
+            : labels.history;
   return (
     <div className="flex w-full border-b border-border/50 pb-2">
       <CollapsibleTrigger asChild>

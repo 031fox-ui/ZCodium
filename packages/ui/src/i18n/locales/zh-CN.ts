@@ -5063,6 +5063,7 @@ const zhCN: Record<string, string> = {
   "chat.topicPreparation.retry": "重试",
   "chat.history.topicInterrupted": "已被新消息中断",
   "chat.history.stopped": "已停止",
+  "chat.history.failed": "已出错",
   "chat.history.duration.day": "天",
   "chat.history.duration.hour": "时",
   "chat.history.duration.minute": "分",

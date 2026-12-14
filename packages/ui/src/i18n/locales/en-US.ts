@@ -5397,6 +5397,7 @@ const enUS: Record<string, string> = {
   "chat.topicPreparation.retry": "Retry",
   "chat.history.topicInterrupted": "Interrupted by a new message",
   "chat.history.stopped": "Stopped",
+  "chat.history.failed": "Failed",
   "chat.history.duration.day": "d",
   "chat.history.duration.hour": "h",
   "chat.history.duration.minute": "m",

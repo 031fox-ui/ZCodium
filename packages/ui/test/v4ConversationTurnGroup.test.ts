@@ -1292,6 +1292,23 @@ describe("ConversationTurnGroup assistant history status", () => {
     expect(renderUnit(interruptedUnit, { locale: "zh-CN" })).not.toContain("已工作 5 秒");
   });
 
+  it("labels a failed turn as failed without duration", () => {
+    const row = reasoningRow();
+    const failedUnit = baseUnit({
+      key: "turn-failed:1",
+      turnId: "turn-failed",
+      workStatus: { state: "failed", durationMs: 5_000 },
+      assistantWorkRows: [row],
+      assistantHistoryRows: [row],
+      renderRows: [row],
+    });
+
+    expect(renderUnit(failedUnit, { locale: "en-US" })).toContain("Failed");
+    expect(renderUnit(failedUnit, { locale: "en-US" })).not.toContain("Worked for 5s");
+    expect(renderUnit(failedUnit, { locale: "zh-CN" })).toContain("已出错");
+    expect(renderUnit(failedUnit, { locale: "zh-CN" })).not.toContain("已工作 5 秒");
+  });
+
   it("按语言格式化工作时长的单位间距", () => {
     const row = reasoningRow();
     const completedUnit = baseUnit({

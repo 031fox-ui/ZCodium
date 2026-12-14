@@ -13,7 +13,7 @@ import { buildConversationFlowItems } from "@/v4/conversationTurnFlowItems.js";
 import type { AssistantWorkRow, ConversationTurnFlowItem } from "@/v4/conversationTurnFlowItems.js";
 
 export interface ConversationTurnWorkStatus {
-  state: "running" | "completed" | "interrupted";
+  state: "running" | "completed" | "interrupted" | "failed";
   durationMs?: number;
 }
 
@@ -34,6 +34,7 @@ export function resolveConversationTurnWorkStatus(
   isRunning: boolean,
   durationMs: number | undefined,
   isInterrupted = false,
+  isFailed = false,
 ): ConversationTurnWorkStatus | undefined {
   if (header?.executionKind === "controlOnly") return undefined;
   const hasWork =
@@ -42,7 +43,13 @@ export function resolveConversationTurnWorkStatus(
     (header?.executionKind === "agent" ? durationMs !== undefined : (durationMs ?? 0) > 0);
   if (!hasWork) return undefined;
   return {
-    state: isRunning ? "running" : isInterrupted ? "interrupted" : "completed",
+    state: isRunning
+      ? "running"
+      : isInterrupted
+        ? "interrupted"
+        : isFailed
+          ? "failed"
+          : "completed",
     ...(durationMs !== undefined ? { durationMs } : {}),
   };
 }
@@ -141,7 +148,7 @@ export function buildConversationTurnWorkSegments(options: {
   isRunning: boolean;
   isLastTurn: boolean;
   isInterrupted: boolean;
-  forceOpenHistory: boolean;
+  isFailed: boolean;
   timelineOnly: boolean;
   nowMs?: number;
   /** 插件卡片进不进折叠区的裁决；缺省沿用"全部常驻"。 */
@@ -193,6 +200,7 @@ export function buildConversationTurnWorkSegments(options: {
       segmentRunning,
       segmentDurationMs,
       options.isInterrupted && segmentIndex === visualDrafts.length - 1,
+      options.isFailed && segmentIndex === visualDrafts.length - 1,
     );
     const segmentKey =
       segmentIndex === 0
@@ -221,8 +229,7 @@ export function buildConversationTurnWorkSegments(options: {
       assistantFollowingRows: segmentFollowingRows,
       assistantHistoryDefaultOpen:
         !options.timelineOnly &&
-        (options.forceOpenHistory ||
-          (options.isLastTurn && segmentWorkStatus?.state === "running") ||
+        ((options.isLastTurn && segmentWorkStatus?.state === "running") ||
           (visualDrafts.length === 1 &&
             visibleAssistantTextRow === undefined &&
             segmentFlowRows.length > 0)),

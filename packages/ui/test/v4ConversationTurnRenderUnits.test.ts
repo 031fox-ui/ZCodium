@@ -478,7 +478,7 @@ describe("buildConversationTurnRenderUnits", () => {
   });
 
   it.each(["completedInterrupted", "failed"] as const)(
-    "forces assistant history open for an abnormal %s turn with partial assistant text",
+    "collapses assistant history for an abnormal %s turn with partial assistant text",
     (state) => {
       const units = buildConversationTurnRenderUnits([
         turnHeader(1, { state }),
@@ -490,15 +490,31 @@ describe("buildConversationTurnRenderUnits", () => {
       ]);
 
       expect(units[0]?.latestAssistantTextRow?.rowId).toBe(4);
-      expect(units[0]?.assistantHistoryDefaultOpen).toBe(true);
-      expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(true);
+      expect(units[0]?.assistantHistoryDefaultOpen).toBe(false);
+      expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(false);
       expect(units[0]?.workSegments?.[0]?.workStatus?.state).toBe(
-        state === "completedInterrupted" ? "interrupted" : "completed",
+        state === "completedInterrupted" ? "interrupted" : "failed",
       );
     },
   );
 
-  it("forces assistant history open for an error session when a cold tail omits turnHeader", () => {
+  it.each(["completedInterrupted", "failed"] as const)(
+    "keeps assistant history open for an abnormal %s turn with no visible assistant text",
+    (state) => {
+      const units = buildConversationTurnRenderUnits([
+        turnHeader(1, { state }),
+        userInput(2, "执行任务"),
+        reasoning(3, "处理中"),
+        toolCall(4, "Bash"),
+      ]);
+
+      expect(units[0]?.latestAssistantTextRow).toBeUndefined();
+      expect(units[0]?.assistantHistoryDefaultOpen).toBe(true);
+      expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(true);
+    },
+  );
+
+  it("collapses assistant history for an error session cold tail with partial assistant text", () => {
     const units = buildConversationTurnRenderUnits(
       [
         userInput(1, "执行任务"),
@@ -509,8 +525,22 @@ describe("buildConversationTurnRenderUnits", () => {
     );
 
     expect(units[0]?.latestAssistantTextRow?.rowId).toBe(3);
+    expect(units[0]?.assistantHistoryDefaultOpen).toBe(false);
+    expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(false);
+  });
+
+  it("keeps assistant history open for an error session cold tail with no visible assistant text", () => {
+    const units = buildConversationTurnRenderUnits(
+      [
+        userInput(1, "执行任务"),
+        reasoning(2, "处理中"),
+        toolCall(3, "Bash"),
+      ],
+      { sessionPhase: "error" },
+    );
+
+    expect(units[0]?.latestAssistantTextRow).toBeUndefined();
     expect(units[0]?.assistantHistoryDefaultOpen).toBe(true);
-    expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(true);
   });
 
   it("keeps normally completed history collapsible when final assistant text exists", () => {
