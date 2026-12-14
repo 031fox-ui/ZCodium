@@ -76,6 +76,18 @@ vi.mock("@/components/ui/card.js", () => ({
     createElement("div", props, children),
 }));
 
+// AgentBehaviorSection 依赖平台/服务/toast/logger 与 DynamicWorkflowModeSetting；
+// 纯静态渲染时给最小桩，避免拉入真实上下文。
+vi.mock("@/hooks/usePlatform.js", () => ({ usePlatform: () => ({}) }));
+vi.mock("@/hooks/useServices.js", () => ({ useOptionalServices: () => null }));
+vi.mock("@/components/ui/toast.js", () => ({ toast: vi.fn() }));
+vi.mock("@/logger.js", () => ({
+  logger: { warn: vi.fn(), info: vi.fn(), debug: vi.fn(), error: vi.fn() },
+}));
+vi.mock("@/settings/DynamicWorkflowModeSetting.js", () => ({
+  DynamicWorkflowModeSetting: () => null,
+}));
+
 vi.mock("@/settings/SettingsPageParts.js", () => ({
   SettingsBadge: ({ children }: { children: unknown }) => createElement("span", null, children),
   SettingsGroupCard: ({ children }: { children: unknown }) =>
@@ -160,6 +172,10 @@ vi.mock("@/i18n/IntlProvider.js", () => ({
           "settings.dataBaseDirPlaceholder": "默认：用户主目录",
           "settings.dataBaseDirBrowse": "选择文件夹",
           "settings.dataBaseDirSave": "保存",
+          "settings.agentBehavior.description": "配置 Agent 运行时的行为。",
+          "settings.replyLanguage": "回复语言",
+          "settings.replyLanguageDescription": "Agent 用这个语言回复。留空时跟随对话语言。",
+          "settings.replyLanguageLocalOnly": "回复语言只能在本机桌面端设置。",
         };
         return messages[id] ?? id;
       },
@@ -236,6 +252,32 @@ async function renderGeneralSection(
   );
 }
 
+async function renderAgentBehaviorSection(
+  overrides: Partial<
+    Parameters<typeof import("../src/settings/AgentBehaviorSection.js").AgentBehaviorSection>[0]
+  > = {},
+) {
+  const { AgentBehaviorSection } = await import("../src/settings/AgentBehaviorSection.js");
+  return renderToStaticMarkup(
+    createElement(AgentBehaviorSection, {
+      replyLanguage: undefined,
+      nativeSearchEnhancementsEnabled: true,
+      onNativeSearchEnhancementsEnabledChange: vi.fn(async () => {}),
+      zcodeInteractionBehavior: "queue",
+      onZCodeInteractionBehaviorChange: vi.fn(async () => {}),
+      askUserQuestionAutoResolutionEnabled: true,
+      onAskUserQuestionAutoResolutionEnabledChange: vi.fn(async () => {}),
+      modelIoFullRetentionEnabled: false,
+      onModelIoFullRetentionEnabledChange: vi.fn(async () => {}),
+      messageStreamShowReasoning: true,
+      onMessageStreamShowReasoningChange: vi.fn(async () => {}),
+      messageStreamShowTodos: false,
+      onMessageStreamShowTodosChange: vi.fn(async () => {}),
+      ...overrides,
+    }),
+  );
+}
+
 describe("GeneralSectionContent data directory control", () => {
   beforeEach(() => {
     capturedButtons.length = 0;
@@ -257,7 +299,7 @@ describe("GeneralSectionContent data directory control", () => {
   it("ModelIO 全量保留默认关闭，并通过标准设置开关提交", async () => {
     const onModelIoFullRetentionEnabledChange = vi.fn(async () => {});
 
-    await renderGeneralSection({ onModelIoFullRetentionEnabledChange });
+    await renderAgentBehaviorSection({ onModelIoFullRetentionEnabledChange });
 
     const modelIoSwitch = capturedSwitches.find(
       (entry) => entry["aria-label"] === "完整保留模型 I/O",
@@ -308,7 +350,7 @@ describe("GeneralSectionContent data directory control", () => {
   it("增强搜索读取持久值并写回用户切换", async () => {
     const onNativeSearchEnhancementsEnabledChange = vi.fn(async () => {});
 
-    await renderGeneralSection({
+    await renderAgentBehaviorSection({
       nativeSearchEnhancementsEnabled: false,
       onNativeSearchEnhancementsEnabledChange,
     });
@@ -323,15 +365,12 @@ describe("GeneralSectionContent data directory control", () => {
     expect(onNativeSearchEnhancementsEnabledChange).toHaveBeenCalledWith(true);
   });
 
-  it("增强 Find 和 Grep 与 Windows Shell 选择位于常规页同一设置组", async () => {
-    const markup = await renderGeneralSection({
-      showIntegratedTerminalShell: true,
-    });
-    const terminalSettingsGroup = markup
-      .match(/<section data-settings-group="true">[\s\S]*?<\/section>/g)
-      ?.find((group) => group.includes(EXPECTED_SHELL_DESCRIPTION_ZH));
+  it("增强 Find 和 Grep 迁移到行为与工具分区", async () => {
+    const generalMarkup = await renderGeneralSection({ showIntegratedTerminalShell: true });
+    expect(generalMarkup).not.toContain(EXPECTED_NATIVE_SEARCH_DESCRIPTION_ZH);
 
-    expect(terminalSettingsGroup).toContain(EXPECTED_NATIVE_SEARCH_DESCRIPTION_ZH);
+    const behaviorMarkup = await renderAgentBehaviorSection();
+    expect(behaviorMarkup).toContain(EXPECTED_NATIVE_SEARCH_DESCRIPTION_ZH);
   });
 
   it("增强搜索提供中英文 Session 生命周期说明", () => {
@@ -380,7 +419,7 @@ describe("GeneralSectionContent data directory control", () => {
     const onMessageStreamShowReasoningChange = vi.fn(async () => {});
     const onMessageStreamShowTodosChange = vi.fn(async () => {});
 
-    await renderGeneralSection({
+    await renderAgentBehaviorSection({
       onMessageStreamShowReasoningChange,
       onMessageStreamShowTodosChange,
     });
@@ -433,7 +472,7 @@ describe("GeneralSectionContent data directory control", () => {
   it("提问自动继续开关读取持久值、写回选择并提供中英文关闭语义", async () => {
     const onAskUserQuestionAutoResolutionEnabledChange = vi.fn(async () => {});
 
-    const markup = await renderGeneralSection({
+    const markup = await renderAgentBehaviorSection({
       askUserQuestionAutoResolutionEnabled: false,
       onAskUserQuestionAutoResolutionEnabledChange,
     });

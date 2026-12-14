@@ -176,6 +176,8 @@ vi.mock("@/i18n/IntlProvider.js", () => ({
           "settings.modelProvider.testModel.agentName.zcode_agent": "ZCode Agent",
           "settings.skills.empty": "No skills found",
           "settings.skills.noDescription": "No description",
+          "settings.skills.builtIn.skillCreator.description":
+            "Create new skills, edit existing skills, and iterate wording.",
           "settings.skills.detail.description": "Description",
           "settings.skills.detail.path": "File path",
           "settings.skills.detail.openPath": "Open",

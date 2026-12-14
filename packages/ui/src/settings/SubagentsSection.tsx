@@ -47,7 +47,7 @@ import {
   useConfigWorkspaceServicesResolution,
   type ConfigWorkspaceTarget,
 } from "@/workspace-config-catalog/index.js";
-import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useZCodeIntl, type IntlInstance } from "@/i18n/IntlProvider.js";
 import {
   buildRegistryModelSelectGroups,
   resolveModelDisplayName,
@@ -161,6 +161,29 @@ function getBuiltInSubagentName(agent: AgentSummary): BuiltInSubagentName | null
     return null;
   }
   return agent.name === "general-purpose" || agent.name === "Explore" ? agent.name : null;
+}
+
+/**
+ * 内建子智能体的描述在服务层硬编码为英文（见 subagentsService.createBuiltInAgents），
+ * 设置页按名称映射到 i18n 键显示本地化描述；实际给到模型的 systemPrompt 不受影响。
+ * 非内建子智能体沿用原始描述，插件/用户自建的描述由作者维护，不在此翻译。
+ */
+function resolveBuiltInSubagentDescription(
+  agent: AgentSummary,
+  intl: IntlInstance,
+): string | null {
+  const builtInName = getBuiltInSubagentName(agent);
+  if (builtInName === "general-purpose") {
+    return intl.formatMessage({
+      id: "settings.subagents.builtIn.generalPurpose.description",
+    });
+  }
+  if (builtInName === "Explore") {
+    return intl.formatMessage({
+      id: "settings.subagents.builtIn.explore.description",
+    });
+  }
+  return null;
 }
 
 function getKnownTools(values: readonly string[] | undefined): string[] {
@@ -534,7 +557,9 @@ function AgentListRow({
           <AgentBadge>{toolsLabel}</AgentBadge>
         </div>
         <p className="mt-0.5 line-clamp-2 text-ui-sm text-foreground-subtle">
-          {agent.description || intl.formatMessage({ id: "settings.subagents.noDescription" })}
+          {resolveBuiltInSubagentDescription(agent, intl) ??
+            (agent.description ||
+              intl.formatMessage({ id: "settings.subagents.noDescription" }))}
         </p>
       </div>
 

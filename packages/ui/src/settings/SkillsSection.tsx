@@ -79,6 +79,23 @@ function formatSkillPublishedAt(timestamp: number | undefined): string | null {
   return date.toISOString();
 }
 
+/**
+ * 内建技能（如 skill-creator）的描述来自 SKILL.md frontmatter，是英文原文。
+ * 设置页按技能名映射到 i18n 键显示本地化描述；SKILL.md 正文（给到模型的提示词）不受影响。
+ * 非内建技能沿用原始描述，由技能作者维护，不在此翻译。
+ */
+function resolveBuiltInSkillDescription(
+  skill: SkillSummary,
+  intl: { formatMessage: (descriptor: { id: string }) => string },
+): string | null {
+  if (skill.name === "skill-creator") {
+    return intl.formatMessage({
+      id: "settings.skills.builtIn.skillCreator.description",
+    });
+  }
+  return null;
+}
+
 function SkillDetailField({
   label,
   value,
@@ -611,10 +628,11 @@ export function SkillsSection({
             <span className="truncate text-ui-base font-medium text-foreground">{skill.name}</span>
           </div>
           <div className="mt-0.5 truncate text-ui-sm text-foreground-subtle">
-            {skill.description ||
-              intl.formatMessage({
-                id: "settings.skills.noDescription",
-              })}
+            {resolveBuiltInSkillDescription(skill, intl) ??
+              (skill.description ||
+                intl.formatMessage({
+                  id: "settings.skills.noDescription",
+                }))}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -888,10 +906,11 @@ export function SkillsSection({
                     })}
                   </div>
                   <div className="max-h-40 overflow-auto whitespace-pre-wrap text-ui-base/relaxed text-foreground-subtle">
-                    {detailSkill.description ||
-                      intl.formatMessage({
-                        id: "settings.skills.noDescription",
-                      })}
+                    {resolveBuiltInSkillDescription(detailSkill, intl) ??
+                      (detailSkill.description ||
+                        intl.formatMessage({
+                          id: "settings.skills.noDescription",
+                        }))}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-x-6 gap-y-3">

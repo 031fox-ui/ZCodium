@@ -369,6 +369,10 @@ vi.mock("@/i18n/IntlProvider.js", () => ({
           "settings.subagents.group.plugin.hint": "Plugin agents are read-only.",
           "settings.subagents.group.builtIn": "Built-in subagents",
           "settings.subagents.group.builtIn.hint": "Built-in agents are read-only.",
+          "settings.subagents.builtIn.generalPurpose.description":
+            "General-purpose agent for researching complex questions.",
+          "settings.subagents.builtIn.explore.description":
+            "Read-only search agent for broad fan-out searches.",
           "settings.modelProvider.connectionMode.apiKeyBadge": "API",
           "settings.modelProvider.connectionMode.codingPlanBadge": "Individual",
           "settings.modelProvider.connectionMode.startPlan": "Start Plan",

@@ -108,6 +108,7 @@ import {
   GeneralSectionContent,
   GeneralSectionHeader,
   resolveSettingsSectionForPlatform,
+  TaskAutoArchiveSettings,
 } from "./settingsPageHelpers.js";
 import { AppearanceSectionContent } from "./settingsCodePreview.js";
 import type { SettingsSectionId } from "@/lib/settingsNavigation.js";
@@ -1391,7 +1392,6 @@ export function SettingsPage({
                             terminalFontFamily={terminalFontFamily}
                             integratedTerminalShell={integratedTerminalShell}
                             integratedTerminalShellOptions={integratedTerminalShellOptions}
-                            nativeSearchEnhancementsEnabled={nativeSearchEnhancementsEnabled}
                             httpProxy={httpProxy}
                             httpProxyNoProxy={httpProxyNoProxy}
                             httpProxyCaCertPath={httpProxyCaCertPath}
@@ -1402,18 +1402,9 @@ export function SettingsPage({
                             setNotificationSoundEnabled={(enabled) =>
                               setNotificationSoundEnabled(enabled)
                             }
-                            taskAutoArchiveEnabled={taskAutoArchiveEnabled}
-                            taskAutoArchiveOlderThanDays={taskAutoArchiveOlderThanDays}
-                            messageStreamShowReasoning={messageStreamShowReasoning}
-                            messageStreamShowTodos={messageStreamShowTodos}
                             toolGroupingExploreEnabled={toolGroupingExploreEnabled}
                             toolGroupingTerminalEnabled={toolGroupingTerminalEnabled}
                             toolGroupingChangesEnabled={toolGroupingChangesEnabled}
-                            zcodeInteractionBehavior={zcodeInteractionBehavior}
-                            askUserQuestionAutoResolutionEnabled={
-                              askUserQuestionAutoResolutionEnabled
-                            }
-                            modelIoFullRetentionEnabled={modelIoFullRetentionEnabled}
                             onDataBaseDirChange={handleDataBaseDirChange}
                             onSelectDataBaseDir={selectDirectory}
                             onOpenDataRootImport={() => openDataRootImport()}
@@ -1422,19 +1413,9 @@ export function SettingsPage({
                             }
                             onTerminalFontFamilyChange={handleTerminalFontFamilyChange}
                             onIntegratedTerminalShellChange={handleIntegratedTerminalShellChange}
-                            onNativeSearchEnhancementsEnabledChange={
-                              handleNativeSearchEnhancementsEnabledChange
-                            }
-                            onModelIoFullRetentionEnabledChange={
-                              handleModelIoFullRetentionEnabledChange
-                            }
                             onHttpProxyChange={handleHttpProxyChange}
                             onHttpProxyNoProxyChange={handleHttpProxyNoProxyChange}
                             onHttpProxyCaCertPathChange={handleHttpProxyCaCertPathChange}
-                            onTaskAutoArchiveEnabledChange={handleTaskAutoArchiveEnabledChange}
-                            onTaskAutoArchiveOlderThanDaysChange={
-                              handleTaskAutoArchiveOlderThanDaysChange
-                            }
                             onCloseToTrayOnWindowsChange={handleCloseToTrayOnWindowsChange}
                             onKeepAwakeWhileRunningChange={handleKeepAwakeWhileRunningChange}
                             onDesktopChromiumHardwareAccelerationChange={
@@ -1444,10 +1425,6 @@ export function SettingsPage({
                             onAutoDownloadAndInstallUpdatesChange={
                               handleAutoDownloadAndInstallUpdatesChange
                             }
-                            onMessageStreamShowReasoningChange={
-                              handleMessageStreamShowReasoningChange
-                            }
-                            onMessageStreamShowTodosChange={handleMessageStreamShowTodosChange}
                             onToolGroupingExploreEnabledChange={
                               handleToolGroupingExploreEnabledChange
                             }
@@ -1456,10 +1433,6 @@ export function SettingsPage({
                             }
                             onToolGroupingChangesEnabledChange={
                               handleToolGroupingChangesEnabledChange
-                            }
-                            onZCodeInteractionBehaviorChange={handleZCodeInteractionBehaviorChange}
-                            onAskUserQuestionAutoResolutionEnabledChange={
-                              handleAskUserQuestionAutoResolutionEnabledChange
                             }
                             onOpenOnboardingDialog={() => requestOnboardingDialog()}
                           />
@@ -1490,7 +1463,31 @@ export function SettingsPage({
                             />
                           </ServiceProvider>
                         ) : activeSection === "agentBehavior" ? (
-                          <AgentBehaviorSection replyLanguage={sharedSettings?.replyLanguage} />
+                          <AgentBehaviorSection
+                            replyLanguage={sharedSettings?.replyLanguage}
+                            nativeSearchEnhancementsEnabled={nativeSearchEnhancementsEnabled}
+                            onNativeSearchEnhancementsEnabledChange={
+                              handleNativeSearchEnhancementsEnabledChange
+                            }
+                            zcodeInteractionBehavior={zcodeInteractionBehavior}
+                            onZCodeInteractionBehaviorChange={handleZCodeInteractionBehaviorChange}
+                            askUserQuestionAutoResolutionEnabled={
+                              askUserQuestionAutoResolutionEnabled
+                            }
+                            onAskUserQuestionAutoResolutionEnabledChange={
+                              handleAskUserQuestionAutoResolutionEnabledChange
+                            }
+                            modelIoFullRetentionEnabled={modelIoFullRetentionEnabled}
+                            onModelIoFullRetentionEnabledChange={
+                              handleModelIoFullRetentionEnabledChange
+                            }
+                            messageStreamShowReasoning={messageStreamShowReasoning}
+                            onMessageStreamShowReasoningChange={
+                              handleMessageStreamShowReasoningChange
+                            }
+                            messageStreamShowTodos={messageStreamShowTodos}
+                            onMessageStreamShowTodosChange={handleMessageStreamShowTodosChange}
+                          />
                         ) : activeSection === "personalization" ? (
                           <ServiceProvider services={localHostServices}>
                             {/* 个性化指令是本机用户级文件，始终读写本地 Host，避免远程 workspace 写错机器。 */}
@@ -1576,7 +1573,17 @@ export function SettingsPage({
                             isDesktop={isDesktop}
                           />
                         ) : activeSection === "archives" ? (
-                          <ArchiveManagement />
+                          <div className="min-w-0 space-y-6">
+                            <TaskAutoArchiveSettings
+                              taskAutoArchiveEnabled={taskAutoArchiveEnabled}
+                              taskAutoArchiveOlderThanDays={taskAutoArchiveOlderThanDays}
+                              onTaskAutoArchiveEnabledChange={handleTaskAutoArchiveEnabledChange}
+                              onTaskAutoArchiveOlderThanDaysChange={
+                                handleTaskAutoArchiveOlderThanDaysChange
+                              }
+                            />
+                            <ArchiveManagement />
+                          </div>
                         ) : activeSection === "usage" ? (
                           <UsageStatsSection
                             activeTab={usageActiveTab}

@@ -3360,6 +3360,8 @@ const faIR: Record<string, string> = {
   "settings.skills.empty": "مهارتی یافت نشد",
   "settings.skills.footerSummary": "{total} مهارت · {enabled} فعال",
   "settings.skills.noDescription": "بدون توضیحات",
+  "settings.skills.builtIn.skillCreator.description":
+    "مهارت‌های جدید بسازید، مهارت‌های موجود را ویرایش کنید و عبارت‌پردازی را تکرار کنید. هنگام نوشتن SKILL.md از صفر، بهبود مهارت‌های موجود، تبدیل گردش‌کارهای تکراری به مهارت‌های قابل استفاده مجدد، یا اصلاح توصیف مهارت برای بهبود قابلیت اطمینان راه‌اندازی استفاده کنید.",
   "settings.skills.group.local": "مهارت‌های فضای کاری و شخصی",
   "settings.skills.group.plugin": "مهارت‌های افزونه",
   "settings.skills.filter.label": "فیلتر منبع",
@@ -3516,6 +3518,10 @@ const faIR: Record<string, string> = {
   "settings.subagents.group.builtIn": "ایجنت‌های فرعی داخلی",
   "settings.subagents.group.builtIn.hint":
     "پروفایل‌های داخلی پیش‌فرض‌های زمان اجرا هستند و در اینجا قابل ویرایش نیستند.",
+  "settings.subagents.builtIn.generalPurpose.description":
+    "ایجنت فرعی عمومی برای بررسی مسائل پیچیده، جستجوی کد و انجام وظایف چندمرحله‌ای.",
+  "settings.subagents.builtIn.explore.description":
+    "ایجنت جستجوی فقط-خواندنی برای جستجوهای گسترده و انشعابی.",
   "settings.subagents.scope.builtIn": "داخلی",
   "settings.subagents.scope.plugin": "افزونه",
   "settings.subagents.scope.workspace": "فضای کاری",

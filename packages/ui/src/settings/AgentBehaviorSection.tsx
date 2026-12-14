@@ -1,27 +1,190 @@
 import { useCallback, useEffect, useState } from "react";
-import { REPLY_LANGUAGE_MAX_LENGTH } from "@zcode/shared";
+import {
+  REPLY_LANGUAGE_MAX_LENGTH,
+  TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
+  TID_SETTINGS_NATIVE_SEARCH_SWITCH,
+  type ZCodeInteractionBehavior,
+} from "@zcode/shared";
 import { TID_SETTINGS_REPLY_LANGUAGE_INPUT } from "@zcode/shared/test-ids";
 import { Input } from "@/components/ui/input.js";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.js";
+import { Switch } from "@/components/ui/switch.js";
 import { toast } from "@/components/ui/toast.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
+import { useOptionalServices } from "@/hooks/useServices.js";
 import { isImeComposingKeyEvent } from "@/lib/imeComposition.js";
 import { logger } from "@/logger.js";
+import { DynamicWorkflowModeSetting } from "@/settings/DynamicWorkflowModeSetting.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
+// 交互行为可选项与「常规」迁移前保持一致（queue 排队 / guide 引导）。
+const ZCODE_INTERACTION_BEHAVIOR_OPTIONS: readonly ZCodeInteractionBehavior[] = ["queue", "guide"];
+
 /**
- * 行为与工具分区（spec：docs/i18n/agent-reply-language.md）。
- * 目前只含 Agent 回复语言一行：单行输入框，失焦或回车保存（输入法组字中的回车不提交），
- * Esc 恢复已保存的值；保存前去掉首尾空格，值没变不发请求，空值表示清除。
- * 保存失败弹 toast 并把输入框恢复为已保存的值。
- * 只有 Desktop 本机（platform 提供 setReplyLanguage）显示输入框；Web 远控给本机指引。
+ * 行为与工具分区（spec：docs/i18n/agent-reply-language.md、docs/ui/settings-sidebar-layout.md）。
+ * 对齐官方 v4.2 的 AgentBehaviorSectionContent：把运行行为类设置从「常规」集中到这里。
+ * 卡片1：增强 Find/Grep；卡片2：回复语言、交互行为、AskUserQuestion 自动解决、
+ * Dynamic Workflow 用户模式、模型 IO 全量保留、显示思考、显示待办。
  */
 export function AgentBehaviorSection({
   replyLanguage,
+  nativeSearchEnhancementsEnabled,
+  onNativeSearchEnhancementsEnabledChange,
+  zcodeInteractionBehavior,
+  onZCodeInteractionBehaviorChange,
+  askUserQuestionAutoResolutionEnabled = true,
+  onAskUserQuestionAutoResolutionEnabledChange = async () => {},
+  modelIoFullRetentionEnabled = false,
+  onModelIoFullRetentionEnabledChange = async () => {},
+  messageStreamShowReasoning,
+  onMessageStreamShowReasoningChange,
+  messageStreamShowTodos,
+  onMessageStreamShowTodosChange,
 }: {
-  /** 设置快照里的已保存值；未设置时为 undefined。 */
+  /** 设置快照里的已保存回复语言；未设置时为 undefined。 */
   replyLanguage: string | undefined;
+  nativeSearchEnhancementsEnabled: boolean;
+  onNativeSearchEnhancementsEnabledChange: (enabled: boolean) => Promise<void>;
+  zcodeInteractionBehavior: ZCodeInteractionBehavior;
+  onZCodeInteractionBehaviorChange: (behavior: ZCodeInteractionBehavior) => Promise<void>;
+  askUserQuestionAutoResolutionEnabled?: boolean;
+  onAskUserQuestionAutoResolutionEnabledChange?: (enabled: boolean) => Promise<void>;
+  modelIoFullRetentionEnabled?: boolean;
+  onModelIoFullRetentionEnabledChange?: (enabled: boolean) => Promise<void>;
+  messageStreamShowReasoning: boolean;
+  onMessageStreamShowReasoningChange: (enabled: boolean) => Promise<void>;
+  messageStreamShowTodos: boolean;
+  onMessageStreamShowTodosChange: (enabled: boolean) => Promise<void>;
 }) {
+  const { intl } = useZCodeIntl();
+  const hasServices = Boolean(useOptionalServices());
+
+  return (
+    <div className="space-y-4">
+      <p className="text-ui-base leading-6 text-foreground-subtle">
+        {intl.formatMessage({ id: "settings.agentBehavior.description" })}
+      </p>
+
+      <SettingsGroupCard>
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.nativeSearchEnhancements" })}
+          description={intl.formatMessage({ id: "settings.nativeSearchEnhancementsDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.nativeSearchEnhancements" })}
+              checked={nativeSearchEnhancementsEnabled}
+              data-testid={TID_SETTINGS_NATIVE_SEARCH_SWITCH}
+              onCheckedChange={(checked) => {
+                void onNativeSearchEnhancementsEnabledChange(checked);
+              }}
+            />
+          }
+        />
+      </SettingsGroupCard>
+
+      <SettingsGroupCard>
+        <ReplyLanguageRow replyLanguage={replyLanguage} />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.zcodeInteractionBehavior" })}
+          description={intl.formatMessage({ id: "settings.zcodeInteractionBehaviorDescription" })}
+          control={
+            <Select
+              value={zcodeInteractionBehavior}
+              onValueChange={(value) => {
+                void onZCodeInteractionBehaviorChange(value as ZCodeInteractionBehavior);
+              }}
+            >
+              <SelectTrigger size="lg" className="w-[260px] min-w-0 justify-between">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ZCODE_INTERACTION_BEHAVIOR_OPTIONS.map((behavior) => (
+                  <SelectItem key={behavior} value={behavior}>
+                    {intl.formatMessage({
+                      id: `settings.zcodeInteractionBehavior.option.${behavior}`,
+                    })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.askUserQuestionAutoResolution" })}
+          description={intl.formatMessage({
+            id: "settings.askUserQuestionAutoResolutionDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.askUserQuestionAutoResolution" })}
+              checked={askUserQuestionAutoResolutionEnabled}
+              data-testid={TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH}
+              onCheckedChange={(checked) => {
+                void onAskUserQuestionAutoResolutionEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        {/* docs/dynamic-workflow/launch.md「The user's choice」：服务端未提供时整行不渲染。 */}
+        {hasServices ? <DynamicWorkflowModeSetting /> : null}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.modelIoFullRetention" })}
+          description={intl.formatMessage({ id: "settings.modelIoFullRetentionDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.modelIoFullRetention" })}
+              checked={modelIoFullRetentionEnabled}
+              onCheckedChange={(checked) => {
+                void onModelIoFullRetentionEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.messageStreamShowReasoning" })}
+          description={intl.formatMessage({ id: "settings.messageStreamShowReasoningDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.messageStreamShowReasoning" })}
+              checked={messageStreamShowReasoning}
+              onCheckedChange={(checked) => {
+                void onMessageStreamShowReasoningChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.messageStreamShowTodos" })}
+          description={intl.formatMessage({ id: "settings.messageStreamShowTodosDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.messageStreamShowTodos" })}
+              checked={messageStreamShowTodos}
+              onCheckedChange={(checked) => {
+                void onMessageStreamShowTodosChange(checked);
+              }}
+            />
+          }
+        />
+      </SettingsGroupCard>
+    </div>
+  );
+}
+
+/**
+ * 回复语言行（spec：docs/i18n/agent-reply-language.md）。单行输入框，失焦或回车保存
+ * （输入法组字中的回车不提交），Esc 恢复已保存的值；保存前去掉首尾空格，值没变不发请求，
+ * 空值表示清除。保存失败弹 toast 并恢复已保存的值。只有 Desktop 本机（platform 提供
+ * setReplyLanguage）显示输入框；Web 远控给本机指引。
+ */
+function ReplyLanguageRow({ replyLanguage }: { replyLanguage: string | undefined }) {
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
   const canEdit = typeof platform.setReplyLanguage === "function";
@@ -61,57 +224,48 @@ export function AgentBehaviorSection({
     }
   }, [draft, intl, platform, savedValue]);
 
-  if (!canEdit) {
-    return (
-      <p className="text-ui-base leading-6 text-foreground-subtle">
-        {intl.formatMessage({ id: "settings.replyLanguageLocalOnly" })}
-      </p>
-    );
-  }
-
   return (
-    <div className="space-y-4">
-      <p className="text-ui-base leading-6 text-foreground-subtle">
-        {intl.formatMessage({ id: "settings.agentBehaviorDescription" })}
-      </p>
-      <SettingsGroupCard>
-        <SettingsRow
-          label={intl.formatMessage({ id: "settings.replyLanguage" })}
-          description={intl.formatMessage({ id: "settings.replyLanguageDescription" })}
-          control={
-            <Input
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                // 输入法组字中的回车是候选确认，不是提交，不能触发保存。
-                if (event.key === "Enter" && !isImeComposingKeyEvent(event)) {
-                  event.preventDefault();
-                  if (!saving) {
-                    void save();
-                  }
-                  return;
-                }
-                if (event.key === "Escape") {
-                  // Esc 恢复已保存的值，不写盘，也不关闭设置页。
-                  setDraft(savedValue);
-                }
-              }}
-              onBlur={() => {
+    <SettingsRow
+      label={intl.formatMessage({ id: "settings.replyLanguage" })}
+      description={intl.formatMessage({ id: "settings.replyLanguageDescription" })}
+      control={
+        canEdit ? (
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              // 输入法组字中的回车是候选确认，不是提交，不能触发保存。
+              if (event.key === "Enter" && !isImeComposingKeyEvent(event)) {
+                event.preventDefault();
                 if (!saving) {
                   void save();
                 }
-              }}
-              maxLength={REPLY_LANGUAGE_MAX_LENGTH}
-              disabled={saving}
-              spellCheck={false}
-              placeholder={intl.formatMessage({ id: "settings.replyLanguagePlaceholder" })}
-              aria-label={intl.formatMessage({ id: "settings.replyLanguage" })}
-              data-testid={TID_SETTINGS_REPLY_LANGUAGE_INPUT}
-              className="w-full text-ui-base"
-            />
-          }
-        />
-      </SettingsGroupCard>
-    </div>
+                return;
+              }
+              if (event.key === "Escape") {
+                // Esc 恢复已保存的值，不写盘，也不关闭设置页。
+                setDraft(savedValue);
+              }
+            }}
+            onBlur={() => {
+              if (!saving) {
+                void save();
+              }
+            }}
+            maxLength={REPLY_LANGUAGE_MAX_LENGTH}
+            disabled={saving}
+            spellCheck={false}
+            placeholder={intl.formatMessage({ id: "settings.replyLanguagePlaceholder" })}
+            aria-label={intl.formatMessage({ id: "settings.replyLanguage" })}
+            data-testid={TID_SETTINGS_REPLY_LANGUAGE_INPUT}
+            className="w-full text-ui-base"
+          />
+        ) : (
+          <p className="text-ui-base leading-6 text-foreground-subtle">
+            {intl.formatMessage({ id: "settings.replyLanguageLocalOnly" })}
+          </p>
+        )
+      }
+    />
   );
 }

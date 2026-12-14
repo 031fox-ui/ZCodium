@@ -2550,8 +2550,8 @@ const zhCN: Record<string, string> = {
   "settings.nativeSearchEnhancements": "增强 Find 和 Grep",
   "settings.nativeSearchEnhancementsDescription":
     "在新建会话或应用重启后恢复的会话中使用增强 Find 和 Grep。当前会话保持现有设置；Windows 的 Find 保持不变。",
-  "settings.agentBehaviorTitle": "行为与工具",
-  "settings.agentBehaviorDescription": "配置 Agent 运行时的行为。",
+  "settings.agentBehavior.title": "行为与工具",
+  "settings.agentBehavior.description": "配置 Agent 运行时的行为。",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription": "Agent 用这个语言回复。留空时跟随对话语言。",
   "settings.replyLanguagePlaceholder": "例如：简体中文、English、Português (Brasil)",
@@ -2711,7 +2711,7 @@ const zhCN: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "30 天后归档",
   "settings.dataBaseDir": "数据存储路径",
   "settings.dataBaseDirDescription":
-    "应用数据的根目录（默认为用户主目录），修改后会将现有数据复制到新位置。路径后缀 .zcode/v2 不可更改。",
+    "应用数据的根目录（默认为用户主目录），修改后会将现有数据复制到新位置。路径后缀 .zcodium/v2 不可更改。",
   "settings.dataBaseDirPlaceholder": "默认：用户主目录",
   "settings.dataBaseDirBrowse": "选择文件夹",
   "settings.dataBaseDirSave": "保存",
@@ -4115,6 +4115,8 @@ const zhCN: Record<string, string> = {
   "settings.skills.empty": "没有可用技能",
   "settings.skills.footerSummary": "共 {total} 个技能 · {enabled} 个已启用",
   "settings.skills.noDescription": "暂无描述",
+  "settings.skills.builtIn.skillCreator.description":
+    "创建新技能、编辑现有技能并反复打磨措辞。适用于从零编写 SKILL.md、改进现有技能、把重复流程沉淀为可复用技能，或优化技能描述以提升触发可靠性。",
   "settings.skills.group.local": "工作区与个人技能",
   "settings.skills.group.plugin": "Plugin 技能",
   "settings.skills.filter.label": "来源筛选",
@@ -4265,6 +4267,9 @@ const zhCN: Record<string, string> = {
     "插件 profile 来自已启用插件，可覆盖模型与推理档位，其余字段只读。",
   "settings.subagents.group.builtIn": "内置子智能体",
   "settings.subagents.group.builtIn.hint": "内置 profile 是运行时默认能力，当前不可在这里编辑。",
+  "settings.subagents.builtIn.generalPurpose.description":
+    "通用子智能体，用于研究复杂问题、搜索代码并执行多步骤任务。",
+  "settings.subagents.builtIn.explore.description": "只读搜索子智能体，用于广泛的扇出式搜索。",
   "settings.subagents.scope.builtIn": "内置",
   "settings.subagents.scope.plugin": "插件",
   "settings.subagents.scope.workspace": "工作区",
@@ -5960,7 +5965,7 @@ const zhCN: Record<string, string> = {
   "chat.toolCall.workflow.run.artifacts.nextVersion": "下一版",
   "chat.toolCall.workflow.run.artifacts.open": "打开产物",
   // 动作。「下载」（存到用户挑的位置）仍缺席；「作为文件打开」
-  // 落的是宿主 ~/.zcode/tmp 下的副本，不是用户挑的位置。
+  // 落的是宿主 ~/.zcodium/tmp 下的副本，不是用户挑的位置。
   "chat.toolCall.workflow.run.artifacts.reveal": "在工作区显示",
   "chat.toolCall.workflow.run.artifacts.copy": "复制",
   "chat.toolCall.workflow.run.artifacts.copied": "已复制",

@@ -2709,8 +2709,8 @@ const enUS: Record<string, string> = {
   "settings.nativeSearchEnhancements": "Enhanced Find and Grep",
   "settings.nativeSearchEnhancementsDescription":
     "Use enhanced Find and Grep in new sessions and sessions restored after an app restart. Active sessions keep their current setting; Find remains unchanged on Windows.",
-  "settings.agentBehaviorTitle": "Agent behavior",
-  "settings.agentBehaviorDescription": "Configure how the Agent behaves when it runs.",
+  "settings.agentBehavior.title": "Agent behavior",
+  "settings.agentBehavior.description": "Configure how the Agent behaves when it runs.",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The Agent replies in this language. Leave blank to follow the conversation language.",
@@ -2882,7 +2882,7 @@ const enUS: Record<string, string> = {
   "settings.taskAutoArchiveDays.option.30": "Archive after 30 days",
   "settings.dataBaseDir": "Data storage path",
   "settings.dataBaseDirDescription":
-    "Root directory for app data (defaults to user home directory). Existing data will be copied to the new location. The .zcode/v2 suffix cannot be changed.",
+    "Root directory for app data (defaults to user home directory). Existing data will be copied to the new location. The .zcodium/v2 suffix cannot be changed.",
   "settings.dataBaseDirPlaceholder": "Default: user home directory",
   "settings.dataBaseDirBrowse": "Choose folder",
   "settings.dataBaseDirSave": "Save",
@@ -4389,6 +4389,8 @@ const enUS: Record<string, string> = {
   "settings.skills.empty": "No skills found",
   "settings.skills.footerSummary": "{total} skills · {enabled} enabled",
   "settings.skills.noDescription": "No description",
+  "settings.skills.builtIn.skillCreator.description":
+    "Create new skills, edit existing skills, and iterate wording. Use when writing SKILL.md from scratch, improving existing skills, turning repeated workflows into reusable skills, or refining skill descriptions to improve trigger reliability.",
   "settings.skills.group.local": "Workspace and personal skills",
   "settings.skills.group.plugin": "Plugin skills",
   "settings.skills.filter.label": "Source filter",
@@ -4551,6 +4553,10 @@ const enUS: Record<string, string> = {
   "settings.subagents.group.builtIn": "Built-in subagents",
   "settings.subagents.group.builtIn.hint":
     "Built-in profiles are runtime defaults and cannot be edited here.",
+  "settings.subagents.builtIn.generalPurpose.description":
+    "General-purpose agent for researching complex questions, searching for code, and executing multi-step tasks.",
+  "settings.subagents.builtIn.explore.description":
+    "Read-only search agent for broad fan-out searches.",
   "settings.subagents.scope.builtIn": "Built-in",
   "settings.subagents.scope.plugin": "Plugin",
   "settings.subagents.scope.workspace": "Workspace",
@@ -6266,7 +6272,7 @@ const enUS: Record<string, string> = {
   "chat.toolCall.workflow.run.artifacts.nextVersion": "Next version",
   "chat.toolCall.workflow.run.artifacts.open": "Open artifact",
   // 动作。「下载」（存到用户挑的位置）仍缺席；「作为文件打开」
-  // 落的是宿主 ~/.zcode/tmp 下的副本，不是用户挑的位置。
+  // 落的是宿主 ~/.zcodium/tmp 下的副本，不是用户挑的位置。
   "chat.toolCall.workflow.run.artifacts.reveal": "Reveal in workspace",
   "chat.toolCall.workflow.run.artifacts.copy": "Copy",
   "chat.toolCall.workflow.run.artifacts.copied": "Copied",

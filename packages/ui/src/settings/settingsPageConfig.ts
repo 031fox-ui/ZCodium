@@ -22,7 +22,7 @@ import {
   ShieldCheck,
   Server,
   User,
-  Wand2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { isSettingsSectionEnabled, type SettingsSectionId } from "@/lib/settingsNavigation.js";
 import type { Theme } from "@/useTheme.js";
@@ -84,20 +84,20 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     titleId: "settings.remoteDevicesTitle",
     groupId: "basics",
   },
-  // 行为与工具是 Agent 能力组的第一项：Agent 回复语言等运行行为设置
-  // （spec：docs/i18n/agent-reply-language.md）。
-  {
-    id: "agentBehavior",
-    icon: Wand2,
-    titleId: "settings.agentBehaviorTitle",
-    groupId: "agentCapabilities",
-  },
-  // 个性化（用户自定义指令）是 Agent 能力组的第二项：编辑 ~/.zcodium/AGENTS.md，
-  // 对所有会话生效（spec：docs/ui/settings-personalization.md）。
+  // 个性化（用户自定义指令）是 Agent 能力组的第一项：编辑 ~/.zcodium/AGENTS.md，
+  // 对所有会话生效（spec：docs/ui/settings-personalization.md）。对齐官方 v4.2 顺序。
   {
     id: "personalization",
     icon: User,
     titleId: "settings.personalization.title",
+    groupId: "agentCapabilities",
+  },
+  // 行为与工具是 Agent 能力组的第二项（官方 v4.2 顺序：personalization 之后）：
+  // Agent 回复语言、交互行为等运行行为设置（spec：docs/i18n/agent-reply-language.md）。
+  {
+    id: "agentBehavior",
+    icon: SlidersHorizontal,
+    titleId: "settings.agentBehavior.title",
     groupId: "agentCapabilities",
   },
   {

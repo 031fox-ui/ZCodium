@@ -1830,14 +1830,13 @@ describe("ConversationTurnGroup assistant history status", () => {
 
     const cardIndex = html.indexOf(`data-testid="${TID_CRON_CREATE_CARD}"`);
     const summaryIndex = html.indexOf("1 个文件已更改");
-    const dislikeIndex = html.indexOf('data-testid="v4-feedback-dislike-6"');
+    // 赞/踩入口已隐藏（SHOW_ASSISTANT_FEEDBACK_ACTIONS=false），动作栏只剩 fork。
     const forkActionIndex = html.indexOf('data-testid="v4-fork-6"');
     const boundaryIndex = html.indexOf("从对话中派生");
 
     expect(cardIndex).toBeGreaterThanOrEqual(0);
     expect(summaryIndex).toBeGreaterThan(cardIndex);
-    expect(dislikeIndex).toBeGreaterThan(summaryIndex);
-    expect(forkActionIndex).toBeGreaterThan(dislikeIndex);
+    expect(forkActionIndex).toBeGreaterThan(summaryIndex);
     expect(boundaryIndex).toBeGreaterThan(forkActionIndex);
   });
 
@@ -2239,17 +2238,17 @@ describe("ConversationTurnGroup assistant history status", () => {
     );
 
     const copyIndex = html.indexOf('data-testid="v4-copy-22"');
+    // 赞/踩入口已隐藏（SHOW_ASSISTANT_FEEDBACK_ACTIONS=false）：动作栏只剩 copy → fork → time。
     const likeIndex = html.indexOf('data-testid="v4-feedback-like-22"');
     const dislikeIndex = html.indexOf('data-testid="v4-feedback-dislike-22"');
     const forkIndex = html.indexOf('data-testid="v4-fork-22"');
     const timeIndex = html.indexOf(`>${timeLabel}</span>`);
     expect(copyIndex).toBeGreaterThanOrEqual(0);
-    expect(copyIndex).toBeLessThan(likeIndex);
-    expect(likeIndex).toBeLessThan(dislikeIndex);
-    expect(dislikeIndex).toBeLessThan(forkIndex);
+    expect(likeIndex).toBe(-1);
+    expect(dislikeIndex).toBe(-1);
+    expect(copyIndex).toBeLessThan(forkIndex);
     expect(forkIndex).toBeLessThan(timeIndex);
     expect(html).toContain("select-none text-ui-sm text-foreground-subtlest");
-    expect(html).toContain('aria-pressed="false"');
     // 动作行常驻：桌面与远控都不再做 hover 透明门控，也不保留远控专用常显类。
     expect(html).not.toContain("opacity-100");
     expect(html).not.toContain("group-hover/assistant-turn:opacity-100");

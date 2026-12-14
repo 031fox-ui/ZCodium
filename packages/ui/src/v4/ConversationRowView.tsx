@@ -228,6 +228,10 @@ export type AssistantFeedbackHandler = (
   feedback: AssistantMessageFeedback | null,
 ) => Promise<boolean | void> | boolean | void;
 
+// 产品决策：主界面会话暂不提供点赞/点踩反馈入口。保留后端 feedback 链路与组件，
+// 仅用此开关隐藏动作栏里的赞/踩按钮；需要恢复时改回 true 即可。
+const SHOW_ASSISTANT_FEEDBACK_ACTIONS = false;
+
 export function readAssistantFeedback(row: AssistantTextRow): AssistantMessageFeedback | null {
   // feedback 是 additive V4 row 字段；兼容旧 CLI 的 row 时缺省为 null。
   const feedback = row.feedback;
@@ -1550,7 +1554,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
         label={copyLabel}
         tooltip={resolveTooltip(copyLabel)}
       />
-      {entityId && onFeedbackChange ? (
+      {SHOW_ASSISTANT_FEEDBACK_ACTIONS && entityId && onFeedbackChange ? (
         <>
           <MessageAction
             aria-label={likeLabel}
