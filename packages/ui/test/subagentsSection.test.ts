@@ -373,6 +373,8 @@ vi.mock("@/i18n/IntlProvider.js", () => ({
             "General-purpose agent for researching complex questions.",
           "settings.subagents.builtIn.explore.description":
             "Read-only search agent for broad fan-out searches.",
+          "settings.subagents.builtIn.visualJudge.description":
+            "The single visual acceptance pass for a rendered deliverable.",
           "settings.modelProvider.connectionMode.apiKeyBadge": "API",
           "settings.modelProvider.connectionMode.codingPlanBadge": "Individual",
           "settings.modelProvider.connectionMode.startPlan": "Start Plan",

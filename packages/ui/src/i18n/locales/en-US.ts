@@ -4391,6 +4391,34 @@ const enUS: Record<string, string> = {
   "settings.skills.noDescription": "No description",
   "settings.skills.builtIn.skillCreator.description":
     "Create new skills, edit existing skills, and iterate wording. Use when writing SKILL.md from scratch, improving existing skills, turning repeated workflows into reusable skills, or refining skill descriptions to improve trigger reliability.",
+  "settings.skills.builtIn.docx.description":
+    "Complete DOCX document creation, editing, and analysis capabilities with support for revisions, comments, formatting preservation, and text extraction. Also handles Word format conversion: legacy .doc → .docx, DOCX → PDF, DOCX → images (PNG/JPG) for visual review or previews, and DOCX → Markdown/plain text extraction. Use for creating new documents, modifying content, handling revisions, adding comments, other professional Word document tasks, or when the user asks to convert, export, or render a Word document to another format.",
+  "settings.skills.builtIn.docxViewer.description":
+    "View and discuss Word (.docx) files with the user in the Documents side panel. Use when the user wants to open, read, review or ask about a Word document in the workspace, refers to something they selected or referenced in the Documents viewer, or should check a document you just produced.",
+  "settings.skills.builtIn.pdf.description":
+    "Professional PDF toolkit covering four production workflows: reports, creative visuals, academic LaTeX, and existing PDF processing. Routes automatically by document type and supports reports, posters, papers, resumes, extraction, merging, splitting, and form filling. Use this skill for any conversion whose output is a PDF: Office → PDF, HTML → PDF, and LaTeX/.tex → PDF; also PDF → images, PDF → text, and PDF → tables when reading a PDF apart.",
+  "settings.skills.builtIn.pdfViewer.description":
+    "View and discuss PDF files with the user in the PDF side panel. Use when the user wants to open, read, review or ask about a PDF in the workspace, refers to something they selected or referenced in the PDF viewer, or should check a PDF you just produced.",
+  "settings.skills.builtIn.pptx.description":
+    "Use this skill any time a presentation file is the primary input or output. Covers: creating new .pptx decks from scratch or from an outline/document; editing and restyling an existing .pptx; reading and extracting text/structure from a deck; and rendering a deck to PDF or to per-slide PNG images for previews, thumbnails, or visual review.",
+  "settings.skills.builtIn.pptxViewer.description":
+    "View and discuss PowerPoint (.pptx) decks with the user in the Presentations side panel. Use when the user wants to open, review or ask about a deck in the workspace together, refers to a slide or shape they selected or referenced in the Presentations viewer, or should check a deck you just produced.",
+  "settings.skills.builtIn.xlsx.description":
+    "Use this skill any time a spreadsheet file is the primary input or output. This means any task where the user wants to: open, read, edit, or fix an existing .xlsx, .xlsm, .csv, or .tsv file; create a new spreadsheet from scratch or from other data sources; analyze data and output results as an Excel file with charts; convert between tabular file formats; clean, merge, pivot, or transform tabular data.",
+  "settings.skills.builtIn.xlsxViewer.description":
+    "View and discuss Excel (.xlsx) workbooks with the user in the Spreadsheets side panel. Use when the user wants to open, look through or ask about a workbook in the workspace together, refers to cells they selected or referenced in the Spreadsheets viewer, or should check a workbook you just produced.",
+  "settings.skills.builtIn.controlBrowser.description":
+    "Use when opening, navigating, inspecting, testing, clicking, typing, filling, screenshotting, or verifying web pages and local HTTP targets (localhost, 127.0.0.1, ::1) inside ZCode, including browser/web-UI automation, rendered-page scraping, frontend checks, and visible page-state reading. Prefer this over Computer Use for anything that stays inside a web page, unless the user explicitly asks for Computer Use. Main agent only.",
+  "settings.skills.builtIn.webGuiTester.description":
+    "Use the browser automation tooling available in the session to test web frontends interactively in a purely GUI-based, black-box manner: simulate real user clicks, text input, scrolling, and other actions; use screenshots for visual verification and read-only DOM inspection for cross-validation; and produce a final test report. Suitable for verifying whether web functionality works correctly, reproducing frontend bugs, checking interaction feedback and layout styling, or conducting exploratory testing of a page.",
+  "settings.skills.builtIn.visualize.description":
+    "Create visualizations and interactive tools directly in conversation. Proactively use to show how something works; explore 'what happens when', 'what changes', or 'help me understand'; compare or inspect; create simulations, maps, charts, graphs, and mockups. Use standard tools for static scientific figures.",
+  "settings.skills.builtIn.pluginCreator.description":
+    "Create or update ZCode plugin source and a local test marketplace, then guide the user to add, install, update and try it in the app. Use for new plugins or changes to an existing plugin's capabilities, manifest or local distribution.",
+  "settings.skills.builtIn.restoreLegacySessions.description":
+    "Use when ZCode needs to inspect, plan, or execute restoration of old ACP-era ZCode sessions from ~/.zcode/v2/sessions into the new ZCode task/session stores. Trigger when the user needs to choose a previous agent, select a workspace to restore, pick a specific historical conversation, dry-run legacy session migration, or reason about tasks-index.sqlite and ~/.zcode/cli/db/db.sqlite consistency.",
+  "settings.skills.builtIn.dynamicWorkflows.description":
+    "Use when writing, debugging, or resubmitting a dynamic-workflow script for the CreateWorkflow tool: choosing subagent topology, typing subagent results, fanning out over files or git, gating loops on world.run commands, testing pieces with EvalWorkflowSnippet, planner-reviewer loops, confirming findings before reporting them, report() salvage, the report shape a run returns, publishing artifacts the user opens, leaving typed holes to fill mid-run, and handling a backgrounded run.",
   "settings.skills.group.local": "Workspace and personal skills",
   "settings.skills.group.plugin": "Plugin skills",
   "settings.skills.filter.label": "Source filter",
@@ -4557,6 +4585,8 @@ const enUS: Record<string, string> = {
     "General-purpose agent for researching complex questions, searching for code, and executing multi-step tasks.",
   "settings.subagents.builtIn.explore.description":
     "Read-only search agent for broad fan-out searches.",
+  "settings.subagents.builtIn.visualJudge.description":
+    "The single visual acceptance pass for a rendered deliverable of these types only — pptx, docx, xlsx, pdf, poster, chart; for anything else, do not use it. Use it instead of looking at the page images yourself, never in addition. Its bar is user acceptance: it judges everything the user will see on its assigned pages — visual asset quality and layout & composition — and returns one JSON verdict line per page (pass/fail + evidence-backed issues). It is read-only and edits nothing.",
   "settings.subagents.scope.builtIn": "Built-in",
   "settings.subagents.scope.plugin": "Plugin",
   "settings.subagents.scope.workspace": "Workspace",

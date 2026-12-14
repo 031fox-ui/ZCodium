@@ -166,6 +166,7 @@ function getBuiltInSubagentName(agent: AgentSummary): BuiltInSubagentName | null
 /**
  * 内建子智能体的描述在服务层硬编码为英文（见 subagentsService.createBuiltInAgents），
  * 设置页按名称映射到 i18n 键显示本地化描述；实际给到模型的 systemPrompt 不受影响。
+ * visual-judge 由各办公插件随产品分发，描述同样来自英文 Markdown frontmatter，按名称映射。
  * 非内建子智能体沿用原始描述，插件/用户自建的描述由作者维护，不在此翻译。
  */
 function resolveBuiltInSubagentDescription(
@@ -181,6 +182,11 @@ function resolveBuiltInSubagentDescription(
   if (builtInName === "Explore") {
     return intl.formatMessage({
       id: "settings.subagents.builtIn.explore.description",
+    });
+  }
+  if (agent.name === "visual-judge" || agent.name.endsWith(":visual-judge")) {
+    return intl.formatMessage({
+      id: "settings.subagents.builtIn.visualJudge.description",
     });
   }
   return null;

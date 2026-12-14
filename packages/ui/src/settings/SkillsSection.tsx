@@ -80,18 +80,35 @@ function formatSkillPublishedAt(timestamp: number | undefined): string | null {
 }
 
 /**
- * 内建技能（如 skill-creator）的描述来自 SKILL.md frontmatter，是英文原文。
+ * 内建技能（官方插件随产品分发的技能）的描述来自 SKILL.md frontmatter，是英文原文。
  * 设置页按技能名映射到 i18n 键显示本地化描述；SKILL.md 正文（给到模型的提示词）不受影响。
  * 非内建技能沿用原始描述，由技能作者维护，不在此翻译。
  */
+const BUILT_IN_SKILL_DESCRIPTION_KEYS: Record<string, string> = {
+  "skill-creator": "settings.skills.builtIn.skillCreator.description",
+  docx: "settings.skills.builtIn.docx.description",
+  "docx-viewer": "settings.skills.builtIn.docxViewer.description",
+  pdf: "settings.skills.builtIn.pdf.description",
+  "pdf-viewer": "settings.skills.builtIn.pdfViewer.description",
+  pptx: "settings.skills.builtIn.pptx.description",
+  "pptx-viewer": "settings.skills.builtIn.pptxViewer.description",
+  xlsx: "settings.skills.builtIn.xlsx.description",
+  "xlsx-viewer": "settings.skills.builtIn.xlsxViewer.description",
+  "control-browser": "settings.skills.builtIn.controlBrowser.description",
+  "web-gui-tester": "settings.skills.builtIn.webGuiTester.description",
+  visualize: "settings.skills.builtIn.visualize.description",
+  "plugin-creator": "settings.skills.builtIn.pluginCreator.description",
+  "restore-legacy-sessions": "settings.skills.builtIn.restoreLegacySessions.description",
+  "dynamic-workflows": "settings.skills.builtIn.dynamicWorkflows.description",
+};
+
 function resolveBuiltInSkillDescription(
   skill: SkillSummary,
   intl: { formatMessage: (descriptor: { id: string }) => string },
 ): string | null {
-  if (skill.name === "skill-creator") {
-    return intl.formatMessage({
-      id: "settings.skills.builtIn.skillCreator.description",
-    });
+  const key = BUILT_IN_SKILL_DESCRIPTION_KEYS[skill.name];
+  if (key) {
+    return intl.formatMessage({ id: key });
   }
   return null;
 }

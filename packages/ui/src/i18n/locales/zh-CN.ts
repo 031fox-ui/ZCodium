@@ -4117,6 +4117,34 @@ const zhCN: Record<string, string> = {
   "settings.skills.noDescription": "暂无描述",
   "settings.skills.builtIn.skillCreator.description":
     "创建新技能、编辑现有技能并反复打磨措辞。适用于从零编写 SKILL.md、改进现有技能、把重复流程沉淀为可复用技能，或优化技能描述以提升触发可靠性。",
+  "settings.skills.builtIn.docx.description":
+    "完整的 DOCX 文档创建、编辑与分析能力，支持修订、批注、格式保留与文本提取。同时处理 Word 格式转换：旧版 .doc → .docx、DOCX → PDF、DOCX → 图片（PNG/JPG）用于视觉预览，以及 DOCX → Markdown/纯文本提取。适用于新建文档、修改内容、处理修订、添加批注等专业 Word 文档任务，或在用户要求转换、导出或渲染 Word 文档到其他格式时使用。",
+  "settings.skills.builtIn.docxViewer.description":
+    "在文档侧栏中与用户一起查看和讨论 Word（.docx）文件。适用于用户想要打开、阅读、审阅或询问工作区中的 Word 文档，提及在文档查看器中选中或引用的内容，或需要检查刚生成的文档。",
+  "settings.skills.builtIn.pdf.description":
+    "专业的 PDF 工具集，覆盖四种生产工作流：报告、创意视觉、学术 LaTeX 和现有 PDF 处理。按文档类型自动路由，支持报告、海报、论文、简历、提取、合并、拆分和表单填写。适用于任何输出为 PDF 的转换：Office → PDF、HTML → PDF、LaTeX/.tex → PDF；也支持 PDF → 图片、PDF → 文本和 PDF → 表格。",
+  "settings.skills.builtIn.pdfViewer.description":
+    "在 PDF 侧栏中与用户一起查看和讨论 PDF 文件。适用于用户想要打开、阅读、审阅或询问工作区中的 PDF，提及在 PDF 查看器中选中或引用的内容，或需要检查刚生成的 PDF。",
+  "settings.skills.builtIn.pptx.description":
+    "凡是演示文稿文件作为主要输入或输出时都使用此技能。涵盖：从零或基于大纲/文档创建新的 .pptx 演示文稿；编辑和重排现有 .pptx；从演示文稿中读取并提取文本/结构；以及将演示文稿渲染为 PDF 或逐页 PNG 图片用于预览、缩略图或视觉审阅。",
+  "settings.skills.builtIn.pptxViewer.description":
+    "在演示侧栏中与用户一起查看和讨论 PowerPoint（.pptx）演示文稿。适用于用户想要打开、审阅或询问工作区中的演示文稿，提及在演示查看器中选中或引用的幻灯片或形状，或需要检查刚生成的演示文稿。",
+  "settings.skills.builtIn.xlsx.description":
+    "凡是电子表格文件作为主要输入或输出时都使用此技能。适用于用户想要：打开、读取、编辑或修复现有的 .xlsx、.xlsm、.csv 或 .tsv 文件；从零或从其他数据源创建新电子表格；分析数据并以带图表的 Excel 文件输出结果；在表格文件格式之间转换；清洗、合并、透视或转换表格数据。",
+  "settings.skills.builtIn.xlsxViewer.description":
+    "在表格侧栏中与用户一起查看和讨论 Excel（.xlsx）工作簿。适用于用户想要打开、浏览或询问工作区中的工作簿，提及在表格查看器中选中或引用的单元格，或需要检查刚生成的工作簿。",
+  "settings.skills.builtIn.controlBrowser.description":
+    "在 ZCode 中打开、导航、检查、测试、点击、输入、填充、截图或验证网页及本地 HTTP 目标（localhost、127.0.0.1、::1）时使用，包括浏览器/Web UI 自动化、渲染页面抓取、前端检查和可见页面状态读取。凡是在网页内的操作优先使用此技能而非电脑控制，除非用户明确要求电脑控制。仅限主智能体使用。",
+  "settings.skills.builtIn.webGuiTester.description":
+    "使用会话中可用的浏览器自动化工具，以纯 GUI、黑盒方式交互式测试 Web 前端：模拟真实用户点击、文本输入、滚动等操作；使用截图进行视觉验证，并用只读 DOM 检查交叉验证；最终生成测试报告。适用于验证 Web 功能是否正常、复现前端 bug、检查交互反馈和布局样式，或对页面进行探索性测试。",
+  "settings.skills.builtIn.visualize.description":
+    "在对话中直接创建可视化与交互工具。主动用于展示事物如何运作；探索「会发生什么」「会如何变化」或「帮我理解」；比较或检查；创建模拟、地图、图表、图形和模型。静态科学图表使用标准工具。",
+  "settings.skills.builtIn.pluginCreator.description":
+    "创建或更新 ZCode 插件源码和本地测试市场，然后引导用户在应用中添加、安装、更新并试用。适用于新建插件或修改现有插件的能力、清单或本地分发。",
+  "settings.skills.builtIn.restoreLegacySessions.description":
+    "当 ZCode 需要检查、规划或执行从旧版 ACP 时代会话（~/.zcode/v2/sessions）到新 ZCode 任务/会话存储的迁移时使用。触发场景：用户需要选择之前的智能体、选择要恢复的工作区、挑选特定历史对话、试运行旧会话迁移，或需要核对 tasks-index.sqlite 与 ~/.zcode/cli/db/db.sqlite 的一致性。",
+  "settings.skills.builtIn.dynamicWorkflows.description":
+    "编写、调试或重新提交 CreateWorkflow 工具的动态工作流脚本时使用：选择子智能体拓扑、为子智能体结果定义类型、按文件或 git 扇出、用 world.run 命令做循环门控、用 EvalWorkflowSnippet 测试片段、规划者-审阅者循环、报告前确认发现、report() 挽救、运行返回的报告结构、发布用户可打开的产物、留待填充的中期类型化空洞，以及处理后台运行。",
   "settings.skills.group.local": "工作区与个人技能",
   "settings.skills.group.plugin": "Plugin 技能",
   "settings.skills.filter.label": "来源筛选",
@@ -4270,6 +4298,8 @@ const zhCN: Record<string, string> = {
   "settings.subagents.builtIn.generalPurpose.description":
     "通用子智能体，用于研究复杂问题、搜索代码并执行多步骤任务。",
   "settings.subagents.builtIn.explore.description": "只读搜索子智能体，用于广泛的扇出式搜索。",
+  "settings.subagents.builtIn.visualJudge.description":
+    "渲染产物的唯一视觉验收关卡，仅限 pptx、docx、xlsx、pdf、海报、图表这几类；其它类型不要使用。用它替代自己查看页面图片，不要同时使用。它的标准是用户验收：判定用户在其负责页面上能看到的一切——视觉素材质量与版式构图——并为每页返回一条 JSON 判定行（通过/失败 + 证据支撑的问题）。它只读，不做任何修改。",
   "settings.subagents.scope.builtIn": "内置",
   "settings.subagents.scope.plugin": "插件",
   "settings.subagents.scope.workspace": "工作区",

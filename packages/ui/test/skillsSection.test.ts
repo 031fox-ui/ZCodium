@@ -178,6 +178,25 @@ vi.mock("@/i18n/IntlProvider.js", () => ({
           "settings.skills.noDescription": "No description",
           "settings.skills.builtIn.skillCreator.description":
             "Create new skills, edit existing skills, and iterate wording.",
+          "settings.skills.builtIn.docx.description": "DOCX skill description.",
+          "settings.skills.builtIn.docxViewer.description": "DOCX viewer skill description.",
+          "settings.skills.builtIn.pdf.description": "PDF skill description.",
+          "settings.skills.builtIn.pdfViewer.description": "PDF viewer skill description.",
+          "settings.skills.builtIn.pptx.description": "PPTX skill description.",
+          "settings.skills.builtIn.pptxViewer.description": "PPTX viewer skill description.",
+          "settings.skills.builtIn.xlsx.description": "XLSX skill description.",
+          "settings.skills.builtIn.xlsxViewer.description": "XLSX viewer skill description.",
+          "settings.skills.builtIn.controlBrowser.description":
+            "Control browser skill description.",
+          "settings.skills.builtIn.webGuiTester.description":
+            "Web GUI tester skill description.",
+          "settings.skills.builtIn.visualize.description": "Visualize skill description.",
+          "settings.skills.builtIn.pluginCreator.description":
+            "Plugin creator skill description.",
+          "settings.skills.builtIn.restoreLegacySessions.description":
+            "Restore legacy sessions skill description.",
+          "settings.skills.builtIn.dynamicWorkflows.description":
+            "Dynamic workflows skill description.",
           "settings.skills.detail.description": "Description",
           "settings.skills.detail.path": "File path",
           "settings.skills.detail.openPath": "Open",
