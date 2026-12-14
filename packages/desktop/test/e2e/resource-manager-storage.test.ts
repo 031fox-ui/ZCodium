@@ -1,7 +1,7 @@
 /**
  * 资源管理器「存储」tab E2E。
  * 用例目录：docs/settings-storage-management.md §7（SM-01 扫描、SM-02 下钻、SM-03 safe 清理、
- * SM-04 confirm 清理、SM-05 日志保留当天）。fixture 直接写进隔离 HOME 的 .zcode，
+ * SM-04 confirm 清理、SM-05 日志保留当天）。fixture 直接写进隔离 HOME 的 .zcodium（真实数据根），
  * 类别选用 backup/ 与 cli/debug：启动迁移备份先隔离清理，再按夹具精确断言字节。
  */
 import { mkdir, rm, stat, utimes, writeFile } from "node:fs/promises";
@@ -48,7 +48,11 @@ function todayLogFileName(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.log`;
 }
 
-const { storageRoot } = getE2EAppDataPaths();
+const { homeDir } = getE2EAppDataPaths();
+// 扫描器读取真实数据根 {home}/.zcodium（迁移 b95b5a87 后命名空间由 .zcode 切到 .zcodium）。
+// 共享 helper 的 storageRoot 仍指向历史 .zcode，仅供依赖“启动迁移复制 .zcode→.zcodium”的用例；
+// 本用例在 app 启动后写入 fixture，不会被再次迁移，故直接落到 .zcodium 才能被扫描到。
+const storageRoot = join(homeDir, ".zcodium");
 const TRAJECTORY_FILE = join(storageRoot, "cli", "debug", "model-io-sess_e2e.jsonl");
 const TRAJECTORY_BYTES = 4096;
 const BACKUP_DIR = join(storageRoot, "backup", "session-projects-e2e");

@@ -766,7 +766,7 @@ function shouldApplyLogExportRetention(archivePath: string): boolean {
   const normalizedArchivePath = normalizeArchivePath(archivePath);
   if (
     normalizedArchivePath.startsWith("logs/") ||
-    normalizedArchivePath.startsWith(".zcode/cli/log/")
+    normalizedArchivePath.startsWith(".zcodium/cli/log/")
   ) {
     return true;
   }
@@ -1153,26 +1153,26 @@ export async function createFeedbackLogArchiveFromExportLogs(
     sources: [
       {
         directory: getCliMemoryDiagnosticsDir(),
-        archivePrefix: ".zcode/cli/memory-diagnostics",
+        archivePrefix: ".zcodium/cli/memory-diagnostics",
         contentPolicy: "cli-memory",
         onlyCurrentDay: false,
       },
       { directory: join(sourceDir, "logs"), archivePrefix: "logs" },
-      { directory: getZCodeCliLogDir(), archivePrefix: ".zcode/cli/log" },
+      { directory: getZCodeCliLogDir(), archivePrefix: ".zcodium/cli/log" },
       {
         directory: getZCodeCliDir(),
-        archivePrefix: ".zcode/cli",
+        archivePrefix: ".zcodium/cli",
         includeFileNames: ["config.json"],
         onlyCurrentDay: false,
         contentPolicy: "cli-config",
       },
       {
         directory: join(getZCodeCliDir(), "rollout"),
-        archivePrefix: ".zcode/cli/rollout",
+        archivePrefix: ".zcodium/cli/rollout",
       },
       {
         directory: getCuaHelperRunDir(),
-        archivePrefix: ".zcode/computer-use/run",
+        archivePrefix: ".zcodium/computer-use/run",
         exitLogsOnly: true,
       },
     ],

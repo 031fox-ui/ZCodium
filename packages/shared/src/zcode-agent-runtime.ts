@@ -29,7 +29,10 @@ export const ZCODE_AGENT_RUNTIME: ZCodeAgentRuntimeDescriptor = {
   bundledResourceDir: "glm",
   version: "0.13.3",
   spawnArgs: ["app-server", "--stdio"],
-  nativeConfigDir: ".zcode/cli",
+  // Bugfix：命名空间迁移把真实数据根改为 {dataBaseDir}/.zcodium，GLM agent 的
+  // config/session 产物实际写入 ~/.zcodium/cli（config.json、db、log 均为实时目录），
+  // 描述符必须跟随真实根，否则 getProviderWorkspaceConfigDir() 会指向已停用的旧根。
+  nativeConfigDir: ".zcodium/cli",
   nativeConfigFileName: "config.json",
   missingBinaryMessage:
     "[ZCode Agent] glm binary 未找到，请设置 ZCODE_AGENT_WORKDIR、GLM_BINARY_PATH 或先准备 GLM 运行时资源",

@@ -36,7 +36,7 @@ vi.mock("@zcode/shared", async (importOriginal) => ({
     bundledResourceDir: "glm",
     version: "0.0.0-test",
     spawnArgs: ["app-server", "--stdio"],
-    nativeConfigDir: ".zcode/cli",
+    nativeConfigDir: ".zcodium/cli",
     nativeConfigFileName: "config.json",
     missingBinaryMessage: "[ZCode Agent] missing test binary",
     resolveEntrySegments: (platform: string) => [
