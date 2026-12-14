@@ -71,6 +71,7 @@ import type {
 import type {
   AgentRuntime,
   AgentRuntimeConfig,
+  AgentRuntimeDeps,
   AmendWorkflowRunSettingsInput,
   AmendWorkflowRunSettingsResult,
   ExecuteTurnOptions,
@@ -173,6 +174,11 @@ export interface ZCodeAppOptions {
    * runtime 取派生实例。
    */
   providerRuntimeHeadersPort?: ProviderRuntimeHeadersPort;
+  /**
+   * 回复语言来源：向 Host 反向请求当前回复语言设置，只给主线程注入；
+   * 没有设置时为 null，读取失败时 reject（runtime 跳过本次公告）。见 docs/i18n/agent-reply-language.md。
+   */
+  readReplyLanguage?: AgentRuntimeDeps["readReplyLanguage"];
   loggerFactory?: LoggerFactory;
   officialPluginRoots?: string[];
   pluginStorageRoot?: string;

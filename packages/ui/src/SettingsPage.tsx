@@ -73,6 +73,7 @@ import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
 import { MemorySettingsSection } from "@/settings/MemorySettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
+import { AgentBehaviorSection } from "@/settings/AgentBehaviorSection.js";
 import { OfficialServicesSettingsSection } from "@/settings/OfficialServicesSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
@@ -1488,6 +1489,8 @@ export function SettingsPage({
                               }
                             />
                           </ServiceProvider>
+                        ) : activeSection === "agentBehavior" ? (
+                          <AgentBehaviorSection replyLanguage={sharedSettings?.replyLanguage} />
                         ) : activeSection === "personalization" ? (
                           <ServiceProvider services={localHostServices}>
                             {/* 个性化指令是本机用户级文件，始终读写本地 Host，避免远程 workspace 写错机器。 */}

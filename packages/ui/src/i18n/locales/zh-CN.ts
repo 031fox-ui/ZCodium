@@ -2550,6 +2550,14 @@ const zhCN: Record<string, string> = {
   "settings.nativeSearchEnhancements": "增强 Find 和 Grep",
   "settings.nativeSearchEnhancementsDescription":
     "在新建会话或应用重启后恢复的会话中使用增强 Find 和 Grep。当前会话保持现有设置；Windows 的 Find 保持不变。",
+  "settings.agentBehaviorTitle": "行为与工具",
+  "settings.agentBehaviorDescription": "配置 Agent 运行时的行为。",
+  "settings.replyLanguage": "回复语言",
+  "settings.replyLanguageDescription": "Agent 用这个语言回复。留空时跟随对话语言。",
+  "settings.replyLanguagePlaceholder": "例如：简体中文、English、Português (Brasil)",
+  "settings.replyLanguageSaveError": "保存回复语言失败，请查看日志",
+  "settings.replyLanguageLocalOnly":
+    "回复语言只能在本机桌面端设置，请在本机打开「行为与工具」设置。",
   "settings.personalization.title": "个性化",
   "settings.personalization.description":
     "添加自定义指令来个性化 Agent 的回复，指令会应用到你本机 Agent 的后续会话；远程设备需单独配置。",

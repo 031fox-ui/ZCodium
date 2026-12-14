@@ -15,6 +15,7 @@ import {
 } from "./server-types.js";
 import { runSessionModelConfigMutation } from "../zcode-protocol-v4/model-config-mutation.js";
 import { createProviderRuntimeHeadersPort } from "./provider-runtime-headers.js";
+import { createReplyLanguageReader } from "./reply-language-reader.js";
 import { offPeakLifecycleNotificationSchema } from "@zcode/shared";
 import { V4_NOTIFICATIONS } from "@zcode/shared/zcode-protocol-v4";
 
@@ -85,6 +86,7 @@ export async function createWorkspaceZCodeApp(
     includeVisualize: true,
     platform: context.deps.platform,
     providerRuntimeHeadersPort,
+    readReplyLanguage: options.readReplyLanguage ?? createReplyLanguageReader(context),
     runtimeConfig: {
       ...options.runtimeConfig,
       // createZCodeApp 会把 workingDirectory 规范化为执行 cwd。把协议入口的

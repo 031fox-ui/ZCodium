@@ -253,6 +253,12 @@ const linuxDesktopIntegrationIconPath =
       : join(import.meta.dirname, "../../build/icons/512x512.png")
     : iconPath;
 let currentApplicationLocale: Locale = DEFAULT_LOCALE;
+/**
+ * Agent 回复语言的实时值（docs/i18n/agent-reply-language.md）。每个窗口有自己的 Local Host，
+ * 所以由 Main 持有、写盘后推送给所有 Host；Host 只认 InitLocal 初值与 reply-language-changed。
+ * 启动时在 spawn 任何 Host 之前从 setting.json 读初值。
+ */
+let currentReplyLanguage: string | null = null;
 let closeToTrayOnWindows = true;
 // #77：关窗参数需匹配生命周期契约，且托盘创建失败时不能隐藏，否则用户无处找回窗口。
 // #92 只恢复 Windows；Linux 迁移/按能力建盘/UI 尚未完整接入，不能靠单独启用 monitor 打开隐藏。
@@ -995,6 +1001,21 @@ function broadcastSettingsChangedToWindows() {
       win.webContents.send(PlatformChannels.SettingsChanged);
     }
   }
+}
+
+/**
+ * 保存 Agent 回复语言（空串清除）。先写盘：值不合法（设置 schema 校验，≤256）或写盘失败时抛给设置页，
+ * 内存与各 Host 保持旧值；成功后再更新内存并推送。连续保存时写队列按序完成，内存最后等于后一次的值。
+ */
+async function applyReplyLanguage(raw: string) {
+  const language = raw.trim() || null;
+  // 进程内调用不经 RPC，undefined 不会被吞掉：合并后该字段为空，setting.json 里删除。
+  await mainSettingService.update({ replyLanguage: language ?? undefined });
+  currentReplyLanguage = language;
+  for (const child of windowHostProcessMap.values()) {
+    child.postMessage({ type: HostMessageTypes.ReplyLanguageChanged, replyLanguage: language });
+  }
+  broadcastSettingsChangedToWindows();
 }
 
 function syncImmediateAppSettings(patch: Partial<AppSettings>) {
@@ -1894,6 +1915,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
     initialDesktopZoomLevel: currentDesktopZoomLevel,
     initialWindowSize: currentDesktopWindowSize,
     currentApplicationLocale: () => currentApplicationLocale,
+    currentReplyLanguage: () => currentReplyLanguage,
     resolveBrowserViewOwner: (webContentsId) =>
       browserGuestManager.getTabOwnerByWebContentsId(webContentsId),
     persistWindowSize: async (state) => {
@@ -2020,6 +2042,7 @@ app.whenReady().then(async () => {
       loadedBootstrapLocale = true;
       currentApplicationLocale = bootstrapSettings.locale;
     }
+    currentReplyLanguage = bootstrapSettings.replyLanguage ?? null;
     closeToTrayOnWindows = bootstrapSettings.closeToTrayOnWindows ?? true;
     keepAwakeWhileRunning = bootstrapSettings.keepAwakeWhileRunning ?? false;
     currentDesktopZoomLevel = clampDesktopZoomLevel(bootstrapSettings.desktopZoomLevel ?? 0);
@@ -2202,6 +2225,7 @@ app.whenReady().then(async () => {
         () => showCurrentWindowFromDock(primaryWindowCoordinator),
       );
     },
+    applyReplyLanguage,
     focusWorkspaceInExistingWindow: (path, extra) =>
       focusWorkspaceInExistingWindow(path, windowWorkspaceMap, extra),
     windowWorkspaceMap,

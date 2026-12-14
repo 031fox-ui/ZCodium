@@ -19,6 +19,7 @@ import { createRuntimeModel } from "./runtime-model.js";
 import { cloneModelSelection } from "../model-selection.js";
 import { auxiliaryModelOptions } from "../../model/auxiliary-model-options.js";
 import { getOffPeakExecution } from "../off-peak/runtime.js";
+import { latestAnnouncedLanguage } from "./reply-language.js";
 
 export interface TitleModelContext {
   selection: ModelSelection | undefined;
@@ -77,6 +78,8 @@ Title rules:
 - Do not use generic titles such as "User Request", "Coding Task", or "Question".
 - Do not use markdown, numbering, quotes, trailing punctuation, or explanations.
 - Return exactly one valid JSON object with no surrounding text: {"title":"..."}`;
+
+const DEFAULT_TITLE_LANGUAGE_RULE = "- Use the user's primary language.";
 
 export async function generateTitleCandidate(
   this: AgentRuntimeInternal,
@@ -141,7 +144,13 @@ async function generateTitleCandidateImpl(
     },
   });
   const events: SessionEvent[] = [];
-  const messages = buildTitleMessages(input);
+  // 有 Host 时标题在首轮结束后才生成，这时设置了回复语言的会话历史里已有公告；按它写标题，
+  // 不再向 Host 读取。没有公告（没有设置、最近一次是清除，或 /goal 直接开始）时保持跟随用户语言
+  // （docs/i18n/agent-reply-language.md）。
+  const messages = buildTitleMessages(
+    input,
+    latestAnnouncedLanguage(this.messageHistory.borrowReadOnlyRuntimeEntries()),
+  );
   const modelRequestEvent = this.createEvent(
     SessionEventType.ModelRequest,
     {
@@ -252,9 +261,20 @@ export function normalizeTitleInput(input: string): string {
     : normalized;
 }
 
-function buildTitleMessages(input: string): ModelInputMessage[] {
+// 有 Host 时标题在首轮结束后才生成，这时设置了回复语言的会话历史里已有公告；按它写标题，不再向 Host 读取。
+// 没有公告（没有设置、最近一次是清除，或 /goal 直接开始）时保持跟随用户语言（docs/i18n/agent-reply-language.md）。
+function buildTitleMessages(input: string, language: string | undefined): ModelInputMessage[] {
+  // 修复原因：语言是用户自由输入，字符串形式的替换值会把其中的 $& / $' 等当成替换模式展开，
+  // 把 prompt 其他片段（含换行）拼进标题规则；用函数返回替换值，原文按字面插入。
+  const system = language
+    ? SESSION_TITLE_SYSTEM_PROMPT.replace(
+        DEFAULT_TITLE_LANGUAGE_RULE,
+        () =>
+          `- Write the title in ${language}. Keep technical terms and code identifiers in their original form.`,
+      )
+    : SESSION_TITLE_SYSTEM_PROMPT;
   return [
-    { role: "system", content: SESSION_TITLE_SYSTEM_PROMPT },
+    { role: "system", content: system },
     { role: "user", content: normalizeTitleInput(input) },
   ];
 }

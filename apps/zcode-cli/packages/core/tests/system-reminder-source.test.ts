@@ -32,6 +32,7 @@ const EXPECTED_SOURCES = [
   "selection_side_chat",
   "queued_system_notification",
   "shell_environment_change",
+  "language",
   "incoming_message",
   "hook_context",
   "memory_update",
@@ -77,6 +78,7 @@ describe("system reminder source descriptors", () => {
       "selection_side_chat",
       "queued_system_notification",
       "shell_environment_change",
+      "language",
     ]);
     expect(SYSTEM_REMINDER_PER_REQUEST_SOURCES).toEqual([
       "incoming_message",

@@ -28,6 +28,7 @@ import {
 import type { AgentRuntimeInternal } from "../internal.js";
 import { runModelBackedTurnStep } from "./turn-model-step.js";
 import { persistRuntimeReminderMessage } from "./runtime-reminder-persistence.js";
+import { appendRuntimeReplyLanguageAnnouncement } from "./reply-language.js";
 import { buildProjectionAnchor } from "./projection-anchor.js";
 import {
   evaluateRapidRefill,
@@ -180,6 +181,15 @@ export async function runRegularTurnLoop(
         systemReminderAttachmentEntry("output_style", outputStyleReminderBody),
       ]);
     }
+    // 回复语言公告顺序在 output_style 之后、tool search 之前（environment → model →
+    // output_style → language）。每次收集输入附件都向 Host 读当前值，值变化才公告。
+    await appendRuntimeReplyLanguageAnnouncement(
+      this,
+      state.turnRequestState,
+      state.model,
+      state.turnTraceContext,
+      state.turnAbortSignal,
+    );
     if (!outputTokenRecoveryActive) {
       const announcement = buildToolSearchAnnouncement({
         model: state.model,

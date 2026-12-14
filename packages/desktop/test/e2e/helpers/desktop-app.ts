@@ -15,8 +15,14 @@ import {
 import { ZAI_PROVIDER_ID } from "@zcode/shared";
 import {
   TID_COMPOSER_WORKSPACE_TRIGGER,
+  TID_SETTINGS_BACK_BUTTON,
+  TID_SETTINGS_PAGE,
+  TID_SETTINGS_REPLY_LANGUAGE_INPUT,
+  TID_SETTINGS_SECTION_NAV,
+  TID_TASK_SETTINGS_BUTTON,
   TID_V4_SESSION_PANE,
   TID_WORKSPACE_PATH,
+  testId,
 } from "@zcode/shared/test-ids";
 import type { AppSettings } from "@zcode/shared";
 import { collectWindowsE2EProcessTreePids } from "./e2e-process-cleanup.js";
@@ -695,6 +701,37 @@ export async function readSettings(): Promise<Partial<AppSettings>> {
   } catch {
     return {};
   }
+}
+
+/**
+ * 在设置页「行为与工具」分区写入回复语言（docs/i18n/agent-reply-language.md）。
+ * 空串表示清除：保存后 setting.json 里删除该字段。写值用原生 setter（不触发失焦），
+ * 再真实 blur 走输入框的失焦保存路径。
+ */
+export async function setReplyLanguageInSettings(value: string) {
+  await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, {
+    timeout: 15000,
+    timeoutMsg: "没有找到设置入口按钮",
+  });
+  await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
+  await clickTestIdByDom(testId(TID_SETTINGS_SECTION_NAV, "agentBehavior"), {
+    timeout: 15000,
+    timeoutMsg: "设置页没有出现行为与工具分区入口",
+  });
+  await setInputValueByTestIdDom(TID_SETTINGS_REPLY_LANGUAGE_INPUT, value, {
+    timeout: 15000,
+    timeoutMsg: "回复语言输入框没有出现",
+  });
+  await browser.execute(() => (document.activeElement as HTMLElement | null)?.blur());
+  const expected = value.trim() || undefined;
+  await browser.waitUntil(async () => (await readSettings()).replyLanguage === expected, {
+    timeout: 15000,
+    timeoutMsg: `回复语言没有写入 setting.json: ${JSON.stringify(value)}`,
+  });
+  await clickTestIdByDom(TID_SETTINGS_BACK_BUTTON, {
+    timeout: 15000,
+    timeoutMsg: "设置页没有返回按钮",
+  });
 }
 
 async function readCliConfig(): Promise<Record<string, unknown>> {

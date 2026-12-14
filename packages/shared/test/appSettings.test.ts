@@ -463,4 +463,21 @@ describe("远程介绍回滚兼容", () => {
       false,
     );
   });
+
+  it("回复语言默认未设置，接受自由文本并拒绝空值与超长值", () => {
+    expect(appSettingsSchema.parse({})).not.toHaveProperty("replyLanguage");
+    const stored = appSettingsSchema.parse({ replyLanguage: "  Português (Brasil)  " });
+    expect(stored.replyLanguage).toBe("Português (Brasil)");
+    // 空串与纯空格不是合法语言；超长值拒绝。
+    expect(appSettingsPatchSchema.safeParse({ replyLanguage: "" }).success).toBe(false);
+    expect(appSettingsPatchSchema.safeParse({ replyLanguage: "   " }).success).toBe(false);
+    expect(appSettingsPatchSchema.safeParse({ replyLanguage: "x".repeat(257) }).success).toBe(
+      false,
+    );
+    // 存储 schema 对非法值按未设置处理（catch(undefined)）。
+    expect(appSettingsSchema.parse({ replyLanguage: "" }).replyLanguage).toBeUndefined();
+    expect(
+      appSettingsSchema.parse({ replyLanguage: "x".repeat(257) }).replyLanguage,
+    ).toBeUndefined();
+  });
 });

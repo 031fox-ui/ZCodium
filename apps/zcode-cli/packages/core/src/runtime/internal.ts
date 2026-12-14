@@ -106,6 +106,7 @@ export interface AgentRuntimeInternal
   memoryDreamLastScanAtMs: number;
   pendingMemoryUpdate?: ProjectMemoryUpdate;
   contextSourcePort?: ContextSourcePort;
+  readReplyLanguage?: AgentRuntimeDeps["readReplyLanguage"];
   skillPort?: SkillPort;
   mcpPort?: McpPort;
   mcpStartupPromise?: Promise<McpConnectionSnapshot>;

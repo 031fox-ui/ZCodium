@@ -44,6 +44,9 @@ const nonEmptyStringSchema = z.string().trim().min(1);
 export const localeSchema = z.enum(["zh-CN", "en-US", "fa-IR"]);
 export const localePreferenceSchema = z.enum(["system", "zh-CN", "en-US", "fa-IR"]);
 const zcodeInteractionBehaviorSchema = z.enum(["queue", "guide"]);
+/** Agent 回复语言：用户自由输入的语言名，见 docs/i18n/agent-reply-language.md。 */
+export const REPLY_LANGUAGE_MAX_LENGTH = 256;
+export const replyLanguageSchema = z.string().trim().min(1).max(REPLY_LANGUAGE_MAX_LENGTH);
 // launch.md「The user's choice」：读文件时未知取值（降级后读到新版本写的值）按「跟随」处理，
 // 不能让一个偏好字段把整份设置读坏。
 const dynamicWorkflowModeSettingSchema = z.enum(DYNAMIC_WORKFLOW_MODES).optional().catch(undefined);
@@ -594,6 +597,8 @@ const appSettingsObjectSchema = z.object({
   webRemoteControlExternalRelayDevice: webRemoteControlExternalRelayDeviceSchema.optional(),
   webRemoteControlLastEnabledContext: webRemoteControlLastEnabledContextSchema.optional(),
   zcodeEndpointOrigin: zcodeEndpointOriginSchema.optional(),
+  // 手改出的非法值（空串、超长）按未设置处理，不能让这一项把整份设置读坏。
+  replyLanguage: replyLanguageSchema.optional().catch(undefined),
   // 官方服务开关必须登记在存储 schema 里：只进 patch schema 会在写盘时被 zod strip，
   // 开关看起来能切但永远读不回来，UI 表现为点击后立刻回弹。
   officialServices: officialServiceSwitchesSchema.optional(),
@@ -712,4 +717,6 @@ export const appSettingsPatchSchema = z.object({
   webRemoteControlExternalRelayDevice: webRemoteControlExternalRelayDeviceSchema.optional(),
   webRemoteControlLastEnabledContext: webRemoteControlLastEnabledContextSchema.optional(),
   zcodeEndpointOrigin: zcodeEndpointOriginSchema.optional(),
+  // 空串表示清除；长度与 trim 由 replyLanguageSchema 校验，未设置时字段缺省。
+  replyLanguage: replyLanguageSchema.optional(),
 });

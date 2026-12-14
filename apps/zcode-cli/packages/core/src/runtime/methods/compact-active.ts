@@ -73,6 +73,7 @@ import {
   filterOutputTokenContinuationEntries,
   preserveCanonicalContextPrefix,
 } from "./turn-output-token-continuation.js";
+import { buildReplyLanguageRestateEntry } from "./reply-language.js";
 
 const AUTO_COMPACT_MAX_ATTEMPTS = 3;
 const COMPACT_TOOL_KEEP_MAX_COUNT = 100;
@@ -551,6 +552,9 @@ async function compactActiveConversationImpl(
         preservedEntries,
         options.agentListingTools ?? this.getTools(options.model ?? compactModel),
       );
+      // 回复语言重述：保留段没有 language 公告且最近一次不是清除时，按 compact 前最近一次重述
+      // （docs/i18n/agent-reply-language.md）；不向 Host 读回复语言，只用历史。
+      const languageRestateEntry = buildReplyLanguageRestateEntry(activeEntries, preservedEntries);
       const postCompactReminderEntries = [
         ...(agentListingEntry ? [agentListingEntry] : []),
         ...(planFileReferenceEntry ? [planFileReferenceEntry] : []),
@@ -559,6 +563,7 @@ async function compactActiveConversationImpl(
           readFileState: this.readFileState,
         }),
         ...(toolAnnouncement ? [toolAnnouncement] : []),
+        ...(languageRestateEntry ? [languageRestateEntry] : []),
       ];
 
       const modelCompleteEvent = this.createEvent(

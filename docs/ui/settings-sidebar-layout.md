@@ -39,6 +39,7 @@
 - 索引：管理 workspace 索引相关能力。
 - 浏览器：管理 Browser Use 官方插件开关、Chrome 数据一次性导入和内置浏览器数据清理。
 - 用量：查看应用与编程套餐用量。
+- 行为与工具：Agent 运行行为设置，目前含「回复语言」（见 [Agent 回复语言](../i18n/agent-reply-language.md)）。
 
 历史窗口里残留的已隐藏分区跳转意图会回落到可见的默认分区，避免打开空白设置页。
 
@@ -70,3 +71,9 @@ CLI pending interaction
 该边界只约束 renderer 表面和焦点所有权，不修改 `pendingInteractions`、请求倒计时、权限响应、任务通知、desktop `desktop-continuous` 或手机 `web-remote-replayable` 的协议与恢复语义。手机 `/remote` 没有桌面设置覆盖层时继续使用现有移动端交互，不从本 case 推导新的远控行为。
 
 这次调整只修改 UI 结构与视觉层级，不改动底层设置状态、持久化方式，以及 desktop / web 共用的设置逻辑。
+
+## 行为与工具分类验收
+
+「行为与工具」是 Agent 能力组新增的分区，第一行是「回复语言」（详细语义见 [Agent 回复语言](../i18n/agent-reply-language.md)）。设置页用例 `settings-agent-behavior-reply-language.test.ts` 覆盖以下验收：
+
+- SAB04：回复语言输入框回车保存并去掉首尾空格；Esc 恢复已保存的值、不写盘、不关闭设置页；失焦保存原文；离开后重开与刷新仍显示已保存的值；全选退格清空并保存后，`setting.json` 删除该字段（`Object.hasOwn` 为 false）。

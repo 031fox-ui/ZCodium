@@ -202,6 +202,8 @@ export const PlatformChannels = {
   SelectFiles: "zcode:select-files",
   /** Renderer → Main：打开“从旧数据目录再次导入”独立窗口（设置页入口） */
   OpenDataRootImport: "zcode:open-data-root-import",
+  /** Renderer → Main：保存 Agent 回复语言（空串清除）；Main 写盘后推送给各窗口 Host */
+  SetReplyLanguage: "zcode:set-reply-language",
   /** Renderer → Main：写入宿主 ~/.zcodium 临时文本附件 */
   CreateTempTextAttachment: "zcode:create-temp-text-attachment",
   /** Renderer → Main：把 dwf 产物某一版的字节落成本机副本（「作为文件打开」） */
@@ -638,6 +640,8 @@ export const HostMessageTypes = {
   PrepareProjectWorkspace: "prepare-project-workspace",
   CancelRemoteWorkspaceBind: "cancel-remote-workspace-bind",
   ApplicationLocaleChanged: "application-locale-changed",
+  /** main → host：Agent 回复语言变化（Host 内存持有，应答 CLI 的 session/readReplyLanguage） */
+  ReplyLanguageChanged: "reply-language-changed",
 } as const;
 
 /** host process → main process 的反馈消息类型 */
@@ -760,6 +764,10 @@ export interface PlatformChannelMap {
   };
   [PlatformChannels.OpenDataRootImport]: {
     request: void;
+    response: void;
+  };
+  [PlatformChannels.SetReplyLanguage]: {
+    request: string;
     response: void;
   };
   [PlatformChannels.CreateTempTextAttachment]: {

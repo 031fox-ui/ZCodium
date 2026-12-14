@@ -2709,6 +2709,15 @@ const enUS: Record<string, string> = {
   "settings.nativeSearchEnhancements": "Enhanced Find and Grep",
   "settings.nativeSearchEnhancementsDescription":
     "Use enhanced Find and Grep in new sessions and sessions restored after an app restart. Active sessions keep their current setting; Find remains unchanged on Windows.",
+  "settings.agentBehaviorTitle": "Agent behavior",
+  "settings.agentBehaviorDescription": "Configure how the Agent behaves when it runs.",
+  "settings.replyLanguage": "Reply language",
+  "settings.replyLanguageDescription":
+    "The Agent replies in this language. Leave blank to follow the conversation language.",
+  "settings.replyLanguagePlaceholder": "e.g. English, 简体中文, Português (Brasil)",
+  "settings.replyLanguageSaveError": "Failed to save the reply language, see the logs",
+  "settings.replyLanguageLocalOnly":
+    "The reply language can only be set in the local desktop app. Open the Agent behavior settings there.",
   "settings.personalization.title": "Personalization",
   "settings.personalization.description":
     "Add custom instructions to personalize the Agent's replies. They apply to this machine's future Agent sessions; remote devices need separate configuration.",
@@ -2716,7 +2725,8 @@ const enUS: Record<string, string> = {
   "settings.personalization.editorLabel": "Personalization instruction editor",
   "settings.personalization.saved": "Saved, effective in new sessions",
   "settings.personalization.saveFailed": "Save failed, see the logs",
-  "settings.personalization.loadFailed": "Failed to read personalization instructions, see the logs",
+  "settings.personalization.loadFailed":
+    "Failed to read personalization instructions, see the logs",
   "settings.personalization.localOnly":
     "Personalization instructions can only be set in the local desktop app. Open the Personalization settings there.",
   "settings.personalization.unsaved": "Unsaved changes",

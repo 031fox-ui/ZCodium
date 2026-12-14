@@ -199,6 +199,8 @@ export class AgentRuntime {
   private contextSourcePort?: ContextSourcePort;
   private skillPort?: SkillPort;
   private mcpPort?: McpPort;
+  /** 回复语言来源：Host 的回复语言设置，只给主线程注入（docs/i18n/agent-reply-language.md）。 */
+  private readReplyLanguage?: AgentRuntimeDeps["readReplyLanguage"];
   private mcpStartupPromise?: Promise<McpConnectionSnapshot>;
   private residencyBlockingWorkCount = 0;
   private mcpInitialized = false;
@@ -360,6 +362,7 @@ export class AgentRuntime {
     this.executor = tooling.executor;
 
     this.contextBuilder = deps.contextBuilder ?? null;
+    this.readReplyLanguage = deps.readReplyLanguage;
     if (this.contextBuilder) {
       runtime.initializeMessageHistoryFromContext(this.contextBuilder, this.rootTraceContext);
       this.contextInitialized = true;
