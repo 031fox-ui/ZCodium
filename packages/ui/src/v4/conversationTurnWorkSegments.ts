@@ -54,6 +54,43 @@ export function resolveConversationTurnWorkStatus(
   };
 }
 
+/**
+ * 统一裁决“模型调用过程（工作历史区）”默认是否展开。
+ *
+ * 规则（`buildConversationTurnWorkSegments` 与 `normalizeRenderUnitPosition` 共用，避免两处公式分叉）：
+ * 1. 正在进行的最后一轮：强制展开，让用户实时看到过程。
+ * 2. 空轮护栏：仅对“成功完成”的普通轮生效——无可见正文又没有任何其它可见结果时展开，
+ *    避免折叠成只剩“已工作 N 秒”的空壳。
+ *    - 异常终态（已停止/失败）：按“同正常完成也折叠”的要求，**不**因缺少尾随正文而强制展开；
+ *      折叠后的“已停止/已出错”头部足以表达结果，这一项就是之前“刻意不折叠没恢复完”的残留。
+ *    - 后台结果轮（origin=backgroundResult）：轮内始终有可见的标题行 / 通知卡，折叠工作历史后
+ *      仍留有结果，不属于空轮；因此不参与本护栏，缺尾随正文时也默认收起工作过程。
+ * 3. 其余情况默认收起。
+ */
+export function resolveAssistantHistoryDefaultOpen(args: {
+  timelineOnly: boolean;
+  isLastTurn: boolean;
+  workState: ConversationTurnWorkStatus["state"] | undefined;
+  segmentCount: number;
+  hasVisibleAssistantText: boolean;
+  hasWorkRows: boolean;
+  isBackgroundResult: boolean;
+}): boolean {
+  if (args.timelineOnly) return false;
+  if (args.isLastTurn && args.workState === "running") return true;
+  if (
+    args.segmentCount === 1 &&
+    !args.hasVisibleAssistantText &&
+    args.hasWorkRows &&
+    !args.isBackgroundResult &&
+    args.workState !== "interrupted" &&
+    args.workState !== "failed"
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function resolveConversationTurnWorkDurationMs(
   header: TurnHeaderRow | undefined,
   options: { nowMs?: number },
@@ -227,12 +264,15 @@ export function buildConversationTurnWorkSegments(options: {
       assistantWorkRows: segmentAssistantRows,
       assistantHistoryRows: segmentHistoryRows,
       assistantFollowingRows: segmentFollowingRows,
-      assistantHistoryDefaultOpen:
-        !options.timelineOnly &&
-        ((options.isLastTurn && segmentWorkStatus?.state === "running") ||
-          (visualDrafts.length === 1 &&
-            visibleAssistantTextRow === undefined &&
-            segmentFlowRows.length > 0)),
+      assistantHistoryDefaultOpen: resolveAssistantHistoryDefaultOpen({
+        timelineOnly: options.timelineOnly,
+        isLastTurn: options.isLastTurn,
+        workState: segmentWorkStatus?.state,
+        segmentCount: visualDrafts.length,
+        hasVisibleAssistantText: visibleAssistantTextRow !== undefined,
+        hasWorkRows: segmentFlowRows.length > 0,
+        isBackgroundResult: options.header?.origin === "backgroundResult",
+      }),
       ...(segmentWorkStatus ? { workStatus: segmentWorkStatus } : {}),
     };
   });

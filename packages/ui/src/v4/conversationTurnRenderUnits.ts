@@ -21,6 +21,7 @@ import {
 } from "@/v4/workflowLaunchTurn.js";
 import {
   buildConversationTurnWorkSegments,
+  resolveAssistantHistoryDefaultOpen,
   resolveConversationTurnWorkDurationMs,
   resolveConversationTurnWorkStatus,
 } from "@/v4/conversationTurnWorkSegments.js";
@@ -341,26 +342,40 @@ function normalizeRenderUnitPosition(
   total: number,
 ): ConversationTurnRenderUnit {
   const isLastTurn = index === total - 1;
+  const isBackgroundResult = unit.header?.origin === "backgroundResult";
   const assistantHistoryDefaultOpen =
     unit.workSegments && unit.workSegments.length > 0
-      ? !unit.timelineOnly &&
-        ((isLastTurn && unit.workSegments.at(-1)?.workStatus?.state === "running") ||
-          (unit.workSegments.length === 1 &&
-            unit.latestAssistantTextRow === undefined &&
-            unit.assistantWorkRows.length > 0))
-      : !unit.timelineOnly &&
-        ((isLastTurn && unit.workStatus?.state === "running") ||
-          (unit.latestAssistantTextRow === undefined && unit.assistantWorkRows.length > 0));
+      ? resolveAssistantHistoryDefaultOpen({
+          timelineOnly: unit.timelineOnly,
+          isLastTurn,
+          workState: unit.workSegments.at(-1)?.workStatus?.state,
+          segmentCount: unit.workSegments.length,
+          hasVisibleAssistantText: unit.latestAssistantTextRow !== undefined,
+          hasWorkRows: unit.assistantWorkRows.length > 0,
+          isBackgroundResult,
+        })
+      : resolveAssistantHistoryDefaultOpen({
+          timelineOnly: unit.timelineOnly,
+          isLastTurn,
+          workState: unit.workStatus?.state,
+          segmentCount: 1,
+          hasVisibleAssistantText: unit.latestAssistantTextRow !== undefined,
+          hasWorkRows: unit.assistantWorkRows.length > 0,
+          isBackgroundResult,
+        });
   const workSegments = unit.workSegments?.map((segment, segmentIndex, segments) =>
     segmentIndex === segments.length - 1
       ? {
           ...segment,
-          assistantHistoryDefaultOpen:
-            !unit.timelineOnly &&
-            ((isLastTurn && segment.workStatus?.state === "running") ||
-              (segments.length === 1 &&
-                unit.latestAssistantTextRow === undefined &&
-                segment.assistantWorkRows.length > 0)),
+          assistantHistoryDefaultOpen: resolveAssistantHistoryDefaultOpen({
+            timelineOnly: unit.timelineOnly,
+            isLastTurn,
+            workState: segment.workStatus?.state,
+            segmentCount: segments.length,
+            hasVisibleAssistantText: unit.latestAssistantTextRow !== undefined,
+            hasWorkRows: segment.assistantWorkRows.length > 0,
+            isBackgroundResult,
+          }),
         }
       : segment,
   );

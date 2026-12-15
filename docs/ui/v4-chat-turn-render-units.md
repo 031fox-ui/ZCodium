@@ -9,7 +9,7 @@ v4 conversation protocol 仍保持 `ConversationRow[]` 的 flat fact model；UI 
 - user query 在上方，assistant work 在该 user query 下方。
 - `turnHeader` 是协议边界和诊断事实，不直接显示为用户可见行。
 - assistant 的 reasoning、tool、explore、subagent、compact timeline 和正文都属于同一轮 assistant work。
-- 每个初始输入或已成功注入的 guided input 都开启独立 visual work segment；正常完成的 segment 默认折叠为“已工作 N 秒”，当前运行的 segment 强制展开；以 interrupted / failed / error 异常收口的 segment 与正常完成一样**默认折叠**，但折叠头保留“已停止”（interrupted）/“已出错”（failed）语义标签（错误详情仍由错误横幅展示）；无可见正文时仍展开以避免空轮。
+- 每个初始输入或已成功注入的 guided input 都开启独立 visual work segment；正常完成的 segment 默认折叠为“已工作 N 秒”，当前运行的 segment 强制展开；以 interrupted / failed / error 异常收口的 segment 与正常完成一样**默认折叠**，且**即使没有可见正文也收起**——折叠头的“已停止/已出错”已足够表达结果，不再用展开历史来避免空轮；折叠头保留语义标签（错误详情仍由错误横幅展示）。只有**成功完成**的普通轮在无可见正文时才展开以避免空轮。
 - 手动 `/compact` 是维护命令，不显示 `/compact` user bubble；只显示 compact timeline / assistant work activity。
 
 ## 结构
@@ -57,9 +57,10 @@ turn actions 逐行消费 `row.actions`。任何带 action 的 assistant row 都
 - `latestAssistantTextRow`：该 turn 最后一条 `assistantText` row，作为最新正文展示。
 - `historyRows`：该 turn 中 latest assistant text 之前的 reasoning、toolCall、subagent、compact marker 和较早 assistantText row。
 - `tailRows`：该 turn 中 latest assistant text 之后的 boundary rows，例如 fork notice / goal verification。它们属于本轮结尾，但不是 assistant work history，不能被“已工作 N 秒”折叠到正文上方。
-- 如果没有 latest assistant text，则所有 assistant rows 都是 history rows，必须展开，避免出现只有“已工作”但没有内容的空 assistant。
+- 如果没有 latest assistant text：**成功完成**（`completedSuccess`）的普通轮仍展开 history，避免出现只有“已工作”却没有内容的空 assistant；但**异常终态**（`completedInterrupted` / `failed` / cold-tail `error`）与**后台结果轮**（`origin === "backgroundResult"`）即使没有尾随正文也默认收起——前者靠“已停止/已出错”折叠头、后者靠始终可见的标题行 / workflow 通知卡表达结果，折叠后都不会变成空轮。
 - 当前 running segment 必须展开 history；新的 guide 到达后，前一 segment 收口并可独立折叠，新 segment 使用自己的展开状态。
-- `completedInterrupted`、`failed`、`error` 异常终态与正常完成一样**默认折叠** history（有可见正文时收起、无可见正文时展开以避免空轮）；折叠头保留“已停止”（interrupted）/ 新增“已出错”（failed）语义标签，错误详情由错误横幅继续展示。`completedSuccess` 遵循同一默认折叠规则。
+- `completedInterrupted`、`failed`、`error` 异常终态与正常完成一样**默认折叠** history，且不再区分“有无可见正文”——异常终态即使没有尾随正文也收起（折叠头保留“已停止”/“已出错”语义标签，错误详情由错误横幅继续展示）。`completedSuccess` 在无可见正文时仍按空轮护栏展开。
+- 后台结果轮（`origin === "backgroundResult"`，轮首是裸标题行或 workflow 通知卡）复用同一套“已工作/已停止/已出错”折叠外壳：顶部标题与最终总结常驻，中间工具调用历史默认折叠。标题行本身就是可见结果，故该轮不参与空轮护栏。
 - 冷恢复发现 transcript assistant message 缺少完成时间时，表示应用或 Agent 在 turn 收口前退出；hydration 必须将该 orphan turn 归一化为 `completedInterrupted`，禁止伪造 `completedSuccess` 后触发正常折叠。
 - assistant work history 的状态标签必须区分运行中、正常完成和中断：运行中显示“工作中 N 秒”，正常结束显示“已工作 N 秒”，`completedInterrupted` 的末段只显示“已停止”/`Stopped`，不得附带耗时。guide turn 优先消费 `turnHeader.workSegments` 的权威分段时间；无分段事实的普通/旧 snapshot 才回退到 turn 级 `activeMs`、`endedAt - startedAt` 或运行时 UI 时钟。
 - `turnHeader.executionKind` 是是否存在 Agent 工作生命周期的权威事实。`controlOnly` 轮只承载可见控制输入，不产生 work status；字段缺失的旧 snapshot 只在有真实 work row、running 或正工时时兼容派生。

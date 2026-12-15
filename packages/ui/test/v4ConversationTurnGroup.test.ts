@@ -1334,7 +1334,7 @@ describe("ConversationTurnGroup assistant history status", () => {
     // 那一轮既没有标题、也退化成普通 assistant 的工时折叠。
     ["workflow", "Fan out the review across three actors"],
   ] as const)(
-    "BG27/BG28：%s background result 用任务标题永久展开历史",
+    "BG27/BG28：%s background result 折叠工作历史、保留标题与最终总结",
     (backgroundSource, title) => {
       const earlyText = assistantTextRow(4, { text: "后台总结第一段" });
       const tool = toolCallRow(5, "Read", { file_path: "AGENTS.md" });
@@ -1355,17 +1355,54 @@ describe("ConversationTurnGroup assistant history status", () => {
       ]);
       const html = renderUnit(unit!);
 
+      // 标题与最终总结常驻；中间工作历史默认折叠（不进入静态 HTML）。
       expect(html).toContain(`data-testid="chat-background-result-title-${unit!.key}"`);
       expect(html).toContain(title);
-      expect(html).toContain("后台总结第一段");
-      expect(html).toContain("tool-5");
       expect(html).toContain("后台总结最终段");
-      expect(html.indexOf("后台总结第一段")).toBeLessThan(html.indexOf("tool-5"));
-      expect(html.indexOf("tool-5")).toBeLessThan(html.indexOf("后台总结最终段"));
-      expect(html).not.toContain("已工作 12 秒");
-      expect(html).not.toContain("chat-assistant-history-trigger");
-      expect(html).not.toContain("chat-assistant-history-content");
-      expect(html).not.toContain("data-history-open");
+      // 折叠外壳出现，默认收起（data-history-open=false），状态标签“已工作”。
+      expect(html).toContain("chat-assistant-history-trigger");
+      expect(html).toContain('data-history-open="false"');
+      expect(html).toContain("已工作 12 秒");
+      expect(html).not.toContain("后台总结第一段");
+      expect(html).not.toContain("tool-5");
+      expect(unit!.assistantHistoryDefaultOpen).toBe(false);
+
+      // 展开后显示完整历史，顺序 earlyText < tool < finalText。
+      const expandedHtml = renderUnit({ ...unit!, assistantHistoryDefaultOpen: true });
+      expect(expandedHtml).toContain("后台总结第一段");
+      expect(expandedHtml).toContain("tool-5");
+      expect(expandedHtml).toContain("后台总结最终段");
+      expect(expandedHtml.indexOf("后台总结第一段")).toBeLessThan(expandedHtml.indexOf("tool-5"));
+      expect(expandedHtml.indexOf("tool-5")).toBeLessThan(expandedHtml.indexOf("后台总结最终段"));
+    },
+  );
+
+  it.each(["completedInterrupted", "completedSuccess"] as const)(
+    "BG29：%s background result 无尾随正文也折叠工作历史（标题即结果，不参与空轮护栏）",
+    (state) => {
+      // 回归 sess_17f59d78 的“已停止”/“Full production…(background)”：后台结果轮即使在
+      // 尾随正文缺席时也必须默认收起，而不是靠“空轮护栏”被强制展开——标题行本身就是可见结果。
+      const [unit] = buildConversationTurnRenderUnits([
+        turnHeader({
+          origin: "backgroundResult",
+          originMeta: { backgroundSource: "bash", title: "Build production (background)", workId: "w" },
+          state,
+          activeMs: 8_000,
+        }),
+        reasoningRow(),
+        toolCallRow(5, "Bash", { command: "ls" }),
+      ]);
+
+      const html = renderUnit(unit!);
+      expect(html).toContain(`data-testid="chat-background-result-title-${unit!.key}"`);
+      expect(html).toContain("Build production (background)");
+      expect(html).toContain("chat-assistant-history-trigger");
+      expect(html).toContain('data-history-open="false"');
+      expect(unit!.latestAssistantTextRow).toBeUndefined();
+      expect(unit!.assistantHistoryDefaultOpen).toBe(false);
+      expect(unit!.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(false);
+      // 历史行（工具调用）默认不进入静态 HTML。
+      expect(html).not.toContain("tool-5");
     },
   );
 
@@ -1611,6 +1648,8 @@ describe("ConversationTurnGroup assistant history status", () => {
           origin: "backgroundResult",
           originMeta: { backgroundSource: "bash", title: "后台 Computer Use", workId: "cua" },
         }),
+        // 后台结果的工作历史现在默认折叠；本用例校验兼容路径的 CUA 分组内容，故显式展开渲染。
+        assistantHistoryDefaultOpen: true,
         assistantWorkRows: [reasoning, message, cua],
         assistantHistoryRows: [reasoning, message, cua],
         renderRows: [reasoning, message, cua],

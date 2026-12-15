@@ -1144,8 +1144,8 @@ function ConversationBackgroundResultWork({
     fetchFileChanges: context.fetchFileChanges,
   });
 
-  // 后台结果已经由独立唤醒轮总结过；复用普通 assistant 的工时折叠
-  // 会显示不准确的分段耗时，并让一段短总结产生没有意义的收起状态。
+  // 后台结果轮的工作历史默认折叠（与普通轮同构）：标题/通知卡与最终总结常驻，
+  // 中间工具调用过程收进“已工作/已停止/已出错”外壳。标题由 CLI 权威给出、无需本地化。
   //
   // workflow run 的 workflow 通知带结构化载荷时改渲染既有工具卡语法的通知行（替换裸标题行）；
   // 载荷缺席（批量轮、旧 transcript、bash/subagent）→ 原样退回标题行。
@@ -1175,6 +1175,31 @@ function ConversationBackgroundResultWork({
     workflowNotification && workflowRunId
       ? context.workflowRunPendingQuestionsByRunId?.get(workflowRunId)
       : undefined;
+  // 后台结果轮也要把“模型调用过程”折叠起来（保留上方标题/通知卡与下方最终总结）。
+  // 过去这里把 assistantHistoryRows 平铺、刻意不做折叠；但那样一来带标题的后台结果轮
+  // 永远展开，过程再长也压不下去。现在复用普通轮同一套“已工作/已停止/已出错”折叠外壳：
+  // 标题与最终正文常驻，只有中间的工具调用过程默认收起（终态收起，运行中展开）。
+  const [backgroundHistoryOpen, setBackgroundHistoryOpen] = useState(
+    unit.assistantHistoryDefaultOpen,
+  );
+  useEffect(() => {
+    setBackgroundHistoryOpen(unit.assistantHistoryDefaultOpen);
+  }, [unit.assistantHistoryDefaultOpen, unit.key]);
+  const backgroundHistoryExpanded = unit.assistantHistoryDefaultOpen
+    ? true
+    : backgroundHistoryOpen;
+  const backgroundHistorySegment: ConversationTurnWorkSegment = {
+    key: unit.key,
+    flowItems: [],
+    assistantWorkRows: unit.assistantHistoryRows,
+    assistantHistoryRows: unit.assistantHistoryRows,
+    assistantFollowingRows: unit.assistantFollowingRows,
+    assistantHistoryDefaultOpen: unit.assistantHistoryDefaultOpen,
+    ...(unit.workStatus ? { workStatus: unit.workStatus } : {}),
+  };
+  const backgroundHistorySourceCommandIds = unit.header?.sourceCommandId
+    ? [unit.header.sourceCommandId]
+    : [];
   // 产物 chip → 全尺寸查看 tab。门比 `openWorkflowRun` 松一格：产物 tab 只需要
   // (parentSessionId, runId, artifactId)，**不需要** toolCallId——它不画因果图，也就不必
   // 回到那条 CreateWorkflow 工具行。冷恢复后联查不到 toolCallId 的通知行因此仍能开产物。
@@ -1216,7 +1241,13 @@ function ConversationBackgroundResultWork({
           }
         />
       ) : (
-        <div className="flex w-full border-b border-[var(--color-border)]/50 pb-2">
+        <div
+          className={cn(
+            "flex w-full pb-2",
+            // 折叠外壳自带分隔线；有历史区时标题行不再重复画底 rule，避免双线。
+            hasHistory ? "" : "border-b border-[var(--color-border)]/50",
+          )}
+        >
           <div
             data-testid={testId(TID_CHAT_BACKGROUND_RESULT_TITLE, unit.key)}
             className="min-w-0 whitespace-pre-wrap break-words text-start text-ui-base text-[var(--color-foreground-subtle)]"
@@ -1226,13 +1257,24 @@ function ConversationBackgroundResultWork({
         </div>
       )}
       {hasHistory ? (
-        <div className="flex flex-col gap-2">
+        <Collapsible
+          open={backgroundHistoryExpanded}
+          onOpenChange={unit.assistantHistoryDefaultOpen ? undefined : setBackgroundHistoryOpen}
+          className="history-message flex flex-col [&>*+*:not([data-slot='collapsible-content'])]:mt-5"
+        >
+          <AssistantHistoryStatus
+            segment={backgroundHistorySegment}
+            open={backgroundHistoryExpanded}
+            highspeed={false}
+            sourceCommandIds={backgroundHistorySourceCommandIds}
+          />
           <ConversationAssistantWorkItems
             rows={unit.assistantHistoryRows}
             context={context}
             assistantCodeCommentProjectionEnabled={assistantCodeCommentProjectionEnabled}
+            historyContainer={{ chunkKey: unit.key, open: backgroundHistoryExpanded }}
           />
-        </div>
+        </Collapsible>
       ) : null}
       {latestAssistantTextRow ? (
         <ConversationTurnRow

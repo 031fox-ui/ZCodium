@@ -499,8 +499,10 @@ describe("buildConversationTurnRenderUnits", () => {
   );
 
   it.each(["completedInterrupted", "failed"] as const)(
-    "keeps assistant history open for an abnormal %s turn with no visible assistant text",
+    "collapses assistant history for an abnormal %s turn even with no visible assistant text",
     (state) => {
+      // 反转此前“异常无正文仍强制展开”的空轮护栏：异常终态按“同正常完成也折叠”处理，
+      // 折叠后的“已停止/已出错”头部即可表达结果，不需要再靠展开历史来避免空轮。
       const units = buildConversationTurnRenderUnits([
         turnHeader(1, { state }),
         userInput(2, "执行任务"),
@@ -509,8 +511,11 @@ describe("buildConversationTurnRenderUnits", () => {
       ]);
 
       expect(units[0]?.latestAssistantTextRow).toBeUndefined();
-      expect(units[0]?.assistantHistoryDefaultOpen).toBe(true);
-      expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(true);
+      expect(units[0]?.assistantHistoryDefaultOpen).toBe(false);
+      expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(false);
+      expect(units[0]?.workSegments?.[0]?.workStatus?.state).toBe(
+        state === "completedInterrupted" ? "interrupted" : "failed",
+      );
     },
   );
 
@@ -529,7 +534,8 @@ describe("buildConversationTurnRenderUnits", () => {
     expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(false);
   });
 
-  it("keeps assistant history open for an error session cold tail with no visible assistant text", () => {
+  it("collapses assistant history for an error session cold tail even with no visible assistant text", () => {
+    // cold tail 无 turnHeader 时靠 sessionPhase=error 判 failed，与有 header 的 failed 同规则折叠。
     const units = buildConversationTurnRenderUnits(
       [
         userInput(1, "执行任务"),
@@ -540,7 +546,22 @@ describe("buildConversationTurnRenderUnits", () => {
     );
 
     expect(units[0]?.latestAssistantTextRow).toBeUndefined();
+    expect(units[0]?.assistantHistoryDefaultOpen).toBe(false);
+    expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(false);
+  });
+
+  it("keeps assistant history open for a successful turn with no visible assistant text (空轮护栏仍对成功轮生效)", () => {
+    // 空轮护栏只对成功完成轮保留：既无正文又无其它结果时展开，避免折叠成“只有已工作”的空壳。
+    const units = buildConversationTurnRenderUnits([
+      turnHeader(1, { state: "completedSuccess" }),
+      userInput(2, "执行任务"),
+      reasoning(3, "处理完成"),
+      toolCall(4, "Bash"),
+    ]);
+
+    expect(units[0]?.latestAssistantTextRow).toBeUndefined();
     expect(units[0]?.assistantHistoryDefaultOpen).toBe(true);
+    expect(units[0]?.workSegments?.[0]?.assistantHistoryDefaultOpen).toBe(true);
   });
 
   it("keeps normally completed history collapsible when final assistant text exists", () => {
