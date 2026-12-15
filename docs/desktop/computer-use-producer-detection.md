@@ -29,6 +29,19 @@ Sharp 的暂存与校验仍以“producer 是否声明 Sharp 依赖”为准（`
   读取清单的 `zcodeCuaPlaceholder` 字段。
 - 构建配置同步求值，判定只做一次小文件同步读取。
 
+## Windows Helper 运行时解析与日志约定
+
+Windows 产品侧通过 `resolveWindowsCuaRuntime`（`packages/services/src/cua-permission-broker/windowsCuaDevRuntime.ts`）
+读取 `resources/tools/cua-helper`。解析失败必须区分两类原因，调用方据此选择日志级别：
+
+- `missing-runtime-root`：资源根或 manifest 文件不存在（`ENOENT`）。这是可恢复的环境状态
+  （用户未安装 CUA helper），调用方记 `info`，不视为损坏。
+- `invalid-runtime-manifest`：资源根存在但 manifest 内容非法、路径逃逸、JSON 解析失败等。
+  这是真实的资源损坏，调用方仍记 `error`，保持 fail-closed。
+
+`node.ts` 的 `logResolutionFailure` 与 `stableCuaTransport.ts` 的 recipe 解析都遵守这一约定。
+解析仍 fail-closed：缺失或损坏都不会回退到源码目录或 `node_modules`。
+
 ## 验收
 
 1. 闭源（真实 producer）：上述步骤行为不变。

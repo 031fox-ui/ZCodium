@@ -19,6 +19,7 @@ import {
 } from "@zcode/shared";
 import { logger } from "./logger.js";
 import { isVersionGreaterThan } from "./autoUpdateVersion.js";
+import { resolveAutoUpdateBackoffDelayMs } from "./autoUpdateBackoff.js";
 
 export const CHECK_FOR_UPDATE_MENU_ID = "check-for-update";
 const AUTO_UPDATE_POLL_INTERVAL_MS = 15 * 60 * 1000;
@@ -45,6 +46,7 @@ let deliveredPostUpdateReleaseNotesWebContentsId: number | null = null;
 let autoUpdatePollTimer: NodeJS.Timeout | null = null;
 let autoUpdatePollIntervalMs: number | null = null;
 let checkForUpdatesInFlight = false;
+let autoUpdateConsecutiveFailures = 0;
 let autoUpdateCheckGeneration = 0;
 let activeAutoUpdateCheckId: number | null = null;
 let activeAutoUpdateCheckChannel: ElectronReleaseChannel | null = null;
@@ -235,9 +237,11 @@ function hasVisibleUpdateTarget(state: AutoUpdaterMenuState): boolean {
 }
 
 function resolveAutoUpdatePollInterval(state: AutoUpdaterMenuState): number {
-  return hasVisibleUpdateTarget(state)
+  const baseInterval = hasVisibleUpdateTarget(state)
     ? AUTO_UPDATE_VISIBLE_POLL_INTERVAL_MS
     : AUTO_UPDATE_POLL_INTERVAL_MS;
+  // 退避只在基础间隔之上拉长，不缩短；有可见更新目标时仍按可见节奏轮询。
+  return Math.max(baseInterval, resolveAutoUpdateBackoffDelayMs(autoUpdateConsecutiveFailures));
 }
 
 function getAutoUpdaterReleaseChannelForCurrentState(): ElectronReleaseChannel {
@@ -1009,7 +1013,11 @@ function handleAutoUpdateFailure(error: unknown, source: string) {
     return;
   }
 
-  logger.error(`[auto-update] ${source}:`, error);
+  // Bug 原因：更新源短暂不可用时，固定节奏轮询会持续以 error 级刷屏并反复冲击更新源。
+  // 累计失败次数驱动退避，首次失败记 error，后续降级 warn，避免长期 error 噪音。
+  autoUpdateConsecutiveFailures += 1;
+  const failureLog = autoUpdateConsecutiveFailures === 1 ? logger.error : logger.warn;
+  failureLog(`[auto-update] ${source}:`, error);
   if (
     source.endsWith("check failed") &&
     hasVisibleUpdateTarget(menuState) &&
@@ -1551,6 +1559,8 @@ export async function initAutoUpdater(options: InitAutoUpdaterOptions = {}): Pro
     }
 
     void settleAutoUpdateCheckResult("update available", async () => {
+      // 更新源可用，复位退避计数。
+      autoUpdateConsecutiveFailures = 0;
       if (!shouldDownloadAvailableUpdate(info.version)) {
         const readyVersion = readyUpdateVersion ?? info.version;
         logger.info(
@@ -1612,6 +1622,8 @@ export async function initAutoUpdater(options: InitAutoUpdaterOptions = {}): Pro
 
   autoUpdater.on("update-not-available", (info) => {
     void settleAutoUpdateCheckResult("update not available", () => {
+      // 成功拿到更新源响应，复位退避计数，下一次失败重新从首次 error 起算。
+      autoUpdateConsecutiveFailures = 0;
       logger.info(
         `[auto-update] already up to date (local=${getCurrentAppVersionForUpdate()}, remote=${info.version})`,
       );
@@ -1682,6 +1694,8 @@ export async function initAutoUpdater(options: InitAutoUpdaterOptions = {}): Pro
 
   autoUpdater.on("update-downloaded", (info: UpdateDownloadedInfoLike) => {
     if (requiresManualInstall()) return;
+    // 下载完成证明更新源可达，复位退避计数。
+    autoUpdateConsecutiveFailures = 0;
     readyUpdateVersion = info.version;
     readyUpdateRestoredFromPendingReleaseNotes = false;
     readyUpdateChannel = downloadingUpdateChannel ?? availableUpdateChannel;

@@ -42,6 +42,8 @@ vi.mock("@zcode/shared", async (importOriginal) => ({
     resolveEntrySegments: (platform: string) => [
       platform === "win32" ? "zcode-agent.exe" : "zcode-agent",
     ],
+    nodeBundleEntryFile: "zcode.cjs",
+    resolveNodeBundleSegments: () => ["zcode.cjs"],
   },
   ZCODE_ENV: "test",
   get ZCODE_PRODUCT_FLAVOR() {
@@ -728,6 +730,41 @@ describe("desktopRuntimeEnv buildHostProcessEnv", () => {
     const env = buildHostProcessEnv({ GLM_BINARY_PATH: localGlmPath });
 
     expectRuntimePath(env.GLM_BINARY_PATH, bundledPath);
+  });
+
+  // Bugfix 回归：打包态桌面实际运行 resources/glm/zcode.cjs（node bundle），
+  // 而不是原生 zcode-agent.exe。诊断与日志必须解析 node bundle，否则每次启动都误报缺失。
+  it("resolveBundledZCodeAgentNodeBundlePath 在开发态解析到 bundled-agents 下的 zcode.cjs", async () => {
+    const sandboxRoot = mkdtempSync(join(tmpdir(), "zcode-desktop-node-bundle-"));
+    createdDirs.push(sandboxRoot);
+    const platformKey = `${process.platform}-${process.arch}`;
+    const bundledPath = join(sandboxRoot, "bundled-agents", platformKey, "glm", "zcode.cjs");
+    mkdirSync(join(sandboxRoot, "bundled-agents", platformKey, "glm"), { recursive: true });
+    writeFileSync(bundledPath, "bundled\n", "utf-8");
+    process.chdir(sandboxRoot);
+
+    const { resolveBundledZCodeAgentNodeBundlePath } =
+      await import("../src/main/desktopRuntimeEnv.js");
+
+    expectRuntimePath(resolveBundledZCodeAgentNodeBundlePath(), bundledPath);
+  });
+
+  it("resolveBundledZCodeAgentNodeBundlePath 在打包态只认 resources/glm/zcode.cjs", async () => {
+    appMock.isPackaged = true;
+    const resourcesRoot = mkdtempSync(join(tmpdir(), "zcode-desktop-node-bundle-pkg-"));
+    createdDirs.push(resourcesRoot);
+    Object.defineProperty(process, "resourcesPath", {
+      value: resourcesRoot,
+      configurable: true,
+    });
+    const bundledPath = join(resourcesRoot, "glm", "zcode.cjs");
+    mkdirSync(join(resourcesRoot, "glm"), { recursive: true });
+    writeFileSync(bundledPath, "bundled\n", "utf-8");
+
+    const { resolveBundledZCodeAgentNodeBundlePath } =
+      await import("../src/main/desktopRuntimeEnv.js");
+
+    expectRuntimePath(resolveBundledZCodeAgentNodeBundlePath(), bundledPath);
   });
 
   it("本地 host 进程加载工作区 .env.development 的测试环境 API 与 ZAI 登录入口", async () => {

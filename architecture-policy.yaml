@@ -1093,3 +1093,13 @@ exceptions:
     paths:
       - packages/ui/src/settings/pluginBuiltInDescriptions.ts
     reason: 内建插件组件（技能/命令/子智能体）描述本地化的共享映射文件，仅承载“名称 → i18n 键”表与解析函数，供设置技能/子智能体分区、插件详情页与输入框 `/` 面板复用，统一单一来源避免分叉；不新增状态、不改协议与模块边界，接管 packages/ui/src/settings 整个目录需要单独的模块边界重构，不在本次范围内。
+  - id: auto-update-backoff-module-unmanaged-file
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/src/main/autoUpdateBackoff.ts
+    reason: 为 auto-update 连续失败退避抽出的纯延迟计算模块，避免测试依赖 electron/electron-updater；与既有 autoUpdateVersion.ts 同构，接管 packages/desktop/src/main 整个目录需要单独的模块边界重构。
+  - id: cua-transport-missing-root-log-level-unmanaged-edit
+    rule: unmanaged-new-file
+    paths:
+      - packages/services/src/cua-permission-broker/stableCuaTransport.ts
+    reason: 已准入的上游文件仅把 CUA helper 资源根缺失（missing-runtime-root）的 recipe 解析告警从 warn 降为 info，并复用 WindowsCuaDevRuntimeResolutionError 区分缺失与损坏；签名与模块边界不变，接管 services/cua-permission-broker 目录不在本次范围内。

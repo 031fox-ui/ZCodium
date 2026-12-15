@@ -474,6 +474,20 @@ class NodeMcpAdapter implements McpPort {
     } catch (error) {
       // server 回了 JSON-RPC 错误（例如未实现 ping）说明连接本身是活的，不能据此拆连接。
       if (isPeerAnsweredError(error)) {
+        // 结果校验失败（InvalidResult / UnsupportedResultType）意味着 server 已经回包，
+        // 只是本地 schema 不接受，同样证明连接存活；打一条 debug 便于对照日志，不报断开。
+        if (
+          SdkError.isInstance(error) &&
+          (error.code === SdkErrorCode.InvalidResult ||
+            error.code === SdkErrorCode.UnsupportedResultType)
+        ) {
+          this.logger?.debug("MCP server ping result validation failed, treating as live", {
+            ...this.connectionContext,
+            event: "mcp.server.ping.invalid_result",
+            mcpServerName: name,
+            transport: record.config.type,
+          });
+        }
         return true;
       }
       if (!this.isCurrentConnection(name, generation)) return false;
@@ -2519,7 +2533,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // server 回了 JSON-RPC 错误响应（数字 code）说明请求走通了、连接是活的；
 // SDK 本地错误（SdkError，字符串 code：REQUEST_TIMEOUT / CONNECTION_CLOSED / NOT_CONNECTED
 // / SEND_FAILED）才代表 transport 已断。code 类型判断兜底 instanceof 在多份 SDK 实例下失效的情况。
+//
+// Bug 根因：`EmptyResultSchema.strict()` 校验会因 server 返回额外字段而失败，SDK 抛出
+// SdkError(InvalidResult / UnsupportedResultType)。这类错误发生在**收到对端响应之后**，
+// 说明连接是活的，不能据此拆连接。metaso 重连即由这种误判触发：ping 失败被当作
+// unexpected_disconnect，连接被回收后 MCP server 又连上，形成 stale 重连循环。
 function isPeerAnsweredError(error: unknown): boolean {
   if (error instanceof ProtocolError) return true;
+  if (
+    SdkError.isInstance(error) &&
+    (error.code === SdkErrorCode.InvalidResult ||
+      error.code === SdkErrorCode.UnsupportedResultType)
+  ) {
+    return true;
+  }
   return isRecord(error) && typeof error.code === "number";
 }

@@ -415,6 +415,51 @@ export function resolveBundledGlmBinaryPath(): string | undefined {
   return resolveBundledZCodeAgentBinaryPath();
 }
 
+// 打包态桌面实际用 Electron Node 运行 resources/glm/zcode.cjs，而不是原生 zcode-agent.exe
+// （resolveBundledZCodeAgentBinaryPath 返回的路径在包里恒不存在，见 artifact 证据：
+// resources/glm 只有 zcode.cjs，没有 zcode-agent.exe）。启动完整性诊断必须查真正会被
+// 加载的 node bundle，否则每次启动都会因查不到原生 binary 打印一条虚假的缺失告警。
+export function resolveBundledZCodeAgentNodeBundlePath(): string | undefined {
+  const runtime = ZCODE_AGENT_RUNTIME;
+  const entrySegments = runtime.resolveNodeBundleSegments();
+  if (isElectronAppPackaged()) {
+    const packagedCandidate = join(
+      process.resourcesPath,
+      runtime.bundledResourceDir,
+      ...entrySegments,
+    );
+    return existsSync(packagedCandidate) ? packagedCandidate : undefined;
+  }
+  const platformKey = resolvePlatformKeyForPackagedApp();
+  const candidates = [
+    join(
+      process.cwd(),
+      "bundled-agents",
+      platformKey,
+      runtime.bundledResourceDir,
+      ...entrySegments,
+    ),
+    join(
+      process.cwd(),
+      "packages",
+      "desktop",
+      "bundled-agents",
+      platformKey,
+      runtime.bundledResourceDir,
+      ...entrySegments,
+    ),
+    join(
+      import.meta.dirname,
+      "../../bundled-agents",
+      platformKey,
+      runtime.bundledResourceDir,
+      ...entrySegments,
+    ),
+  ];
+
+  return candidates.find((candidate) => existsSync(candidate));
+}
+
 function resolveHostProcessBinaryEnv(
   envVar: string,
   hostProcessLocalEnv: Record<string, string>,

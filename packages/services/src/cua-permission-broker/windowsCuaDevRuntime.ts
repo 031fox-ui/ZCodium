@@ -45,6 +45,7 @@ export type WindowsCuaDevRuntimeResolutionReason =
   | "missing-resources-path"
   | "resources-path-not-absolute"
   | "invalid-runtime-manifest"
+  | "missing-runtime-root"
   | "incompatible-runtime-manifest"
   | "invalid-artifact-path"
   | "artifact-integrity-mismatch";
@@ -248,7 +249,14 @@ async function readRuntimeManifest(
       throw new Error("manifest is not an object");
     }
     return value as RuntimeManifest;
-  } catch {
+  } catch (error) {
+    // manifest 文件本身不存在（ENOENT）属于资源未安装，而非 manifest 损坏。
+    if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+      throw new WindowsCuaDevRuntimeResolutionError(
+        "missing-runtime-root",
+        "Windows CUA packaged runtime root is not installed.",
+      );
+    }
     throw new WindowsCuaDevRuntimeResolutionError(
       "invalid-runtime-manifest",
       `Windows CUA packaged runtime has an invalid ${PRODUCT_RUNTIME_MANIFEST}.`,
@@ -271,7 +279,17 @@ async function requirePackagedRuntimeRoot(
       throw new Error("runtime root resolves outside its packaged location");
     }
     return rootRealPath;
-  } catch {
+  } catch (error) {
+    // Bug 原因：安装环境未携带 CUA helper 资源时，根目录本身不存在（ENOENT）。
+    // 旧代码把它和 manifest 损坏一样标成 invalid-runtime-manifest，导致"未安装"
+    // 被报成"损坏"，启动日志持续 error 级刷屏。缺失是可恢复的环境状态，降级为
+    // missing-runtime-root，由调用方按 info/debug 记录，损坏仍保留 invalid-runtime-manifest。
+    if ((error as NodeJS.ErrnoException | undefined)?.code === "ENOENT") {
+      throw new WindowsCuaDevRuntimeResolutionError(
+        "missing-runtime-root",
+        "Windows CUA packaged runtime root is not installed.",
+      );
+    }
     throw new WindowsCuaDevRuntimeResolutionError(
       "invalid-runtime-manifest",
       `Windows CUA packaged runtime has an invalid ${PRODUCT_RUNTIME_MANIFEST}.`,
