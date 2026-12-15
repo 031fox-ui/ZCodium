@@ -87,6 +87,7 @@ flowchart TD
 - 导航切换可以使 UI 绑定失效，但不能撤销已经接纳的发送或跳过持久化交接。
 - 切回草稿时，上一代预热创建仍在退出并不代表本次发送失效。等待既有创建收口，再校验点击时的目标代际；不另建并行 session，也不通过超时猜测。
 - 首发未挂载时接纳，将等待期间的新正文交接给正式 session；恢复对账使用提交前的原始正文，避免附加上下文的协议文本使已发送正文复活。
+- 草稿切模只写 runtime/草稿存储，不写 `session_entry`：deferred 会话没有 session 行，外键不成立；首条输入建行时由 CLI 补写选型。hydrate 草稿返回空 subagent seed，不为落盘提前创建 session 行。
 - 草稿隔离须贯穿存储 key、Hook scope、内存组织意图、预热 owner、附件及回调，不只修改 localStorage。
 - 桌面 continuous、手机 replayable 仍使用已有传输与命令恢复边界；手机切换 workspace 时归属须通过 bridge/navigation 显式交付。
 

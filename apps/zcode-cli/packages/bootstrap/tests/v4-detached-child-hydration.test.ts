@@ -44,6 +44,7 @@ type TestSessionStore = Awaited<ReturnType<typeof createSqliteSessionStore>>;
 const WORKSPACE_PATH = "/tmp/zcode-detached-child";
 const PARENT_SESSION_ID = "sess_parent_chat" as SessionId;
 const CHILD_SESSION_ID = "sess_actor_child" as SessionId;
+const DRAFT_SESSION_ID = "sess_deferred_draft" as SessionId;
 
 class EventLog {
   private seq = 0;
@@ -319,6 +320,27 @@ describe("v4 detached live child 的首次订阅 hydration", () => {
     const texts = await snapshotRowTexts(gateway, CHILD_SESSION_ID);
 
     expect(texts).toEqual(["live 提问", "live 增量"]);
+  });
+
+  it("deferred 草稿在 session 行落库前 hydration：不抛 Session not found，live 增量仍可见", async () => {
+    const eventStore = createInMemorySessionEventStore();
+    const baseRecord = makeBackingRecord(eventStore);
+    const draftRecord = {
+      ...baseRecord,
+      app: { ...baseRecord.app, sessionId: DRAFT_SESSION_ID },
+      persistence: "deferred",
+    } as unknown as ZCodeProtocolSessionRecord;
+    const sessions = new Map<string, ZCodeProtocolSessionRecord>([
+      [DRAFT_SESSION_ID, draftRecord],
+    ]);
+    const context = makeContext({ sessions, store });
+    const gateway = createConversationV4Gateway(context);
+    context.v4Gateway = gateway;
+
+    await ingestLiveTurn(gateway, eventStore, DRAFT_SESSION_ID, "draft");
+    const texts = await snapshotRowTexts(gateway, DRAFT_SESSION_ID);
+
+    expect(texts).toEqual(["draft 提问", "draft 增量"]);
   });
 
   it("自身有 record 的会话仍直取自己的 record，不被 parentID 回退改写", async () => {
