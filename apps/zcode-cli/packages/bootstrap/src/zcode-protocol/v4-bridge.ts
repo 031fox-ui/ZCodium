@@ -239,6 +239,15 @@ async function resolveConversationBackingRecord(
   return parentSessionId ? context.sessions.get(parentSessionId) : undefined;
 }
 
+function emptySessionSubagentsSeed(): Awaited<ReturnType<typeof listSessionSubagents>> {
+  return {
+    revision: 0,
+    childSessionIds: [],
+    running: [],
+    ended: { total: 0, items: [] },
+  };
+}
+
 async function previewConversationFileRewind(
   record: ZCodeProtocolSessionRecord,
   messageIds: readonly string[],
@@ -2106,11 +2115,26 @@ export function createConversationV4Gateway(
       // transcript 可恢复 Agent row，却不能证明 child session 已经落库。
       // 这里在 gateway 的 raw-event buffer 补回前生成校验种子，既排除旧幽灵引用，
       // 又避免异步查询覆盖 seed 之后新到达的 live spawn/stop。
-      const subagents = await listSessionSubagents(
-        context,
-        { sessionId, endedLimit: 1 },
-        persistedMessages,
-      );
+      // Bug 原因：deferred 草稿没有 session 行，listSessionSubagents 会把“尚未持久化”
+      // 误判成“会话不存在”抛错；performHydration 的 catch 会连带把本次 durable transcript
+      // 合并整块降级为空。draft 直接返回空 seed，单次读取失败也降级，只有真正幽灵 ID
+      // 才由 listSessionSubagents 继续抛（其它调用方仍可见）。
+      const subagents =
+        context.sessions.get(sessionId)?.persistence === "deferred"
+          ? emptySessionSubagentsSeed()
+          : await listSessionSubagents(
+              context,
+              { sessionId, endedLimit: 1 },
+              persistedMessages,
+            ).catch((error) => {
+              context.logger?.warn("v4 hydrate subagents seed read failed", {
+                error: error instanceof Error ? error.message : String(error),
+                event: "zcode_protocol.v4.hydrate_subagents_failed",
+                module: "bootstrap.zcode_protocol",
+                sessionId,
+              });
+              return emptySessionSubagentsSeed();
+            });
       return {
         events: merged.events,
         // 与合成事件共用本次查询结果；不在后续回填阶段重新读取另一份容量。

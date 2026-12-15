@@ -218,6 +218,8 @@ describe("session facade model selection", () => {
       ],
     };
     const saveSessionEntry = vi.fn(async () => {});
+    const getSession = vi.fn(async () => ({ id: "session-facade-selection" }));
+    const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn() };
     const validateSelection = vi.fn((selection: ModelSelection) =>
       selection.options?.reasoningLevel === "invalid"
         ? {
@@ -236,7 +238,7 @@ describe("session facade model selection", () => {
       },
       configuredMcpServers: {},
       executionPort: {} as never,
-      logger: { info: vi.fn(), warn: vi.fn() } as never,
+      logger: logger as never,
       loggerFactory: {} as never,
       localSettingStore: {
         getProjectPermissionMode: () => null,
@@ -264,7 +266,7 @@ describe("session facade model selection", () => {
         recordPendingModelChange: vi.fn(),
       } as unknown as AgentRuntime,
       sessionId: createSessionId("session-facade-selection"),
-      sessionStore: { saveSessionEntry } as never,
+      sessionStore: { getSession, saveSessionEntry } as never,
       traceContext: { traceId: "trace-selection" } as never,
       untrustedProjectMcpServers: new Set(),
       workingDirectory: "/workspace",
@@ -309,6 +311,20 @@ describe("session facade model selection", () => {
     ).rejects.toThrow("not supported");
     expect(modelSelection.options?.reasoningLevel).toBe("high");
     expect(saveSessionEntry).not.toHaveBeenCalled();
+
+    // deferred 草稿没有 session 行：跳过 entry 写入、不产生 persist_failed，选型仍在 runtime 生效。
+    saveSessionEntry.mockClear();
+    logger.warn.mockClear();
+    logger.debug.mockClear();
+    getSession.mockResolvedValueOnce(null);
+    await facade.setModel(submitted);
+    expect(saveSessionEntry).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.debug).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ event: "session.model_selection.deferred" }),
+    );
+    expect(modelSelection).toEqual(submitted);
   });
 });
 

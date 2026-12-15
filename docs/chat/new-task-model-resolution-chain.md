@@ -103,6 +103,20 @@ draft pane mount
 `createSession` 使用可用 runtime 缺省；registry 在 session 创建后变化时，由 Agent 在 idle/next-turn
 安全边界执行同一套 fallback，并以目标模型实际 thought 的 `ModelSelected` 校准草稿 projection。
 
+## 选型落盘时序（deferred 草稿）
+
+`session_entry.session_id` 有 `session(id)` 外键，但 deferred 草稿在首条输入被接纳前没有 session 行。
+因此草稿期切模型/思考档位只更新 runtime 选型，不能直接写 `runtime/model_selection`：
+
+- bootstrap `persistSessionModelSelection` 写入前检查 session 行是否存在；不存在时跳过并记录 debug，
+  不产生 `session.model_selection.persist_failed`。
+- 首条输入 `ensureSessionPersisted` 创建 session 行后，`persistSession` 用 runtime 当前选型补写同一
+  entry（`${sessionId}:runtime-model-selection`），值不丢。若将来接线 `cliDefaultSelection`，建行补写
+  必须同时覆盖该来源，不能只依赖 runtime。
+- hydrate 读取子任务种子时，deferred 会话返回空 seed；持久化行缺失不等于会话不存在。只有既无 live
+  record 也无持久化行（幽灵 ID）才抛 `Session not found`。单次 seed 读取失败也要降级为空，不能把
+  durable transcript 合并整块丢弃。
+
 ## 多端边界
 
 桌面和手机附着到同一 shared-host/CLI session 事实。区别只在 topic delivery：桌面是 continuous，

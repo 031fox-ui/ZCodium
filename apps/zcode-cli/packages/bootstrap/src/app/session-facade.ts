@@ -843,6 +843,30 @@ async function persistSessionModelSelection(deps: CreateSessionFacadeDeps): Prom
   if (!deps.sessionStore.saveSessionEntry) return;
   const selection = readUserModelSelection(deps);
   if (!selection) return;
+  // Bug 原因：session_entry.session_id 有 session(id) 外键；deferred 草稿在首条输入被接纳前
+  // 没有 session 行，草稿期切模直接写 entry 会触发 FOREIGN KEY constraint failed。
+  // 选型真值已在 runtime，persistSession 建行后会补写同一 entry；读会话失败或窄装配没有
+  // 读端口时保守继续写入，保留原 catch 对真实持久化错误的诊断。
+  let sessionRowExists = true;
+  try {
+    if (typeof deps.sessionStore.getSession === "function") {
+      sessionRowExists = Boolean(await deps.sessionStore.getSession(deps.sessionId));
+    }
+  } catch {
+    sessionRowExists = true;
+  }
+  if (!sessionRowExists) {
+    deps.logger.debug("Session model selection persistence deferred until session row exists", {
+      ...traceContextToLogContext(deps.traceContext),
+      event: "session.model_selection.deferred",
+      modelId: selection.modelId,
+      module: "bootstrap",
+      providerId: selection.providerId,
+      sessionId: deps.sessionId,
+      thoughtLevel: selection.options?.reasoningLevel,
+    });
+    return;
+  }
   const timestamp = Date.now();
   try {
     await deps.sessionStore.saveSessionEntry({
