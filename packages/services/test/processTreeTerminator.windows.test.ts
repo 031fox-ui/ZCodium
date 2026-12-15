@@ -2,13 +2,20 @@ import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { execFileMock } = vi.hoisted(() => ({
+const { execFileMock, readWindowsProcessListNativeMock } = vi.hoisted(() => ({
   execFileMock: vi.fn(),
+  readWindowsProcessListNativeMock: vi.fn(),
 }));
 
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
   execFile: execFileMock,
+}));
+
+// 原生进程表后端默认不可用，使既有 Windows 用例走 CIM 回退路径；
+// 需要覆盖原生优先行为的用例可单独设置该 mock 的返回值。
+vi.mock("#src/process/windowsProcessListNative.js", () => ({
+  readWindowsProcessListNative: readWindowsProcessListNativeMock,
 }));
 
 import {
@@ -57,6 +64,7 @@ describe("terminateProcessTree Windows", () => {
     targetedPowerShellUsesConfiguredTimeout = false;
     onPowerShellQuery = undefined;
     taskkillRemovesOnGraceful = false;
+    readWindowsProcessListNativeMock.mockReset().mockResolvedValue(undefined);
     execFileMock
       .mockReset()
       .mockImplementation(

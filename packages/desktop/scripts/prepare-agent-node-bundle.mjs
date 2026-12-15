@@ -479,10 +479,11 @@ function stageKoffiForCuaPlugin() {
   stageKoffiIntoBundledAgents({
     koffiPackageRoot: adaptersRoot,
     glmDir: cuaPluginStagedDir,
+    agentBundleGlmDir: glmDir,
     targetPlatform: { os: platform, arch },
   });
   console.log(
-    `[prepare:agent-bundle] staged koffi into ${resolve(cuaPluginStagedDir, "node_modules")} (${platform}-${arch})`,
+    `[prepare:agent-bundle] staged koffi into ${resolve(cuaPluginStagedDir, "node_modules")} and ${resolve(glmDir, "node_modules")} (${platform}-${arch})`,
   );
 }
 

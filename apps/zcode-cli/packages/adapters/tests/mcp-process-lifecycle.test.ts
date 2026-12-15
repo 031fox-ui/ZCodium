@@ -56,6 +56,30 @@ describe("MCP stdio process lifecycle", () => {
     ).rejects.toThrow("taskkill failed");
   });
 
+  // Bugfix 回归：taskkill 超时返回 status=null（execFile timeout → SIGTERM），旧逻辑把
+  // 它和 taskkill 非零退出混为一谈，错误信息只说 status=unknown。超时必须自证为
+  // status=timeout，并在原生进程表可用时枚举后代逐个 kill。
+  it("self-identifies a Windows taskkill timeout as status=timeout", async () => {
+    const execFileMock = vi.fn(async () => ({
+      error: Object.assign(new Error("timeout"), { code: null }),
+      status: null as number | null,
+      stderr: "",
+      stdout: "",
+    }));
+    const killMock = vi.fn((pid: number, signal?: NodeJS.Signals | 0) => {
+      if (signal === 0 && pid === 5555) return true;
+      return true;
+    }) as unknown as typeof process.kill;
+
+    await expect(
+      terminateMcpStdioProcessTree(5555, {
+        execFile: execFileMock,
+        kill: killMock,
+        platform: "win32",
+      }),
+    ).rejects.toThrow("status=timeout");
+  });
+
   it("treats Windows EPERM process probes as alive before taskkill", async () => {
     const execFileMock = vi.fn(async () => createCommandResult({ status: 0 }));
     const killMock = vi.fn((pid: number, signal?: NodeJS.Signals | 0) => {

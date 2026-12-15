@@ -3,6 +3,7 @@ import type {
   ProcessIdentity,
   ProcessTreeTerminatorOptions,
 } from "#src/process/processTreeTypes.js";
+import { readWindowsProcessListNative } from "#src/process/windowsProcessListNative.js";
 
 const WINDOWS_PROCESS_LOOKUP_TIMEOUT_MS = 2_500;
 const DOTNET_UNIX_EPOCH_TICKS = 621_355_968_000_000_000n;
@@ -106,6 +107,24 @@ export async function verifyWindowsProcessIdentityAsync(
 ): Promise<boolean> {
   if (process.platform !== "win32" || timeoutMs <= 0) return false;
   if (windowsCimCapability === "identity-unavailable") return false;
+
+  // Bug 根因：旧实现对每个 PID 单独起 PowerShell CIM 查询，单次 2.68–2.85s，
+  // 超过 force 前 750ms 复核预算，导致身份可验证清理永久降级为"只观察、不 /F"。
+  // 原生进程表全表查询是毫秒级，优先用它按 PID 过滤并比对 CreationDate；
+  // 原生不可用时再回退到逐 PID 的 CIM 查询。
+  const nativeIdentities = await readWindowsProcessListNative();
+  if (nativeIdentities) {
+    const current = nativeIdentities.find(
+      (processIdentity) => processIdentity.pid === identity.pid,
+    );
+    if (current) {
+      windowsCimCapability = "cim";
+      return current.startTime === identity.startTime;
+    }
+    // 原生表里找不到该 PID：进程已退出或 PID 复用，视为身份不匹配。
+    return false;
+  }
+
   // Windows 11 24H2 及部分 Win10 镜像不再提供 WMIC；Windows 10+ 统一使用
   // PowerShell/CIM，查询失败仍按 CreationDate 无法确认处理，禁止绕过身份校验强杀。
   return await new Promise<boolean>((resolve) => {
@@ -148,6 +167,15 @@ export async function readWindowsProcessListAsync(
   options: ProcessTreeTerminatorOptions,
 ): Promise<readonly ProcessIdentity[]> {
   if (windowsCimCapability === "identity-unavailable") return [];
+
+  // Bug 根因：Get-CimInstance 全表 2.68–2.85s，超过 2.5s 异步预算，导致清理降级。
+  // 原生进程表毫秒级，优先尝试；失败（koffi/ntdll 不可用）再回退到 CIM 共享查询。
+  const nativeIdentities = await readWindowsProcessListNative();
+  if (nativeIdentities) {
+    windowsCimCapability = "cim";
+    return nativeIdentities;
+  }
+
   const ownedProcessStartedAtMs = options.ownedProcessStartedAtMs;
   if (
     windowsProcessListInFlight &&

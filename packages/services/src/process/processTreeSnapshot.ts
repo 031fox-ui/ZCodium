@@ -10,8 +10,6 @@ const PROCESS_LOOKUP_TIMEOUT_MS = 1_000;
 const DOTNET_UNIX_EPOCH_TICKS = 621_355_968_000_000_000n;
 const TICKS_PER_MILLISECOND = 10_000n;
 
-let windowsProcessListCache: readonly ProcessIdentity[] | undefined;
-
 function warn(options: ProcessTreeTerminatorOptions, message: string, ...args: unknown[]): void {
   options.log?.warn(options.traceId, message, ...args);
 }
@@ -43,20 +41,6 @@ function parsePosixProcessList(stdout: string, includeCommand: boolean): Process
       continue;
     }
     identities.push({ parentPid, pid, processGroupId, startTime });
-  }
-  return identities;
-}
-
-function parseWindowsProcessList(stdout: string): ProcessIdentity[] {
-  const identities: ProcessIdentity[] = [];
-  for (const line of stdout.split(/\r?\n/)) {
-    const [pidText, parentPidText, startTime] = line.trim().split(/\s+/);
-    const pid = parsePositiveInteger(pidText);
-    const parentPid = parseNonNegativeInteger(parentPidText);
-    if (pid === undefined || parentPid === undefined || !startTime) {
-      continue;
-    }
-    identities.push({ parentPid, pid, startTime });
   }
   return identities;
 }
@@ -99,42 +83,15 @@ function readPosixProcessList(options: ProcessTreeTerminatorOptions): ProcessIde
 }
 
 function readWindowsProcessList(options: ProcessTreeTerminatorOptions): readonly ProcessIdentity[] {
-  if (windowsProcessListCache) {
-    return windowsProcessListCache;
-  }
-  const result = spawnSync(
-    "powershell.exe",
-    [
-      "-NoLogo",
-      "-NoProfile",
-      "-NonInteractive",
-      "-Command",
-      "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2}' -f $_.ProcessId, $_.ParentProcessId, $_.CreationDate.ToUniversalTime().Ticks }",
-    ],
-    {
-      encoding: "utf8",
-      timeout: PROCESS_LOOKUP_TIMEOUT_MS,
-      windowsHide: true,
-    },
+  // Bug 根因：Get-CimInstance Win32_Process 全表查询稳定 2.68–2.85s，超过同步 1s 预算，
+  // 该同步分支在 Windows 生产路径不可达（Windows cleanup 走异步原生进程表后端）。
+  // 保留一个慢且误导的 CIM 分支会让后人误以为调大 1s 超时能修问题，因此明确标记不可用，
+  // 直接返回空表并告警，由调用方沿 fail-closed 路径观察退出。
+  warn(
+    options,
+    "Windows 同步进程表查询已停用：请使用异步原生进程表后端（readWindowsProcessListAsync）",
   );
-  if (result.error || result.status !== 0 || !result.stdout) {
-    warn(
-      options,
-      `查询 Windows runtime 进程表失败 status=${result.status ?? "unknown"}:`,
-      result.error ?? result.stderr,
-    );
-    return [];
-  }
-  const identities = parseWindowsProcessList(result.stdout);
-  windowsProcessListCache = identities;
-  // 同一轮 app quit 会同步抓取多个 workspace，复用同一份带 CreationDate 的系统进程表；
-  // 下个 microtask 立即失效，避免稍后的 restart/quit 把 PID 复用误判成旧进程。
-  queueMicrotask(() => {
-    if (windowsProcessListCache === identities) {
-      windowsProcessListCache = undefined;
-    }
-  });
-  return identities;
+  return [];
 }
 
 function readProcessList(options: ProcessTreeTerminatorOptions): readonly ProcessIdentity[] {

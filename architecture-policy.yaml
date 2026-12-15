@@ -1070,3 +1070,18 @@ exceptions:
       - packages/shared/src/subagent-profile.ts
       - packages/shared/src/subagent-profile-parser.ts
     reason: 已准入的存量文件为插件 agent 的 permissionMode 只能收紧（ZP-20261028-13）增加进程内 profile 标记字段并更新注释；跨进程 schema 与解析行为不变，接管 shared 目录不在本次范围内。
+  - id: win32-native-process-table-shared-parser
+    rule: unmanaged-new-file
+    paths:
+      - packages/shared/src/win32-process-table.ts
+    reason: Windows 原生进程表（NtQuerySystemInformation）的纯缓冲区解析层，无平台调用与新模块边界；与既有纯解析模块同构，接管 shared 包不在本次范围内。
+  - id: win32-native-process-table-services-backend
+    rule: unmanaged-new-file
+    paths:
+      - packages/services/src/process/windowsProcessListNative.ts
+    reason: services 侧 Windows 原生进程表后端（koffi 直调 NtQuerySystemInformation），替换超时的 CIM 全表查询；归属既有 process 模块，接管 services 包不在本次范围内。
+  - id: win32-native-process-table-adapters-mcp
+    rule: unmanaged-new-file
+    paths:
+      - apps/zcode-cli/packages/adapters/src/mcp/windows-process-table.ts
+    reason: MCP stdio 侧 Windows 原生进程表读取，复用 shared 解析层；归属既有 mcp 模块，接管 zcode-cli 包不在本次范围内。
