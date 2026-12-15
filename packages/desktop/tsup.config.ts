@@ -175,6 +175,9 @@ const desktopNodeRuntimeExternals = [
   "node-forge",
   // ZIP 解包器内部依赖 CommonJS require("fs")，不能内联到 ESM main/host 产物。
   "yauzl",
+  // koffi 是平台分发的原生 FFI 模块（动态加载 .node），内联进 ESM host bundle 会破坏
+  // 原生加载；作为运行时外部依赖，由打包后的 node_modules 提供（.node 经 asarUnpack 解包）。
+  "koffi",
 ];
 
 function createDevReadyMarkerHook(target: "main" | "host" | "preload"): string {

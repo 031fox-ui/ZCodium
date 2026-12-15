@@ -316,10 +316,13 @@ class NodeMcpAdapter implements McpPort {
       status: "started",
     });
     const configuredNames = new Set(Object.keys(servers));
-    await Promise.all(
-      Array.from(this.records.keys())
-        .filter((name) => !configuredNames.has(name))
-        .map((name) => this.disconnectServer(name)),
+    const staleNames = Array.from(this.records.keys()).filter(
+      (name) => !configuredNames.has(name),
+    );
+    await mapWithConcurrency(
+      staleNames,
+      MCP_DISCONNECT_CONCURRENCY,
+      (name) => this.disconnectServer(name),
     );
 
     await Promise.all(
@@ -2528,6 +2531,29 @@ function isStdioTransportProcessAlive(transport?: McpTransport): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+// Bug 根因：关闭所有 MCP server 时对每个 server 并发执行 disconnect，N 个 taskkill /
+// 进程回收互相拖慢，单次清理可能叠加到数秒。用有界并发（默认 2）限制同时回收的 server
+// 数，避免清理路径自身成为瓶颈。
+const MCP_DISCONNECT_CONCURRENCY = 2;
+
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (nextIndex < items.length) {
+      const currentIndex = nextIndex;
+      nextIndex += 1;
+      results[currentIndex] = await task(items[currentIndex], currentIndex);
+    }
+  });
+  await Promise.all(workers);
+  return results;
 }
 
 // server 回了 JSON-RPC 错误响应（数字 code）说明请求走通了、连接是活的；

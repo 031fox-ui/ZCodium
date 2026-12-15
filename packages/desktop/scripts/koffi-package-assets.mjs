@@ -37,7 +37,12 @@ function koffiPlatformKey(targetPlatform) {
   return `${targetPlatform.os}_${targetPlatform.arch}`;
 }
 
-export function stageKoffiIntoBundledAgents({ koffiPackageRoot, glmDir, targetPlatform }) {
+export function stageKoffiIntoBundledAgents({
+  koffiPackageRoot,
+  glmDir,
+  targetPlatform,
+  agentBundleGlmDir,
+}) {
   if (!koffiPackageRoot || !glmDir || !targetPlatform?.os || !targetPlatform?.arch) {
     throw new Error(
       "[koffi-package-assets] koffiPackageRoot, glmDir and targetPlatform are required",
@@ -52,17 +57,29 @@ export function stageKoffiIntoBundledAgents({ koffiPackageRoot, glmDir, targetPl
     );
   }
 
-  const targetRoot = resolve(glmDir, "node_modules", "koffi");
-  rmSync(targetRoot, { recursive: true, force: true });
-  mkdirSync(resolve(targetRoot, "build", "koffi", platformKey), { recursive: true });
-  for (const file of ["index.js", "package.json", "index.d.ts"]) {
-    cpSync(resolve(sourceRoot, file), resolve(targetRoot, file));
+  // Bug 根因：koffi 只 stage 到 CUA 插件目录（resources/glm/packages/zcode-cua-plugin/
+  // node_modules/koffi），而打包 Agent（resources/glm/zcode.cjs）的 import("koffi") 从
+  // 自身目录向上解析，找不到嵌套在插件目录里的 koffi，导致 Job Object / 原生进程表在
+  // 打包 Agent 里一直不可用。这里同时 stage 到 resources/glm/node_modules/koffi，让
+  // Agent bundle 能解析到，保留 CUA 插件目录不变。
+  const stagingTargets = [resolve(glmDir, "node_modules", "koffi")];
+  if (agentBundleGlmDir) {
+    stagingTargets.push(resolve(agentBundleGlmDir, "node_modules", "koffi"));
   }
-  cpSync(
-    resolve(sourceNativeDir, "koffi.node"),
-    resolve(targetRoot, "build", "koffi", platformKey, "koffi.node"),
-  );
-  return resolve(targetRoot, "build", "koffi", platformKey, "koffi.node");
+  const stagedNativePaths = [];
+  for (const targetRoot of stagingTargets) {
+    rmSync(targetRoot, { recursive: true, force: true });
+    mkdirSync(resolve(targetRoot, "build", "koffi", platformKey), { recursive: true });
+    for (const file of ["index.js", "package.json", "index.d.ts"]) {
+      cpSync(resolve(sourceRoot, file), resolve(targetRoot, file));
+    }
+    cpSync(
+      resolve(sourceNativeDir, "koffi.node"),
+      resolve(targetRoot, "build", "koffi", platformKey, "koffi.node"),
+    );
+    stagedNativePaths.push(resolve(targetRoot, "build", "koffi", platformKey, "koffi.node"));
+  }
+  return stagedNativePaths;
 }
 
 export function verifyStagedKoffi({
@@ -71,9 +88,15 @@ export function verifyStagedKoffi({
   pluginRelativePath = "packages/zcode-cua-plugin",
 }) {
   const platformKey = koffiPlatformKey(targetPlatform);
-  const koffiRoot = resolve(resourcesDir, "glm", pluginRelativePath, "node_modules", "koffi");
-  const nativePath = resolve(koffiRoot, "build", "koffi", platformKey, "koffi.node");
-  return existsSync(nativePath) && existsSync(resolve(koffiRoot, "index.js"))
-    ? []
-    : [`missing staged koffi runtime for ${platformKey}: ${nativePath}`];
+  const pluginKoffiRoot = resolve(resourcesDir, "glm", pluginRelativePath, "node_modules", "koffi");
+  const agentKoffiRoot = resolve(resourcesDir, "glm", "node_modules", "koffi");
+  const expectedRoots = [pluginKoffiRoot, agentKoffiRoot];
+  const problems = [];
+  for (const koffiRoot of expectedRoots) {
+    const nativePath = resolve(koffiRoot, "build", "koffi", platformKey, "koffi.node");
+    if (!existsSync(nativePath) || !existsSync(resolve(koffiRoot, "index.js"))) {
+      problems.push(`missing staged koffi runtime for ${platformKey}: ${nativePath}`);
+    }
+  }
+  return problems;
 }

@@ -4,7 +4,9 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 
 const execFileAsync = promisify(execFile);
-const WINDOWS_PROCESS_QUERY_TIMEOUT_MS = 3_000;
+// Bug 根因：Get-CimInstance 全表扫描在 2.85s 机器上超过 3s 预算，更新安装前的
+// 资源锁扫描会超时漏清理。提高到 6s，并保持 fail-open（超时只降级不阻断安装）。
+const WINDOWS_PROCESS_QUERY_TIMEOUT_MS = 6_000;
 const WINDOWS_PACKAGED_RESOURCE_DIRS = ["glm", "tools"];
 // taskkill 返回不代表 Windows 已完成文件句柄释放；沿用已验证的 750ms
 // 交接窗口。

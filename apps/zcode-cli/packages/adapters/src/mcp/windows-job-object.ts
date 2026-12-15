@@ -5,6 +5,16 @@ const JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x0000_2000;
 const PROCESS_SET_QUOTA = 0x0100;
 const PROCESS_TERMINATE = 0x0001;
 
+// Bug 根因：Job Object 挂载失败与 koffi 加载失败都被静默吞掉，打包 Agent 的 Job Object
+// 很可能一直不可用却毫无日志，孤儿进程只能依赖 taskkill 慢路径。这里打一次性 warn 含原因，
+// 便于日志确认原生回收是否真正生效，又避免每次 spawn 都刷屏。
+let windowsJobObjectAttachWarned = false;
+function warnWindowsJobObjectAttachFailure(reason: string): void {
+  if (windowsJobObjectAttachWarned) return;
+  windowsJobObjectAttachWarned = true;
+  console.warn(`[mcp] Windows Job Object attach unavailable: ${reason}`);
+}
+
 type WindowsJobHandle = object;
 
 export interface WindowsJobObjectController {
@@ -49,6 +59,7 @@ export async function attachProcessToWindowsJobObject(
         // 原生句柄关闭失败也不能阻断既有 taskkill 回退。
       }
     }
+    warnWindowsJobObjectAttachFailure("assign failed");
     return undefined;
   }
 
@@ -195,6 +206,7 @@ async function createWindowsJobObjectApi(): Promise<WindowsJobObjectApi | undefi
     } satisfies WindowsJobObjectApi;
   } catch {
     // 原生模块或 Windows API 不可用时保持既有 taskkill 回退，不影响其他平台。
+    warnWindowsJobObjectAttachFailure("koffi or Windows API unavailable");
     return undefined;
   }
 }

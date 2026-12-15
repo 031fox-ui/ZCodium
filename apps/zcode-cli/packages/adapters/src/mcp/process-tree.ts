@@ -1,12 +1,15 @@
 import { execFile } from "node:child_process";
 import type { ExecFileOptionsWithStringEncoding } from "node:child_process";
+import { readWindowsProcessTableEntries } from "./windows-process-table.js";
 
 const PROCESS_LOOKUP_TIMEOUT_MS = 1_000;
 const POSIX_PROCESS_TREE_GRACE_MS = 250;
 const POSIX_PROCESS_TREE_FORCE_MS = 750;
 const POSIX_PROCESS_TREE_VERIFY_MS = 250;
 const POSIX_PROCESS_TREE_POLL_MS = 25;
-const WINDOWS_TASKKILL_TIMEOUT_MS = 2_000;
+// Bug 根因：taskkill /T /F 在进程树较大时超过 2s，execFile 超时返回 code=null/SIGTERM，
+// 被误当作"进程不存在"。提高到 4s 并让超时自证，超时后用原生进程表枚举后代逐个 kill。
+const WINDOWS_TASKKILL_TIMEOUT_MS = 4_000;
 
 interface CommandResult {
   error?: unknown;
@@ -28,6 +31,8 @@ export interface McpStdioProcessTreeTerminatorOptions {
   now?: () => number;
   platform?: NodeJS.Platform;
   sleep?: (ms: number) => Promise<void>;
+  /** Windows taskkill /T /F 单次命令预算；默认 4 秒，测试可缩短。 */
+  windowsTaskkillTimeoutMs?: number;
 }
 
 export async function terminateMcpStdioProcessTree(
@@ -176,21 +181,86 @@ async function terminateWindowsProcessTree(
 ): Promise<void> {
   if (!isProcessAlive(pid, options)) return;
 
+  const timeoutMs = options.windowsTaskkillTimeoutMs ?? WINDOWS_TASKKILL_TIMEOUT_MS;
   const result = await runCommand(
     "taskkill",
     ["/PID", String(pid), "/T", "/F"],
     {
       encoding: "utf8",
-      timeout: WINDOWS_TASKKILL_TIMEOUT_MS,
+      timeout: timeoutMs,
       windowsHide: true,
     },
     options,
   );
-  if (didTerminationFail(result) && isProcessAlive(pid, options)) {
+
+  // Bug 根因：execFile 超时返回 code=null（SIGTERM），旧逻辑把它和 taskkill 非零退出
+  // 混为一谈，错误信息只说 status=unknown，无法自证是"超时"还是"进程不存在(128)"。
+  // 这里区分三种终态：超时(null)、进程不存在(128)、taskkill 非零退出。
+  if (!didTerminationFail(result)) return;
+
+  const statusLabel =
+    result.status === null ? "timeout" : result.status === 128 ? "not-found" : `code=${result.status}`;
+
+  // 超时且 root 仍存活：taskkill /T 未能在预算内回收整棵树，改用原生进程表枚举后代
+  // 逐个 kill，避免留下孤儿。原生表不可用时才抛错，交由调用方沿 fail-closed 观察。
+  if (result.status === null && isProcessAlive(pid, options)) {
+    const descendants = await collectWindowsDescendantPids(pid, options);
+    for (const descendantPid of descendants) {
+      if (isProcessAlive(descendantPid, options)) {
+        await killWindowsPid(descendantPid, options);
+      }
+    }
+    if (!isProcessAlive(pid, options)) return;
+  }
+
+  if (isProcessAlive(pid, options)) {
     throw new Error(
-      `taskkill failed for MCP stdio process tree pid=${pid} status=${result.status ?? "unknown"}`,
+      `taskkill failed for MCP stdio process tree pid=${pid} status=${statusLabel}`,
     );
   }
+}
+
+/** 用原生进程表枚举 root 的所有后代 PID（按 PPID 链遍历，去重）。 */
+async function collectWindowsDescendantPids(
+  rootPid: number,
+  options: McpStdioProcessTreeTerminatorOptions,
+): Promise<number[]> {
+  const entries = await readWindowsProcessTableEntries();
+  if (!entries) return [];
+  const childrenByParentPid = new Map<number, number[]>();
+  for (const entry of entries) {
+    const children = childrenByParentPid.get(entry.parentPid) ?? [];
+    children.push(entry.pid);
+    childrenByParentPid.set(entry.parentPid, children);
+  }
+  const descendants: number[] = [];
+  const seen = new Set<number>([rootPid]);
+  const visit = (currentPid: number) => {
+    for (const childPid of childrenByParentPid.get(currentPid) ?? []) {
+      if (seen.has(childPid)) continue;
+      seen.add(childPid);
+      descendants.push(childPid);
+      visit(childPid);
+    }
+  };
+  visit(rootPid);
+  return descendants;
+}
+
+async function killWindowsPid(
+  pid: number,
+  options: McpStdioProcessTreeTerminatorOptions,
+): Promise<void> {
+  await runCommand(
+    "taskkill",
+    ["/PID", String(pid), "/F"],
+    {
+      encoding: "utf8",
+      timeout: options.windowsTaskkillTimeoutMs ?? WINDOWS_TASKKILL_TIMEOUT_MS,
+      windowsHide: true,
+    },
+    options,
+  );
 }
 
 async function terminatePosixProcessTree(

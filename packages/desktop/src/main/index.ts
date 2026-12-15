@@ -1313,10 +1313,21 @@ function logWindowsBundledRuntimeIntegrityDiagnostic() {
 }
 
 async function prepareWindowsProcessesForUpdateInstall() {
-  const trackedAgentCount = listRegisteredHostAgentProcessIds().length;
+  const trackedAgentPids = listRegisteredHostAgentProcessIds();
+  const trackedAgentCount = trackedAgentPids.length;
 
   logger.info(`[auto-update] preparing Windows update install: trackedAgent=${trackedAgentCount}`);
   logWindowsPackagedResourceSnapshot("before-dispose");
+
+  // Bug 根因：更新前的 CIM 资源锁扫描在 2.85s 机器上可能超时漏清理。先按 Host 登记的
+  // agent PID 做一次快杀（taskkill /T /F），再做引用随包资源的 marker 慢扫，降低慢扫描
+  // 超时导致的残留概率。快杀失败不阻断，保持 fail-open，最终退出交给 updater 与 NSIS。
+  if (trackedAgentPids.length > 0) {
+    const fastKillResults = await forceTerminateWindowsAgentProcesses(trackedAgentPids);
+    logger.info(
+      `[auto-update] Windows tracked agent fast-kill: ${JSON.stringify(fastKillResults)}`,
+    );
+  }
 
   const resourceLockMarkers = resolveWindowsPackagedResourceLockMarkers(process.resourcesPath);
   // prepareAppQuit 已经用同一屏障回收每窗口唯一 Host，并在 7.5 秒强杀、
