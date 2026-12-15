@@ -497,6 +497,34 @@ function assertPackagedCuaSharp(context) {
   }
 }
 
+// Bugfix 原因：electron-builder 的 extraResources 拷贝会丢弃源目录顶层的 node_modules，
+// 而 prepare:agent-bundle 把 agent 侧 koffi stage 到 bundled-agents/<key>/glm/node_modules/koffi。
+// 结果是打包后的 resources/glm 里没有顶层 node_modules，打包 Agent（resources/glm/zcode.cjs）
+// 的 import("koffi") 依旧无法从自身目录向上解析，原生进程表 / Job Object 在包内不可用。
+// 这里在 afterPack 把 staged 的 agent koffi 补拷回标准解析位置（resources/glm/node_modules/koffi），
+// 使打包期断言与运行时解析路径一致。源缺失时不做兜底拷贝，由 assertPackagedCuaKoffi 如实报错。
+function stagePackagedAgentKoffi(context) {
+  const sourceRoot = resolve(
+    import.meta.dirname,
+    "bundled-agents",
+    targetPlatform.key,
+    "glm",
+    "node_modules",
+    "koffi",
+  );
+  if (!existsSync(resolve(sourceRoot, "index.js"))) {
+    return;
+  }
+  const targetRoot = resolve(
+    resolvePackagedResourcesDir(context),
+    "glm",
+    "node_modules",
+    "koffi",
+  );
+  rmSync(targetRoot, { recursive: true, force: true });
+  cpSync(sourceRoot, targetRoot, { recursive: true });
+}
+
 function assertPackagedCuaKoffi(context) {
   const problems = verifyStagedKoffi({
     resourcesDir: resolvePackagedResourcesDir(context),
@@ -683,6 +711,7 @@ export default {
       assertPackagedNodePtyPrebuild(context),
     );
     runTimedSync("afterPack:assertPackagedCuaSharp", () => assertPackagedCuaSharp(context));
+    runTimedSync("afterPack:stagePackagedAgentKoffi", () => stagePackagedAgentKoffi(context));
     runTimedSync("afterPack:assertPackagedCuaKoffi", () => assertPackagedCuaKoffi(context));
     runTimedSync("afterPack:assertPackagedCuaHelper", () => assertPackagedCuaHelper(context));
     if (actualWindowsTarget && shouldPackageComputerUseHelper) {
