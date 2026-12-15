@@ -134,8 +134,42 @@ function rowToMeta(row: TaskIndexRow): ZCodeTaskMeta {
   };
 }
 
+// 预留行（reserveCreatedTask 写入的占位行）：created_at=0、cli_created_at 为 NULL、
+// meta_json 为默认 '{}'。这是设计内状态——创建归属先于 CLI 首发，列表只读取已有 CLI
+// 事实的行。读取时不能把它当成"meta_json 非法"告警，否则启动阶段会为每条预留行刷屏。
+// 判别严格依赖列事实：cli_created_at 为空且 created_at 为 0，避免误吞有 CLI 事实的损坏行。
+function isReservedTaskIndexRow(row: TaskIndexRow): boolean {
+  return row.cli_created_at == null && row.created_at === 0;
+}
+
 function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
   const workspaceIdentity = resolveTaskIndexRowWorkspaceIdentity(row);
+  // 预留行没有 CLI 事实，meta_json 为默认 '{}'，是合法态：直接返回降级 meta，不告警。
+  // 字段与下方损坏行的 fallback 保持一致，避免预留行与损坏行投影出不同形状。
+  if (isReservedTaskIndexRow(row)) {
+    logger.debug(undefined, `读取 task index 预留行（无 CLI 事实）taskId=${row.task_id}`);
+    return {
+      taskId: row.task_id,
+      traceId: `zcode-${row.task_id}`,
+      title: "",
+      titleOverridden: row.title_overridden === 1,
+      workspacePath: row.workspace_path,
+      workspaceIdentity,
+      createdAt: 0,
+      updatedAt: 0,
+      mode: row.mode as ZCodeTaskMeta["mode"],
+      model: row.model ?? undefined,
+      // 旧行 provider 列可能残留三方 CLI 值；meta 回退投影时统一归一为 glm。
+      provider: row.provider
+        ? normalizeAgentProviderToZCodeAgent(row.provider as ZCodeTaskMeta["provider"])
+        : undefined,
+      migrationSource: (row.migration_source as ZCodeTaskMeta["migrationSource"]) ?? undefined,
+      forkedFromTaskId: row.forked_from_task_id ?? undefined,
+      cronAutomationId: row.cron_automation_id ?? undefined,
+      offPeakTaskId: row.off_peak_task_id ?? undefined,
+      unreadAt: row.unread_at ?? undefined,
+    };
+  }
   try {
     const parsed = zcodeTaskMetaSchema.safeParse(JSON.parse(row.meta_json));
     if (parsed.success) {
@@ -157,6 +191,7 @@ function readPresentation(row: TaskIndexRow): ZCodeTaskMeta {
         titleOverridden: row.title_overridden === 1,
       };
     }
+    // 只有具备 CLI 事实（cli_created_at 非空）的行，meta_json 非法才代表真实损坏。
     logger.warn(
       undefined,
       `读取 task index meta_json 非法 taskId=${row.task_id}`,

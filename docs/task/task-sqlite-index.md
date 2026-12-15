@@ -180,6 +180,10 @@ Indexes cover active workspace list queries, pinned list queries, archived list 
   idempotent under concurrent Host startup: after lock contention, a duplicate-column result is
   accepted only when the column is present.
 - `meta_json` is parsed with `zcodeTaskMetaSchema`; invalid rows fall back to scalar columns and log a warning.
+  Reservation rows written by `reserveCreatedTask` (`created_at=0`, `cli_created_at` NULL, `meta_json` at the
+  default `'{}'`) are an in-design state, not corruption: reads return the degraded meta without warning. Only a
+  row that already has CLI facts (`cli_created_at` non-null) with an invalid `meta_json` is treated as real
+  corruption and keeps the warning.
 - SQLite row columns are authoritative for entity coordinates: reads must overwrite `meta_json` values with
   `task_id` and `workspace_path`. Because `(workspace_key, task_id)` is the actual query/primary-key boundary,
   a valid remote `workspace_key` is authoritative over a missing or stale `workspace_identity` projection;
