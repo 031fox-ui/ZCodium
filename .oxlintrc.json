@@ -100,6 +100,7 @@
     "packages/ui/src/components/ai-elements",
     ".claude/skills",
     ".agents/skills",
+    ".zcode",
     "packages/formal-proof",
     "apps/zcode-cli",
     "packages/zcode-cua",
