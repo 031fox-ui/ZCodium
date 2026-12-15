@@ -24,12 +24,12 @@ import { logger } from "@/logger.js";
 import { DynamicWorkflowModeSetting } from "@/settings/DynamicWorkflowModeSetting.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
-// 交互行为可选项与「常规」迁移前保持一致（queue 排队 / guide 引导）。
+// 交互行为可选项与“常规”迁移前保持一致（queue 排队 / guide 引导）。
 const ZCODE_INTERACTION_BEHAVIOR_OPTIONS: readonly ZCodeInteractionBehavior[] = ["queue", "guide"];
 
 /**
  * 行为与工具分区（spec：docs/i18n/agent-reply-language.md、docs/ui/settings-sidebar-layout.md）。
- * 对齐官方 v4.2 的 AgentBehaviorSectionContent：把运行行为类设置从「常规」集中到这里。
+ * 对齐官方 v4.2 的 AgentBehaviorSectionContent：把运行行为类设置从“常规”集中到这里。
  * 卡片1：增强 Find/Grep；卡片2：回复语言、交互行为、AskUserQuestion 自动解决、
  * Dynamic Workflow 用户模式、模型 IO 全量保留、显示思考、显示待办。
  */
@@ -132,7 +132,7 @@ export function AgentBehaviorSection({
             />
           }
         />
-        {/* docs/dynamic-workflow/launch.md「The user's choice」：服务端未提供时整行不渲染。 */}
+        {/* docs/dynamic-workflow/launch.md“The user's choice”：服务端未提供时整行不渲染。 */}
         {hasServices ? <DynamicWorkflowModeSetting /> : null}
         <SettingsRow
           label={intl.formatMessage({ id: "settings.modelIoFullRetention" })}

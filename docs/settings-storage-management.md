@@ -24,7 +24,7 @@ App 允许设置「数据存储路径」（`setting.json.dataBaseDir`），但**
 | 写入方                                         | 根目录解析                                                                                       | 是否跟随「数据存储路径」 | 代码                                                                             |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------ | -------------------------------------------------------------------------------- |
 | app services（host 进程）                      | `{dataBaseDir}/.zcodium`，默认 `~/.zcodium`                                                          | 是                       | `packages/services/src/paths.ts` `getZCodeDataRootDir()`                         |
-| 「数据存储路径」切换时的迁移                   | 只复制 `.zcodium/v2`，且是复制不是移动                                                             | —                        | `packages/services/src/paths.ts` `copyDataDirectory()`                           |
+| “数据存储路径”切换时的迁移                   | 只复制 `.zcodium/v2`，且是复制不是移动                                                             | —                        | `packages/services/src/paths.ts` `copyDataDirectory()`                           |
 | zcode-cli（agent 进程）                        | `~/.zcodium/cli/config.json` 的 `storage.dir`，默认 `~/.zcodium`；app **不下发** `ZCODE_STORAGE_DIR` | 否                       | `apps/zcode-cli/packages/bootstrap/src/app/create-app.ts:184`                    |
 | 模型调用轨迹 model-io                          | 直接 `homedir()/.zcodium/cli/{debug,rollout}`                                                      | 否（硬编码）             | `apps/zcode-cli/packages/adapters/src/model/runner-debug.ts` `getModelIOBaseDir` |
 | hooks 信任库 / subagents / skills / commands   | 读 `~/.zcodium/cli/config.json` 的 `storage.dir`                                                   | 否                       | `packages/services/src/hooks/hooksService.ts:153-173` 等                         |
@@ -40,7 +40,7 @@ R1 = ~/.zcodium                       （永远存在：cli/、agents/、compute
 R2 = {dataBaseDir}/.zcodium           （仅在设置了数据存储路径且 ≠ HOME 时存在：v2/、workspace/、export-log/、feedback/……）
 ```
 
-本期只**如实展示**两个根，不修复分裂本身；是否让 CLI 跟随 `dataBaseDir` 是独立设计决策（见 §8）。注意现有 E2E `conversation-session-configurable-data-directory.test.ts` 明确断言「切换自定义数据目录后，自定义目录下不存在 CLI 根、HOME 下的 CLI 会话库仍在」，即这是当前有意保留的产品边界。
+本期只**如实展示**两个根，不修复分裂本身；是否让 CLI 跟随 `dataBaseDir` 是独立设计决策（见 §8）。注意现有 E2E `conversation-session-configurable-data-directory.test.ts` 明确断言“切换自定义数据目录后，自定义目录下不存在 CLI 根、HOME 下的 CLI 会话库仍在”，即这是当前有意保留的产品边界。
 
 ### 1.3 真实机器目录普查（2026-09-10，开发机，总计 25 GB）
 
@@ -283,7 +283,7 @@ E2E（`packages/desktop/test/e2e/settings/settings-storage-management.test.ts`�
 | Case                     | Setup                                                                                                  | Action                            | Assertion                                                           |
 | ------------------------ | ------------------------------------------------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------- |
 | SM-01 scan               | 等启动迁移完成，清空隔离 HOME 的 `backup/`，再 seed 4 KiB `cli/debug`、6 KiB `backup/` 与昨日/今日日志 | 打开资源管理器 › 存储             | 扫描完成后轨迹为 4.0 KB、备份为 6.0 KB；总量包含应用正常运行数据    |
-| SM-02 drill-down         | 同上                                                                                                   | 点「模型调用轨迹」                | 明细列出 2 个文件与根目录 `~/.zcodium`；面包屑可返回                  |
+| SM-02 drill-down         | 同上                                                                                                   | 点“模型调用轨迹”                | 明细列出 2 个文件与根目录 `~/.zcodium`；面包屑可返回                  |
 | SM-03 clean safe         | 同上                                                                                                   | 点轨迹行「清理」                  | 无确认框；toast 释放大小；文件已删；行大小变 0                      |
 | SM-04 clean confirm      | 同上                                                                                                   | 点「备份」行「清理」→ 取消 / 确认 | 取消不删；确认后删除                                                |
 | SM-08 stop on leave      | seed 大量小文件                                                                                        | 扫描中切到其他分区再切回          | 切走后 host 收到 cancel（无进度事件）；切回重新开始且先显示上次结果 |

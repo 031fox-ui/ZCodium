@@ -40,8 +40,8 @@ export { createSettingsPageConfig, resolveSettingsSectionForPlatform };
 const TASK_AUTO_ARCHIVE_DAY_OPTIONS = [3, 7, 14, 30] as const;
 
 /**
- * 任务自动归档设置（spec：docs/ui/settings-sidebar-layout.md「归档管理」）。
- * 对齐官方 v4.2：从「常规」移到「归档管理」分区顶部，与归档列表同处一个分区。
+ * 任务自动归档设置（spec：docs/ui/settings-sidebar-layout.md“归档管理”）。
+ * 对齐官方 v4.2：从“常规”移到“归档管理”分区顶部，与归档列表同处一个分区。
  */
 export function TaskAutoArchiveSettings({
   taskAutoArchiveEnabled,
@@ -773,7 +773,7 @@ export function GeneralSectionContent({
           }
         />
       </SettingsGroupCard>
-      {/* 「引导」行已从常规设置隐藏（产品决策）；onboarding 弹窗与状态保留，
+      {/* “引导”行已从常规设置隐藏（产品决策）；onboarding 弹窗与状态保留，
           仍由首启流程与迁移入口触发。 */}
     </div>
   );

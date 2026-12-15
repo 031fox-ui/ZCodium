@@ -9,13 +9,13 @@ import {
 /**
  * 一次解包完成 app.asar 的全部收尾工作。
  *
- * 为什么合并：`afterPack` 过去把「注入 hoisted 运行时依赖」和「清理 sourceMappingURL」
+ * 为什么合并：`afterPack` 过去把“注入 hoisted 运行时依赖”和“清理 sourceMappingURL”
  * 拆成两个独立步骤，各自完整 extract/pack 一次 app.asar。发布包里 asar 已达 300MB 量级，
  * 单次 extract+pack 约 130s，两次就是 260s 以上，占整个打包时间的三分之一。
  *
  * 两个步骤作用在同一份 asar 内容上、且顺序固定（先注入后清理），因此完全可以共用一次
  * 解包：extract 一次 → 注入缺失模块 → 清理 sourcemap → 有变化才 pack 一次。
- * 产物与「解包两次」字节级等价，只是少了中间那次磁盘往返。
+ * 产物与“解包两次”字节级等价，只是少了中间那次磁盘往返。
  *
  * 保持短路：没有缺失模块、没有 sourcemap 引用、也没有裁剪结果时不重打包，
  * 避免在依赖已齐全的增量构建里白写一次 asar。
@@ -64,7 +64,7 @@ export async function optimizePackagedAsar({
       );
     }
 
-    // 顺序必须保持「先注入、后清理」：注入的第三方包自身也可能带 sourceMappingURL，
+    // 顺序必须保持“先注入、后清理”：注入的第三方包自身也可能带 sourceMappingURL，
     // 反过来先清理再注入会漏掉这些新写入的引用。
     const stripSummary = stripSourceMappingUrlCommentsInDirectory(stagingDir);
     const mapSummary = removeSourceMapFilesInDirectory(stagingDir);

@@ -62,7 +62,7 @@ describe("设置页个性化（自定义指令）E2E", () => {
     await waitForWorkspaceApp(DEFAULT_WORKSPACE, 30000);
   });
 
-  it("PZ-00: 个性化是「Agent 能力」组的第一项", async () => {
+  it("PZ-00: 个性化是“Agent 能力”组的第一项", async () => {
     await clickTestIdByDom(TID_TASK_SETTINGS_BUTTON, { timeout: 15000 });
     await $(sel(TID_SETTINGS_PAGE)).waitForDisplayed({ timeout: 15000 });
 

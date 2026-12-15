@@ -34,7 +34,7 @@ export { isTrustedImageUrl } from "@/lib/trustedImageUrl.js";
  *
  * 为什么需要这张表：官方插件通常靠 marketplace listing 的 displayName_i18n /
  * description_i18n 本地化，但 node-repl-host 刻意没有 listing（它不进市场、不对用户
- * 露出，只承载 node_repl 运行时产物）。设置页仍会把它列在「内置」分组里，此时展示
+ * 露出，只承载 node_repl 运行时产物）。设置页仍会把它列在“内置”分组里，此时展示
  * 链路只能回退到 plugin.json 的英文 name/description。
  *
  * 这里按完整 Plugin ID 覆盖展示文案，不改 manifest、不生成 listing，避免把一个内部

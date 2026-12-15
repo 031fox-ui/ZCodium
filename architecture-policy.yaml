@@ -1075,14 +1075,14 @@ exceptions:
     paths:
       - packages/shared/src/userInstructions.ts
       - packages/ui/src/settings/PersonalizationSection.tsx
-    reason: 「个性化」设置新增的两个文件：shared 侧仅承载用户指令字节上限常量（与 CLI adapter 共用同一数值），ui 侧为设置页的一个分区组件，读写经 ISettingService 落到 ~/.zcodium/AGENTS.md；边界与签名未变，接管 shared 与 ui 整个目录需要单独的模块边界重构，不在本次范围内。
+    reason: “个性化”设置新增的两个文件：shared 侧仅承载用户指令字节上限常量（与 CLI adapter 共用同一数值），ui 侧为设置页的一个分区组件，读写经 ISettingService 落到 ~/.zcodium/AGENTS.md；边界与签名未变，接管 shared 与 ui 整个目录需要单独的模块边界重构，不在本次范围内。
   - id: reply-language-settings-new-files
     rule: unmanaged-new-file
     paths:
       - apps/zcode-cli/packages/core/src/runtime/methods/reply-language.ts
       - apps/zcode-cli/packages/bootstrap/src/zcode-protocol/reply-language-reader.ts
       - packages/ui/src/settings/AgentBehaviorSection.tsx
-    reason: 「Agent 回复语言」功能新增的三个文件：core 侧承载语言公告/重述/标题反解的运行时方法，bootstrap 侧为 CLI→Host 反向请求 session/readReplyLanguage 的 reader，ui 侧为「行为与工具」分区组件；均沿用既有模块边界与签名（docs/i18n/agent-reply-language.md），接管 zcode-cli 与 ui 整个目录需要单独的模块边界重构，不在本次范围内。
+    reason: “Agent 回复语言”功能新增的三个文件：core 侧承载语言公告/重述/标题反解的运行时方法，bootstrap 侧为 CLI→Host 反向请求 session/readReplyLanguage 的 reader，ui 侧为“行为与工具”分区组件；均沿用既有模块边界与签名（docs/i18n/agent-reply-language.md），接管 zcode-cli 与 ui 整个目录需要单独的模块边界重构，不在本次范围内。
   - id: workflow-artifact-file-path-comment-unmanaged-edit
     rule: unmanaged-new-file
     paths:
@@ -1092,4 +1092,4 @@ exceptions:
     rule: unmanaged-new-file
     paths:
       - packages/ui/src/settings/pluginBuiltInDescriptions.ts
-    reason: 内建插件组件（技能/命令/子智能体）描述本地化的共享映射文件，仅承载「名称 → i18n 键」表与解析函数，供设置技能/子智能体分区、插件详情页与输入框 `/` 面板复用，统一单一来源避免分叉；不新增状态、不改协议与模块边界，接管 packages/ui/src/settings 整个目录需要单独的模块边界重构，不在本次范围内。
+    reason: 内建插件组件（技能/命令/子智能体）描述本地化的共享映射文件，仅承载“名称 → i18n 键”表与解析函数，供设置技能/子智能体分区、插件详情页与输入框 `/` 面板复用，统一单一来源避免分叉；不新增状态、不改协议与模块边界，接管 packages/ui/src/settings 整个目录需要单独的模块边界重构，不在本次范围内。
