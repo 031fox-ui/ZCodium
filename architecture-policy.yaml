@@ -1070,3 +1070,13 @@ exceptions:
       - packages/shared/src/subagent-profile.ts
       - packages/shared/src/subagent-profile-parser.ts
     reason: 已准入的存量文件为插件 agent 的 permissionMode 只能收紧（ZP-20261028-13）增加进程内 profile 标记字段并更新注释；跨进程 schema 与解析行为不变，接管 shared 目录不在本次范围内。
+  - id: auto-update-backoff-module-unmanaged-file
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/src/main/autoUpdateBackoff.ts
+    reason: 为 auto-update 连续失败退避抽出的纯延迟计算模块，避免测试依赖 electron/electron-updater；与既有 autoUpdateVersion.ts 同构，接管 packages/desktop/src/main 整个目录需要单独的模块边界重构。
+  - id: cua-transport-missing-root-log-level-unmanaged-edit
+    rule: unmanaged-new-file
+    paths:
+      - packages/services/src/cua-permission-broker/stableCuaTransport.ts
+    reason: 已准入的上游文件仅把 CUA helper 资源根缺失（missing-runtime-root）的 recipe 解析告警从 warn 降为 info，并复用 WindowsCuaDevRuntimeResolutionError 区分缺失与损坏；签名与模块边界不变，接管 services/cua-permission-broker 目录不在本次范围内。

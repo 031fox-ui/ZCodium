@@ -135,7 +135,7 @@ import {
   listAvailableDockerContainers,
   listAvailableWSLDistros,
   loadHostProcessEnvFromLocalFiles,
-  resolveBundledGlmBinaryPath,
+  resolveBundledZCodeAgentNodeBundlePath,
   resolveRemoteAssetDirs,
   resolveZCodeEndpointEnvBaseOrigin,
   runtimeApplicationName,
@@ -1268,8 +1268,12 @@ function logWindowsBundledRuntimeIntegrityDiagnostic() {
     return;
   }
 
+  // Bug 原因：打包态桌面实际用 Electron Node 运行 resources/glm/zcode.cjs，
+  // 不是原生 zcode-agent.exe（包内并不携带该 binary）。旧诊断查原生 binary，导致
+  // 每次启动都因查不到而打印一条虚假的"bundled runtime missing"告警。
+  // 这里改查真正会被加载的 node bundle，缺失才是真实的安装资源损坏。
   const binaryPaths = {
-    glm: resolveBundledGlmBinaryPath(),
+    glm: resolveBundledZCodeAgentNodeBundlePath(),
   };
   const missingProviders = Object.entries(binaryPaths)
     .filter(([, binaryPath]) => !binaryPath)

@@ -979,12 +979,19 @@ export function createWindowsCuaHelperHost(options: {
     const resolutionError =
       error instanceof WindowsCuaDevRuntimeResolutionError ? error : undefined;
     const artifact = resolutionError?.artifact;
-    options.logger.error(undefined, "Windows CUA Helper runtime resolution failed", {
+    // Bug 原因：未安装 CUA helper 的环境下资源根缺失，旧逻辑按损坏报 error，
+    // 每次启动都刷一条 error。缺失是可恢复的环境状态，降级为 info；损坏仍 error。
+    const payload = {
       reason: resolutionError?.reason ?? "unknown",
       ...(artifact ? { artifact } : {}),
       errorName: error instanceof Error ? error.name : typeof error,
       message: error instanceof Error ? error.message : String(error),
-    });
+    };
+    if (resolutionError?.reason === "missing-runtime-root") {
+      options.logger.info(undefined, "Windows CUA Helper runtime not installed", payload);
+      return;
+    }
+    options.logger.error(undefined, "Windows CUA Helper runtime resolution failed", payload);
   };
   const assertActive = (epoch: number): void => {
     if (stopped || epoch !== lifecycleEpoch) {

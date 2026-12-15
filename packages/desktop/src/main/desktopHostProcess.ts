@@ -40,6 +40,7 @@ import {
   buildHostProcessEnv,
   hostModulePath,
   resolveBundledGlmBinaryPath,
+  resolveBundledZCodeAgentNodeBundlePath,
 } from "./desktopRuntimeEnv.js";
 import { ingestHostNetworkCapture } from "./resourceManagerNetwork.js";
 import { buildHostE2ECoverageEnv } from "./e2eCoverage.js";
@@ -267,6 +268,13 @@ export function spawnHostProcess(
     `[spawnHostProcess] forked host process for (${label}), pid=${child.pid}`,
   );
   dependencies.logger.info(`[spawnHostProcess] host module path: ${hostModulePath}`);
+  // 打包态桌面实际由 Electron Node 运行 node bundle（resources/glm/zcode.cjs），
+  // 原生 zcode-agent.exe 只作为 native fallback，包内通常不存在。日志同时记录两者，
+  // 便于对照真实加载入口，避免误把原生 binary 缺失当成运行资源损坏。
+  const agentNodeBundlePath = resolveBundledZCodeAgentNodeBundlePath();
+  dependencies.logger.info(
+    `[spawnHostProcess] agent node bundle path: ${agentNodeBundlePath ?? "<not found>"}`,
+  );
   dependencies.logger.info(`[spawnHostProcess] glm binary path: ${glmBinaryPath ?? "<not found>"}`);
   dependencies.logger.info(
     `[spawnHostProcess] BIGMODEL_OAUTH_APP_SECRET source: ${process.env.BIGMODEL_OAUTH_APP_SECRET ? "process" : dependencies.hostProcessLocalEnv.BIGMODEL_OAUTH_APP_SECRET ? "dotenv" : "fallback"}`,

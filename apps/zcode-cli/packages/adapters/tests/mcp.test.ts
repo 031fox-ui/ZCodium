@@ -1,6 +1,6 @@
 import { dirname } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { UnauthorizedError } from "@modelcontextprotocol/client";
+import { SdkError, SdkErrorCode, UnauthorizedError } from "@modelcontextprotocol/client";
 import { ZCODE_TOOL_ENV_PASSTHROUGH_ENV_KEY } from "@zcode/shared";
 import type { SharedZCodeCredentialStore } from "../src/auth/shared-credentials.js";
 
@@ -846,6 +846,26 @@ describe("createMcpAdapter", () => {
 
     await expect(adapter.pingServer?.("official_tools")).resolves.toBe(true);
     expect((await adapter.status()).official_tools?.status).toBe("connected");
+  });
+
+  // Bugfix 回归：server 回包后本地严格 schema 校验失败（例如 metaso 返回额外字段），
+  // SDK 抛 SdkError(InvalidResult)。这是"对端已回答"，不能误判为连接死亡并触发 stale 重连。
+  it("treats an SDK result-validation failure as a live connection", async () => {
+    const adapter = createMcpAdapter();
+    await adapter.connectServer("official_tools", {
+      type: "http",
+      url: "https://mcp.example/mcp",
+    });
+    clientPingMock.mockRejectedValue(
+      new SdkError(
+        SdkErrorCode.InvalidResult,
+        "Invalid result for ping: unrecognized_keys status",
+      ),
+    );
+
+    await expect(adapter.pingServer?.("official_tools")).resolves.toBe(true);
+    expect((await adapter.status()).official_tools?.status).toBe("connected");
+    expect((await adapter.status()).official_tools?.failureKind).toBeUndefined();
   });
 
   it("reports an unknown server as not alive", async () => {

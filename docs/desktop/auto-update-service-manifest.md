@@ -89,6 +89,7 @@ idle -> checking -> update-available -> download-progress -> update-downloaded
 - 下载中用户可点击“取消下载”。客户端通过 `electron-updater` 的 cancellation token 中断当前传输，清理下载中状态并退回 `update-available`，保留相同 version / channel / release notes，用户可稍后重试或关闭弹窗；取消下载不等同于跳过版本。
 - 下载完成后进入 `update-downloaded`。如果没有检查在飞，立即再查一次 manifest；已有检查在飞则交给 2 分钟短轮询。下载失败后退回 `update-available` 并再查一次；失败发生在当前检查收口前时，等收口后再查。强制更新失败只反馈错误，不复查。用户点击“重启以更新”时，仅当 ready 包版本仍等于当前目标才调用 `quitAndInstall()`；目标已经更高则不安装旧包。
 - 启动检查之后，无可见更新时每 15 分钟复查；`update-available` 或 `update-downloaded` 仍在展示时每 2 分钟复查。复查到更高版本就替换当前目标，已展示的入口不切成 `checking`。菜单“检查更新”在发现态同样重新请求，不回放旧目标。
+- 更新检查连续失败时，轮询间隔按指数退避拉长：首次失败 30 分钟、第二次 60 分钟、之后封顶 60 分钟；一旦检查成功（`update-available` / `update-not-available` / `update-downloaded`）立即复位为基础间隔。首次失败记 `error`，后续失败降级 `warn`，避免更新源短暂不可用时长期 error 刷屏。退避只拉长轮询间隔，不影响用户手动“检查更新”与下载、安装入口。
 - 若用户下载完成但尚未安装就重启应用，main 进程会在启动 hydrate 时用持久化的 pending release notes 恢复 `update-downloaded`；仅当 pending 版本高于当前 `app.getVersion()` 时恢复，避免已缓存包再次提示“下载更新”。pending 版本真正等于当前应用版本后，才作为安装后的 release notes 同步给 renderer。
 - 强制更新 gate 仍然可以复用同一更新器，但在 `update-available` 时会立即启动下载，保持阻断升级语义。
 
