@@ -31,6 +31,7 @@ import {
   resolveDesktopZoomLevelFromFactor,
 } from "./desktopZoom.js";
 import { resolveDesktopWindowChromeState } from "./desktopWindowChromeState.js";
+import { attachWindowsD3dSurfaceGuard } from "./desktopWindowsD3dSurfaceGuard.js";
 import {
   MIN_DESKTOP_WINDOW_HEIGHT,
   MIN_DESKTOP_WINDOW_WIDTH,
@@ -641,6 +642,9 @@ export function createBrowserWindow(options: {
   win.on("maximize", () => syncDesktopWindowChromeState(win));
   win.on("unmaximize", () => syncDesktopWindowChromeState(win));
   attachWindowsWindowRepaint(win);
+  // Windows：外部远程控制（OpenUU 等）或 DPI 变化可能把 DirectComposition 的
+  // Intermediate D3D Window 子窗口挪偏，表现为画面整体左右偏移但仍按原坐标命中。
+  attachWindowsD3dSurfaceGuard(win, { logger: options.logger, displayMetrics: screen });
   // will-attach 与 did-attach 按顺序配对；队列元素记录 guest 种类，did-attach 据此分派策略。
   const pendingWebviewGuestKinds: Array<
     | { kind: "browser" | "codingPlan"; isRewards: boolean }

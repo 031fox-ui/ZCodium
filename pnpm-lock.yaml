@@ -903,6 +903,9 @@ importers:
       electron-updater:
         specifier: ^6.8.3
         version: 6.8.3
+      koffi:
+        specifier: 2.15.6
+        version: 2.15.6
       module-details-from-path:
         specifier: ^1.0.4
         version: 1.0.4
@@ -1281,6 +1284,9 @@ importers:
       ignore:
         specifier: ^5.3.2
         version: 5.3.2
+      koffi:
+        specifier: 2.15.6
+        version: 2.15.6
       node-forge:
         specifier: ^1.4.0
         version: 1.4.0
