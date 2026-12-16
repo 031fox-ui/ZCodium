@@ -34,6 +34,35 @@ test("desktop cannot initialize telemetry exporters or forwarding bridges", asyn
   );
 });
 
+test("Chrome extension resources and bridge stay loopback-only with no telemetry", async () => {
+  const roots = [
+    new URL("resources/chrome-extension/", root),
+    new URL("src/main/browserView/chromeExtension/", root),
+  ];
+  const files = (
+    await Promise.all(roots.map((dir) => sources(dir)))
+  ).flat();
+  assert.ok(files.length > 0, "extension audit needs resources and bridge sources");
+  for (const file of files) {
+    const content = await readFile(file, "utf8");
+    assert.doesNotMatch(
+      content,
+      /@arms\/rum-electron|@opentelemetry\/|createTelemetryCore|createDesktopTelemetryFetch|installArmsRumBridgeIpcForward|new NetworkTelemetryChannelServer|registerHostNetworkTelemetry|ReportTelemetryEvent|ReportArmsCustomEvent|ReportLocalTtftBatch|ReportRendererActionTraceBatch|SyncTelemetryContext/,
+      file.pathname,
+    );
+    // 官方扩展只允许本机 loopback 通信；任何外部 http/https 目标都视为遥测/外联，禁止带入 ZCodium。
+    assert.doesNotMatch(
+      content,
+      /https?:\/\/(?!127\.0\.0\.1|localhost)/,
+      file.pathname,
+    );
+  }
+  const manifest = JSON.parse(
+    await readFile(new URL("resources/chrome-extension/manifest.json", root), "utf8"),
+  );
+  assert.deepEqual(manifest.host_permissions, ["http://127.0.0.1/*"]);
+});
+
 // 以 Electron 边界替身执行真实模块，检查删除旁路后业务事件仍能流转。
 async function loadModule(relative, imports) {
   const { transpileModule, ModuleKind } = await import("typescript");
@@ -127,6 +156,7 @@ test("OAuth delivery and remote connection retain business behavior without tele
     "./desktopNotifications.js": {},
     "./desktopOAuthDeepLink.js": { deliverPendingDeepLink: () => delivered++ },
     "./desktopMainIpcHelpers.js": {},
+    "./desktopWebRemoteControlIpc.js": { registerWebRemoteControlIpcHandlers: () => {} },
   });
   let args;
   registerRemoteIpcHandlers({

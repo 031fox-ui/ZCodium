@@ -25,6 +25,9 @@ import {
   type BrowserViewportSize,
 } from "@zcode/shared";
 import { executeBrowserCommandOnView, type ControlledView } from "./browserCommandExecutor.js";
+import { sanitizeBrowserMetaUrl } from "./browserCommandState.js";
+/** 对外保持既有导入路径：sanitizeBrowserMetaUrl 的唯一实现位于 browserCommandState。 */
+export { sanitizeBrowserMetaUrl };
 import { executeIabPlaywrightLocator } from "./browserPlaywrightLocatorExecutor.js";
 import { recordBrowserVideo, type BrowserWebmRecorderFactory } from "./browserVideoRecorder.js";
 import { normalizePlaywrightTimeout } from "./browserPlaywrightTimeout.js";
@@ -4618,19 +4621,4 @@ function normalizeDialogType(type: string | undefined): BrowserDialog["type"] {
   }
 }
 
-/** Browser response meta 会进入模型轨迹和调试日志；只保留 origin/path，绝不携带 credential/query/hash。 */
-export function sanitizeBrowserMetaUrl(value: string): string | undefined {
-  if (!value) return undefined;
-  try {
-    const url = new URL(value);
-    url.username = "";
-    url.password = "";
-    url.search = "";
-    url.hash = "";
-    const sanitized = url.toString();
-    return url.pathname === "/" ? sanitized.slice(0, -1) : sanitized;
-  } catch {
-    // about:blank 等合法 opaque URL 也可由 URL 解析；无法解析的页面内部串不应进入 meta。
-    return undefined;
-  }
-}
+/** Browser response meta 的脱敏实现已上移到 browserCommandState，由 IAB 与扩展后端共用。 */

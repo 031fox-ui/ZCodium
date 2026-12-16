@@ -756,6 +756,12 @@ export default {
       from: "build/icon_windows.png",
       to: "icon_windows.png",
     },
+    {
+      // Chrome 扩展资源随包发布；扩展加载与「打开扩展目录」同步都从 resources/chrome-extension 读取。
+      from: "resources/chrome-extension",
+      to: "chrome-extension",
+      filter: ["**/*"],
+    },
     ...(targetPlatform.os === "win32"
       ? [
           {

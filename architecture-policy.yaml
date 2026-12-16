@@ -1123,3 +1123,27 @@ exceptions:
     paths:
       - packages/desktop/src/main/desktopWindowsD3dSurfaceGuard.ts
     reason: Windows DirectComposition 子窗口错位防护模块，直接挂在既有 createBrowserWindow 窗口装配上，仅使用 koffi 调 user32；接管 packages/desktop/src/main 整个目录需要单独的模块边界重构，本次不改其他文件归属。
+  - id: settings-official-4.2-parity-ui-files
+    rule: unmanaged-new-file
+    paths:
+      - packages/ui/src/remote-connection/RemoteConnectionSelection.tsx
+      - packages/ui/src/settings/DefaultBrowserSettings.tsx
+      - packages/ui/src/settings/FileTreeHtmlOpenSetting.tsx
+    reason: 对齐官方 ZCode 4.2 设置页与新建连接弹窗的新增 UI 组件，直接挂在既有设置页/远程连接调用链上；packages/ui/src 整体尚未纳入受管模块，接管需要单独的模块边界重构，本次不改其他文件归属。
+  - id: chrome-extension-bridge-resources-and-module
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/resources/chrome-extension/popup.js
+      - packages/desktop/resources/chrome-extension/service-worker.js
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionBridgeServer.ts
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionBrowserBackend.ts
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionConnection.ts
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionDescriptor.ts
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionIpc.ts
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionProtocol.ts
+      - packages/desktop/src/main/browserView/chromeExtension/chromeExtensionTabView.ts
+      - packages/desktop/src/main/browserView/chromeExtension/contract.example.ts
+      - packages/desktop/src/main/browserView/chromeExtension/contract.ts
+      - packages/desktop/src/main/browserView/chromeExtension/index.ts
+      - packages/desktop/src/main/browserView/chromeExtension/module.ts
+    reason: 移植官方 Chrome 扩展连接器：扩展资源与 Main 侧 chrome-extension-bridge 模块，只监听 127.0.0.1 且不引入遥测；模块清单已声明 managed 边界，接管 packages/desktop/src/main 整体需要单独的模块边界重构，本次不改其他文件归属。

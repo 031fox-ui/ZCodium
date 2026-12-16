@@ -415,6 +415,14 @@ export const PlatformChannels = {
   ImportChromeBrowserData: "zcode:import-chrome-browser-data",
   /** Renderer → Main：清理内置浏览器缓存或全部站点数据。 */
   ClearEmbeddedBrowserData: "zcode:clear-embedded-browser-data",
+  /** Renderer → Main：读取浏览器扩展连接器状态（设置页「浏览器控制 → 默认浏览器」）。 */
+  GetChromeExtensionBridgeStatus: "zcode:get-chrome-extension-bridge-status",
+  /** Main → Renderer：Chrome 扩展连接或断开后推送最新状态。 */
+  ChromeExtensionBridgeStatusChanged: "zcode:chrome-extension-bridge-status-changed",
+  /** Renderer → Main：同步随包扩展到稳定目录并在文件管理器中打开。 */
+  OpenChromeExtensionDirectory: "zcode:open-chrome-extension-directory",
+  /** Renderer → Main：打开所选浏览器的扩展页；macOS 直接打开，其他平台复制地址。 */
+  OpenBrowserExtensionsPage: "zcode:open-browser-extensions-page",
   /** Renderer → Main：读取内置浏览器站点权限记录（设置页「网站权限」） */
   GetEmbeddedBrowserSitePermissions: "zcode:get-embedded-browser-site-permissions",
   /** Renderer → Main：修改/删除单条站点权限（state="ask" 表示删除） */
@@ -625,6 +633,8 @@ export const HostMessageTypes = {
   OffPeakRun: "off-peak-run",
   /** main → host：browser-use 命令执行结果（CDP 执行完回传，按 requestId 关联） */
   BrowserExecuteResult: "browser-execute-result",
+  /** main → host：Chrome 扩展 backend 列表变化（完整快照，Host 用于 interaction/browserList） */
+  BrowserExtensionBackendsChanged: "browser-extension-backends-changed",
   /** main → host：本地视频 canonical path 授权结果 */
   LocalMediaPreviewPathAuthorizeResult: "local-media-preview-path-authorize-result",
   /** main → host：插件 UI 沙箱登记结果（PluginSandboxRegisterResultPayload） */

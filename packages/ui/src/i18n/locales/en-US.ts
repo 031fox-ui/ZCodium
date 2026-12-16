@@ -126,7 +126,10 @@ const enUS: Record<string, string> = {
   "settings.source.removeSourceServerTitle": "Remove this device?",
   "settings.source.removeSourceServerDescription":
     "This removes all local connections, credentials, and project records. Remote services and data are not affected.",
-  "settings.source.connectionPreferences": "Connection preferences",
+  "settings.source.preferences": "Preferences",
+  "settings.source.hideProjectDeviceNames": "Hide device names in project rows",
+  "settings.source.hideProjectDeviceNamesDescription":
+    "Hide remote device names in task list project rows. Hover to view them.",
   "settings.source.startupAutoReconnect": "Reconnect automatically at startup",
   "settings.source.startupAutoReconnectDescription":
     "Reconnects devices seen online in the last 7 days at startup. Changes take effect on the next startup.",
@@ -2151,11 +2154,20 @@ const enUS: Record<string, string> = {
   "ssh.configAliasLoadFailed":
     "Failed to load SSH config aliases. You can still enter connection info manually.",
   "ssh.configAliasDescription": "Select an alias to prefill host, port, username, and private key.",
+  "ssh.configAliasLinked": "Linked to Host {alias}",
+  "ssh.configAliasUnlink": "Unlink",
+  "ssh.configAliasLinkedHint": "Editing any field unlinks it",
+  "ssh.importFromConfig": "Import from SSH config",
+  "ssh.importEmpty": "No SSH config hosts found",
+  "ssh.pasteRecognized": "Recognized {target}",
   "ssh.connect": "Connect",
   "ssh.cancel": "Cancel",
   "ssh.connecting": "Connecting...",
   "ssh.success": "Connected. Opened in a new window.",
   "ssh.validation.required": "Host and username are required",
+  "ssh.validation.hostRequired": "Enter a host",
+  "ssh.validation.usernameRequired": "Enter a username",
+  "ssh.validation.port": "Port must be an integer from 1 to 65535",
   "ssh.validation.passwordRequired": "Password is required",
   "ssh.validation.privateKeyRequired": "Private key path is required",
   "common.back": "Back",
@@ -3027,6 +3039,11 @@ const enUS: Record<string, string> = {
     "Enable the official Browser Use plugin so new sessions can access and control web pages in the built-in browser.",
   "settings.browser.control.enabledToast": "Built-in browser control enabled",
   "settings.browser.control.disabledToast": "Built-in browser control disabled",
+  "settings.browser.open.section": "Opening files",
+  "settings.browser.htmlClickOpensBrowser": "Open HTML files in the built-in browser on click",
+  "settings.browser.htmlClickOpensBrowserDescription":
+    "When on, clicking a local .html file in the file tree opens it in the built-in browser. When off, it opens the source preview. Open in the context menu always opens the source preview.",
+  "settings.browser.htmlClickOpensBrowserSaveError": "Couldn't save the setting. Try again.",
   "settings.browser.security.section": "Security",
   "settings.embeddedBrowserAllowInsecureCertificates": "Ignore certificate errors",
   "settings.embeddedBrowserAllowInsecureCertificatesDescription":
@@ -3035,6 +3052,30 @@ const enUS: Record<string, string> = {
     "Certificate setting saved. Restart the app to take effect.",
   "settings.browser.data.section": "Browser data",
   "settings.browser.desktopOnly": "Browser data can only be managed in the ZCodium desktop app.",
+  "settings.browser.otherBrowser.defaultBrowser": "Default browser",
+  "settings.browser.otherBrowser.defaultBrowserDescription":
+    "Choose the built-in browser or an external browser, such as Google Chrome.",
+  "settings.browser.otherBrowser.option.iab": "Built-in browser",
+  "settings.browser.otherBrowser.option.chrome": "Google Chrome",
+  "settings.browser.otherBrowser.option.edge": "Microsoft Edge",
+  "settings.browser.otherBrowser.saveError": "Couldn't save the default browser setting.",
+  "settings.browser.otherBrowser.control.chrome": "Control my Google Chrome",
+  "settings.browser.otherBrowser.control.edge": "Control my Microsoft Edge",
+  "settings.browser.otherBrowser.connected": "Connected",
+  "settings.browser.otherBrowser.notInstalled":
+    "Extension not detected. Install the ZCode Browser Bridge extension in {browser}.",
+  "settings.browser.otherBrowser.steps.chrome":
+    'To install: open {url} in your browser, turn on "Developer mode" in the top-right corner, then click "Load unpacked" in the top-left corner and select the folder below.',
+  "settings.browser.otherBrowser.steps.edge":
+    'To install: open {url} in your browser, turn on "Developer mode" at the bottom of the left sidebar, then click "Load Unpacked" under "Developer options" at the top of the page and select the folder below.',
+  "settings.browser.otherBrowser.extensionsPageCopied":
+    "Copied. Paste it into your browser to open it.",
+  "settings.browser.otherBrowser.extensionsPageFailed":
+    "Couldn't open the extensions page. Type {url} in your browser's address bar.",
+  "settings.browser.otherBrowser.openFolder": "Open extension folder",
+  "settings.browser.otherBrowser.openFailed": "Couldn't open the extension folder.",
+  "settings.browser.otherBrowser.unavailable":
+    "The connection port is busy. Close extra ZCodium windows or instances and restart ZCodium.",
   "settings.browser.import.title": "Import Chrome sign-in state",
   "settings.browser.import.description":
     "Bring your Chrome sign-in state into the built-in browser once, so the AI can open sites you are already signed in to and work more smoothly.",

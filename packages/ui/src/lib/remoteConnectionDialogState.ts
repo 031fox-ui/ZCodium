@@ -38,7 +38,7 @@ export function getRemoteConnectionDialogResumeStep(
     return "connecting";
   }
 
-  return "kind";
+  return "device";
 }
 
 export function getRemoteConnectionCompletionDialogState(

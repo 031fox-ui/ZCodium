@@ -30,6 +30,7 @@ import type {
   PrepareCuaHelperPermissionDragResult,
 } from "./cuaAccessibilitySettings.js";
 import type { BrowserViewportSize } from "./browser-use/command-metadata.js";
+import type { BrowserUseExtensionBrowser } from "./browser-use/backend.js";
 import type {
   PostUpdateReleaseNotesPayload,
   UpdateCheckResultPayload,
@@ -451,6 +452,28 @@ export interface ChromeBrowserDataImportResult {
 export interface EmbeddedBrowserDataClearResult {
   success: boolean;
   error?: string;
+}
+
+/** Chrome 扩展连接器状态：只含设置页展示所需的非敏感信息。 */
+export interface ChromeExtensionBridgeStatus {
+  /** 本机桥接端口是否在监听；候选端口全部被占用时为 false。 */
+  listening: boolean;
+  /** 用户在浏览器扩展页加载未打包扩展时选择的目录（ZCode 数据目录下的稳定副本）。 */
+  extensionDirectory: string;
+  /** 已完成握手的 Chrome 实例（一个 Chrome 用户资料对应一个）。 */
+  browsers: Array<{ name: string; browserVersion?: string; extensionVersion: string }>;
+}
+
+export interface ChromeExtensionDirectoryOpenResult {
+  success: boolean;
+  directory?: string;
+  error?: string;
+}
+
+/** opened：已在该浏览器中打开扩展页；copied：地址已写入剪贴板，需用户粘贴到浏览器地址栏。 */
+export interface BrowserExtensionsPageOpenResult {
+  result: "opened" | "copied";
+  url: string;
 }
 
 export interface WindowControlsOverlayMetrics {
@@ -1165,6 +1188,22 @@ export interface IPlatformService {
 
   /** 清理内置浏览器持久化分区；cache 模式保留认证数据，all 模式清理全部站点数据。 */
   clearEmbeddedBrowserData?(mode: "cache" | "all"): Promise<EmbeddedBrowserDataClearResult>;
+
+  /** Chrome 扩展连接器状态；仅桌面端提供。 */
+  getChromeExtensionBridgeStatus?(): Promise<ChromeExtensionBridgeStatus>;
+
+  /** Chrome 扩展连接/断开时推送最新状态，返回 disposer。 */
+  onChromeExtensionBridgeStatusChanged?(
+    callback: (status: ChromeExtensionBridgeStatus) => void,
+  ): () => void;
+
+  /** 把随包扩展同步到稳定目录并在系统文件管理器中打开，供用户在 Chrome 中加载。 */
+  openChromeExtensionDirectory?(): Promise<ChromeExtensionDirectoryOpenResult>;
+
+  /** 打开所选浏览器的扩展页（chrome://extensions 等）；仅桌面端提供。 */
+  openBrowserExtensionsPage?(
+    browser: BrowserUseExtensionBrowser,
+  ): Promise<BrowserExtensionsPageOpenResult>;
 
   /** 注册新版本已下载完毕的回调，参数为新版本号，返回 disposer */
   onUpdateReady(callback: (version: string) => void): () => void;

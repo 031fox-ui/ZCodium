@@ -7,7 +7,7 @@ import type { IServiceAccessor } from "@zcode/services";
 // Promise 永久 pending 会让向导「选择目录」按钮永远停在加载中。修复保证该 Promise 必定
 // settle 后，这里锁定向导侧的收口契约：rejection 必须复位 selecting 并把错误展示给用户。
 const captured = vi.hoisted(() => ({
-  kindProps: [] as Array<Record<string, unknown>>,
+  selectionProps: [] as Array<Record<string, unknown>>,
   settingsProps: [] as Array<Record<string, unknown>>,
   directoryProps: [] as Array<Record<string, unknown>>,
 }));
@@ -41,6 +41,22 @@ vi.mock("@/hooks/useRemoteConnectionLogs.js", () => ({
 
 vi.mock("@/hooks/useWorkspaceServices.js", () => ({
   useBaseWorkspaceServices: () => ({}),
+}));
+
+vi.mock("@/hooks/useSourceServerManagementSnapshot.js", () => ({
+  useSourceServerManagementSnapshot: () => ({
+    snapshot: null,
+    ready: false,
+    applySnapshot: () => {},
+    refresh: () => {},
+  }),
+}));
+
+vi.mock("@/remote-connection/RemoteConnectionSelection.js", () => ({
+  RemoteConnectionSelection: (props: Record<string, unknown>) => {
+    captured.selectionProps.push(props);
+    return null;
+  },
 }));
 
 vi.mock("@/logger.js", () => ({
@@ -96,6 +112,7 @@ vi.mock("@/hooks/useRemoteConnectionForm.js", () => ({
     clearSelectedSshConfigAlias: () => {},
     currentRuntimeOptionsLoading: false,
     currentRuntimeOptionsError: "",
+    discoveryLoading: false,
   }),
 }));
 
@@ -120,10 +137,7 @@ vi.mock("@/RemoteConnectionWizardChrome.js", () => ({
 }));
 
 vi.mock("@/RemoteConnectionDialogContent.js", () => ({
-  RemoteConnectionKindStep: (props: Record<string, unknown>) => {
-    captured.kindProps.push(props);
-    return null;
-  },
+  getRecentRemoteWorkspaceHistory: () => [],
   RemoteConnectionSettingsStep: (props: Record<string, unknown>) => {
     captured.settingsProps.push(props);
     return null;
@@ -149,6 +163,8 @@ function createMinimalElement(ownerDocument: Document, tagName = "div") {
       return child;
     },
     childNodes: [] as unknown[],
+    contains: () => false,
+    focus: () => {},
     getAttribute: () => null,
     insertBefore: (child: { parentNode?: unknown }) => {
       child.parentNode = element;
@@ -158,6 +174,8 @@ function createMinimalElement(ownerDocument: Document, tagName = "div") {
     nodeType: 1,
     ownerDocument,
     parentNode: null as unknown,
+    querySelector: () => null,
+    querySelectorAll: () => [],
     removeAttribute: () => {},
     removeChild: (child: { parentNode?: unknown }) => {
       child.parentNode = null;
@@ -245,7 +263,7 @@ async function driveDialogToDirectoryStep(params: {
     );
   });
   await act(async () => {
-    (latest(captured.kindProps).onNext as () => void)();
+    (latest(captured.selectionProps).onNewConnection as (kind: string) => void)("ssh");
   });
   await act(async () => {
     (latest(captured.settingsProps).onConnect as () => void)();
@@ -266,7 +284,7 @@ describe("RemoteConnectionDialog 选目录失败收口", () => {
     });
     root = null;
     unregisterRemoteWorkspaceSession("session-1");
-    captured.kindProps.length = 0;
+    captured.selectionProps.length = 0;
     captured.settingsProps.length = 0;
     captured.directoryProps.length = 0;
     delete (globalThis as { document?: unknown }).document;
@@ -333,5 +351,28 @@ describe("RemoteConnectionDialog 选目录失败收口", () => {
     expect(captured.settingsProps.length).toBeGreaterThan(settingsRendersBeforeFailure);
     expect(latest(captured.settingsProps).loading).toBe(false);
     expect(createdTextValues).toContain("sync rejected");
+  });
+
+  it("设备管理入口直接进入表单并显示「添加并连接」，不渲染选择首屏", async () => {
+    const createdTextValues: string[] = [];
+    const container = installMinimalDom(createdTextValues);
+    root = createRoot(container);
+    await act(async () => {
+      root!.render(
+        createElement(RemoteConnectionDialog, {
+          open: true,
+          completion: "device-management",
+          onConnect: vi.fn(async () => "session-1"),
+          onSelectProject: vi.fn(async () => undefined),
+          onCancelSession: vi.fn(async () => undefined),
+        }),
+      );
+    });
+
+    // 官方 addingDevice：设备管理没有指定目标时直接落到表单，选择首屏和步骤条都不出现。
+    expect(captured.selectionProps).toHaveLength(0);
+    expect(captured.directoryProps).toHaveLength(0);
+    expect(latest(captured.settingsProps).availableKinds).toEqual(["ssh"]);
+    expect(latest(captured.settingsProps).connectLabel).toBe("remote.addAndConnect");
   });
 });

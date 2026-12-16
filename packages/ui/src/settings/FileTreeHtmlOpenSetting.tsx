@@ -1,0 +1,47 @@
+import { useState } from "react";
+import { Switch } from "@/components/ui/switch.js";
+import { toast } from "@/components/ui/toast.js";
+import { useSettings } from "@/hooks/useSettingService.js";
+import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { logger } from "@/logger.js";
+import { SettingsRow } from "@/settings/SettingsPageParts.js";
+
+/**
+ * 「单击 HTML 文件时在内置浏览器中打开」。这是本机用户的界面偏好，固定读写本机设置，
+ * 文件树单击 .html 时按同一份设置决定走内置浏览器还是源码预览（spec：docs/specs/settings-official-4.2-parity.md）。
+ */
+export function FileTreeHtmlOpenSetting() {
+  const { intl } = useZCodeIntl();
+  const { settings, update } = useSettings();
+  const [saving, setSaving] = useState(false);
+  const label = intl.formatMessage({ id: "settings.browser.htmlClickOpensBrowser" });
+
+  const handleChange = async (enabled: boolean) => {
+    setSaving(true);
+    try {
+      await update({ fileTreeHtmlClickOpensBrowser: enabled });
+    } catch (error) {
+      logger.warn("[settings] 更新 HTML 文件打开方式失败", { error: String(error) });
+      toast(intl.formatMessage({ id: "settings.browser.htmlClickOpensBrowserSaveError" }));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <SettingsRow
+      label={label}
+      description={intl.formatMessage({
+        id: "settings.browser.htmlClickOpensBrowserDescription",
+      })}
+      control={
+        <Switch
+          aria-label={label}
+          checked={settings?.fileTreeHtmlClickOpensBrowser === true}
+          disabled={saving || !settings}
+          onCheckedChange={(checked) => void handleChange(checked)}
+        />
+      }
+    />
+  );
+}

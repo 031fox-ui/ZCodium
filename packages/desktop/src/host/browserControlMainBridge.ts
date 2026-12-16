@@ -1,11 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { HostResponseTypes } from "@zcode/shared";
+import {
+  BROWSER_DEFAULT_BROWSER_NAME_METADATA_KEY,
+  BROWSER_USE_DEFAULT_BROWSER_NAMES,
+  HostResponseTypes,
+} from "@zcode/shared";
 import type {
   BrowserBackendDescriptor,
   BrowserClientMode,
   BrowserCommand,
   BrowserCommandResult,
   BrowserRecordingArtifact,
+  BrowserUseDefaultBrowser,
 } from "@zcode/shared";
 
 /**
@@ -114,6 +119,10 @@ export interface BrowserControlMainBridge {
 }
 
 export function createBrowserControlMainBridge(deps: {
+  /** Main 推送的 Chrome 扩展 backend 快照；它们与 IAB 并列出现在 discovery 里。 */
+  getExtensionBackends?: () => BrowserBackendDescriptor[];
+  /** 本机设置「默认浏览器」；每次 discovery 现读，不缓存。 */
+  getDefaultBrowser?: () => Promise<BrowserUseDefaultBrowser | undefined>;
   postToMain: (message: BrowserExecuteRequestMessage) => void;
   timeoutMs?: number;
   materializeRecording?(input: {
@@ -127,6 +136,7 @@ export function createBrowserControlMainBridge(deps: {
 }): BrowserControlMainBridge {
   const pending = new Map<string, PendingEntry>();
   const timeoutMs = deps.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  // IAB 资源身份固定属于 Host；扩展资源身份由 Main 下发，桥只做快照与转发。
   const browserId = `iab:${randomUUID()}`;
   const browserGeneration = Date.now();
   const deletePendingIfCurrent = (requestId: string, entry: PendingEntry): boolean => {
@@ -168,7 +178,15 @@ export function createBrowserControlMainBridge(deps: {
 
   return {
     async list(): Promise<BrowserBackendDescriptor[]> {
-      return [descriptor];
+      const extensions = deps.getExtensionBackends?.() ?? [];
+      const browsers = [descriptor, ...extensions];
+      const defaultBrowser = await deps.getDefaultBrowser?.();
+      if (!defaultBrowser || defaultBrowser === "iab") return browsers;
+      const browserName = BROWSER_USE_DEFAULT_BROWSER_NAMES[defaultBrowser];
+      return browsers.map((browser) => ({
+        ...browser,
+        metadata: { ...browser.metadata, [BROWSER_DEFAULT_BROWSER_NAME_METADATA_KEY]: browserName },
+      }));
     },
 
     async execute({
@@ -185,7 +203,12 @@ export function createBrowserControlMainBridge(deps: {
       sessionContext = "live",
       command,
     }): Promise<BrowserCommandResult> {
-      if (requestedBrowserId && requestedBrowserId !== browserId) {
+      // Chrome 扩展 backend 不依赖 IAB 窗口身份：按 browserId 命中扩展快照即转发，
+      // 代次有效性由 Main 的 ownsBrowserId 判断，这里不重复做过期裁决。
+      const extension = requestedBrowserId
+        ? deps.getExtensionBackends?.().find((candidate) => candidate.id === requestedBrowserId)
+        : undefined;
+      if (requestedBrowserId && !extension && requestedBrowserId !== browserId) {
         return {
           ok: false,
           error: {
@@ -196,6 +219,7 @@ export function createBrowserControlMainBridge(deps: {
         };
       }
       if (
+        !extension &&
         requestedBrowserGeneration !== undefined &&
         requestedBrowserGeneration !== browserGeneration
       ) {
@@ -208,6 +232,10 @@ export function createBrowserControlMainBridge(deps: {
           elapsedMs: 0,
         };
       }
+      const currentBrowserId = extension ? extension.id : browserId;
+      const currentBrowserGeneration = extension
+        ? requestedBrowserGeneration ?? extension.generation
+        : browserGeneration;
       const requestId = inputRequestId ?? randomUUID();
       if (pending.has(requestId)) {
         // requestId 是结果与 Promise 的 correlation key。覆盖同 key entry
@@ -247,8 +275,8 @@ export function createBrowserControlMainBridge(deps: {
             deps.postToMain({
               type: HostResponseTypes.BrowserExecuteRequest,
               requestId: cancelRequestId,
-              browserId,
-              browserGeneration,
+              browserId: currentBrowserId,
+              browserGeneration: currentBrowserGeneration,
               sessionId,
               turnId,
               workspaceKey,
@@ -289,8 +317,8 @@ export function createBrowserControlMainBridge(deps: {
           deps.postToMain({
             type: HostResponseTypes.BrowserExecuteRequest,
             requestId,
-            browserId,
-            browserGeneration,
+            browserId: currentBrowserId,
+            browserGeneration: currentBrowserGeneration,
             sessionId,
             turnId,
             workspaceKey,

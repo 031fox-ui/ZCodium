@@ -9,7 +9,7 @@ import {
 } from "../RemoteConnectionProgress.js";
 
 const captured = vi.hoisted(() => ({
-  kind: null as { onNext: () => void } | null,
+  selection: null as { onNewConnection: (kind: string) => void } | null,
   settings: null as { onConnect: () => void } | null,
   header: null as { onMinimize?: () => void } | null,
   directory: null as { onSelect: (path: string) => void } | null,
@@ -28,6 +28,14 @@ vi.mock("@/hooks/useCancelPendingRemoteConnection.js", () => ({
 }));
 vi.mock("@/hooks/useRemoteConnectionLogs.js", () => ({
   useRemoteConnectionLogs: () => ({ connectionLogs: captured.logs, resetConnectionLogs() {} }),
+}));
+vi.mock("@/hooks/useSourceServerManagementSnapshot.js", () => ({
+  useSourceServerManagementSnapshot: () => ({
+    snapshot: null,
+    ready: false,
+    applySnapshot() {},
+    refresh() {},
+  }),
 }));
 vi.mock("@/hooks/useWorkspaceServices.js", () => ({ useBaseWorkspaceServices: () => ({}) }));
 vi.mock("@/hooks/useRemoteConnectionForm.js", () => ({
@@ -49,7 +57,37 @@ vi.mock("@/hooks/useRemoteConnectionForm.js", () => ({
     serverName: "",
     serverToken: "",
     serverWorkspacePath: "",
+    sshConfigAliases: [],
+    sshConfigAliasesLoading: false,
+    sshConfigAliasesError: "",
+    selectedSshConfigAlias: null,
+    dockerAvailable: null,
+    wslDistros: [],
+    dockerContainers: [],
     availableKinds: ["ssh"],
+    setKind() {},
+    setHost() {},
+    setPort() {},
+    setUsername() {},
+    setSshAuthMethod() {},
+    setAssetInstallMode() {},
+    setPassword() {},
+    setPrivateKeyPath() {},
+    setPrivateKeyPassphrase() {},
+    setWslDistro() {},
+    setWslUser() {},
+    setDockerContainer() {},
+    setManualDockerContainer() {},
+    setServerUrl() {},
+    setServerName() {},
+    setServerToken() {},
+    setServerWorkspacePath() {},
+    refreshDockerContainers() {},
+    applySshConfigAlias() {},
+    clearSelectedSshConfigAlias() {},
+    currentRuntimeOptionsLoading: false,
+    currentRuntimeOptionsError: "",
+    discoveryLoading: false,
   }),
 }));
 vi.mock("@/components/ui/button.js", () => ({
@@ -69,11 +107,14 @@ vi.mock("@/RemoteConnectionWizardChrome.js", () => ({
     return null;
   },
 }));
-vi.mock("@/RemoteConnectionDialogContent.js", () => ({
-  RemoteConnectionKindStep: (props: typeof captured.kind) => {
-    captured.kind = props;
+vi.mock("@/remote-connection/RemoteConnectionSelection.js", () => ({
+  RemoteConnectionSelection: (props: typeof captured.selection) => {
+    captured.selection = props;
     return null;
   },
+}));
+vi.mock("@/RemoteConnectionDialogContent.js", () => ({
+  getRecentRemoteWorkspaceHistory: () => [],
   RemoteConnectionSettingsStep: (props: typeof captured.settings) => {
     captured.settings = props;
     return null;
@@ -222,7 +263,7 @@ async function mount(
 
 describe("SSHDialog 原 owner → 共享进度适配", () => {
   afterEach(() => {
-    captured.kind = null;
+    captured.selection = null;
     captured.settings = null;
     captured.header = null;
     captured.directory = null;
@@ -236,7 +277,7 @@ describe("SSHDialog 原 owner → 共享进度适配", () => {
     try {
       expect(view.getProgress()).toBeNull();
       await act(async () => {
-        captured.kind?.onNext();
+        captured.selection?.onNewConnection("ssh");
       });
       await act(async () => {
         captured.settings?.onConnect();
@@ -284,7 +325,7 @@ describe("SSHDialog 原 owner → 共享进度适配", () => {
     const view = await mount(onConnect);
     try {
       await act(async () => {
-        captured.kind?.onNext();
+        captured.selection?.onNewConnection("ssh");
       });
       await act(async () => {
         captured.settings?.onConnect();
@@ -309,7 +350,7 @@ describe("SSHDialog 原 owner → 共享进度适配", () => {
     const view = await mount(onConnect);
     try {
       await act(async () => {
-        captured.kind?.onNext();
+        captured.selection?.onNewConnection("ssh");
       });
       await act(async () => {
         captured.settings?.onConnect();

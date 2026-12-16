@@ -16,6 +16,17 @@ export interface ControlledViewWebContents {
    * 由 browserGuestManager wire 到 `guest.executeJavaScript(script, true)`（userGesture=true，与 element-picker 一致）。
    */
   executeJavaScript(script: string): Promise<unknown>;
+  /**
+   * 宿主合成按键事件的可选入口。ZCodium 当前键盘路径统一走 CDP
+   * `Input.dispatchKeyEvent`，保留该字段仅为兼容官方扩展视图的接口形状。
+   */
+  sendInputEvent?(event: ControlledViewKeyInputEvent): void;
+}
+
+export interface ControlledViewKeyInputEvent {
+  type: "keyDown" | "keyUp" | "char";
+  keyCode: string;
+  modifiers?: Array<"alt" | "control" | "meta" | "shift">;
 }
 
 export interface ControlledViewCdp {
@@ -44,6 +55,11 @@ export interface ControlledView {
     base64Png: string,
     target: { height: number; width: number },
   ) => Promise<string | undefined> | string | undefined;
+  /**
+   * 标记按键事件由宿主经 CDP 派发（官方 Chrome 扩展视图为 true）。
+   * executor 只读该标记，不改变统一按键实现。
+   */
+  dispatchKeysViaCdp?: boolean;
 }
 
 export interface BrowserPoint {

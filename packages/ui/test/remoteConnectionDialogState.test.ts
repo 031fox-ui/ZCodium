@@ -9,7 +9,7 @@ import {
 } from "@/lib/remoteConnectionDialogState.js";
 
 const baseSnapshot: RemoteConnectionDialogSnapshot = {
-  currentStep: "kind",
+  currentStep: "device",
   loading: false,
   connectedSessionId: null,
 };
@@ -42,14 +42,14 @@ describe("remoteConnectionDialogState", () => {
   it("resets idle flow when opened again", () => {
     const snapshot: RemoteConnectionDialogSnapshot = {
       ...baseSnapshot,
-      currentStep: "kind",
+      currentStep: "device",
       loading: false,
       connectedSessionId: null,
     };
 
     expect(isRemoteConnectionFlowActive(snapshot)).toBe(false);
     expect(shouldResetRemoteConnectionOnOpen(snapshot)).toBe(true);
-    expect(getRemoteConnectionDialogResumeStep(snapshot)).toBe("kind");
+    expect(getRemoteConnectionDialogResumeStep(snapshot)).toBe("device");
   });
 
   it("keeps failed connecting step so users can see the failure context", () => {

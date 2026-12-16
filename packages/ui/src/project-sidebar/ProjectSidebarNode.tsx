@@ -13,6 +13,7 @@ import { ProjectNode } from "@/project-sidebar/ProjectNode.js";
 import type { ProjectNodeProps } from "@/project-sidebar/ProjectNodeContent.js";
 import { projectSourceServerId } from "@/project-sidebar/view.js";
 import { useTabStoreApi } from "@/store/TabStoreProvider.js";
+import { useZCodeStoreWithDefault } from "@/store/StoreProvider.js";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { setPendingSettingsSectionIntent } from "@/lib/settingsNavigation.js";
@@ -74,10 +75,16 @@ export const ProjectSidebarNode = memo(
     const tabStore = useTabStoreApi();
     const msg = (id: string) => intl.formatMessage({ id: `project.${id}` });
     const sourceServerId = projectSourceServerId(project);
+    // 本机偏好只控制桌面行内标签，手机与完整身份详情仍保留设备名。
+    const hideDeviceName = useZCodeStoreWithDefault(
+      (state) => Boolean(isDesktop) && state.hideProjectDeviceNames,
+      false,
+    );
     const { refresh, availability } = display;
     return (
       <ProjectNode
         {...display}
+        hideDeviceName={hideDeviceName}
         project={project}
         remoteHost={remoteHost}
         onOpenDeviceSettings={

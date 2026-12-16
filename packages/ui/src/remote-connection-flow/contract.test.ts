@@ -24,7 +24,7 @@ function input(
 describe("ZUP10 既有连接 owner 的薄进度投影", () => {
   it("空闲不建立展示；真实请求可在收起时保留，重置后清空", () => {
     const idle = input({
-      currentStep: "kind",
+      currentStep: "device",
       loading: false,
       connectingRequestId: null,
       pendingRemoteTarget: null,

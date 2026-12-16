@@ -3,7 +3,7 @@ import {
   createBrowserControlMainBridge,
   type BrowserExecuteRequestMessage,
 } from "../src/host/browserControlMainBridge.js";
-import type { BrowserCommand, BrowserCommandResult } from "@zcode/contracts";
+import type { BrowserBackendDescriptor, BrowserCommand, BrowserCommandResult } from "@zcode/contracts";
 
 const NAV: BrowserCommand = { method: "navigate", url: "https://example.com" };
 
@@ -50,6 +50,52 @@ describe("browserControlMainBridge", () => {
       elapsedMs: 5,
     };
     bridge.handleResult({ requestId, result });
+    await expect(promise).resolves.toMatchObject({ ok: true });
+    bridge.dispose();
+  });
+
+  it("merges Chrome extension backends and tags the user default browser", async () => {
+    const extension: BrowserBackendDescriptor = {
+      id: "extension:chrome:abc",
+      generation: 42,
+      type: "extension",
+      name: "Google Chrome",
+      capabilities: {},
+      metadata: { provider: "zcode-chrome-extension", browserName: "Google Chrome" },
+    };
+    const posted: BrowserExecuteRequestMessage[] = [];
+    const bridge = createBrowserControlMainBridge({
+      getExtensionBackends: () => [extension],
+      getDefaultBrowser: async () => "chrome",
+      postToMain: (m) => posted.push(m),
+    });
+
+    const [iab, extensionDescriptor] = await bridge.list();
+    expect(iab.type).toBe("iab");
+    expect(extensionDescriptor).toMatchObject({
+      id: extension.id,
+      type: "extension",
+      metadata: { defaultBrowserName: "Google Chrome" },
+    });
+
+    const promise = bridge.execute({
+      browserId: extension.id,
+      // 扩展代次由 Main 校验，Host 不重复做过期裁决，必须原样转发。
+      browserGeneration: extension.generation + 1,
+      sessionId: "s1",
+      workspaceKey: "/workspace",
+      workspacePath: "/workspace",
+      command: NAV,
+    });
+    expect(posted[0]).toMatchObject({
+      browserId: extension.id,
+      browserGeneration: extension.generation + 1,
+      command: NAV,
+    });
+    bridge.handleResult({
+      requestId: posted[0]!.requestId,
+      result: { ok: true, elapsedMs: 1 },
+    });
     await expect(promise).resolves.toMatchObject({ ok: true });
     bridge.dispose();
   });

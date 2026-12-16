@@ -2,10 +2,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   createUuid,
+  DEFAULT_REMOTE_ASSET_INSTALL_MODE,
   SOURCE_SERVER_INSTALL_REQUIRED_ERROR_CODE,
+  type ConnectionProfile,
   type RemoteConnectionContext,
   type RemoteTarget,
   type RemoteWorkspaceSessionEntry,
+  type SSHConfigAliasOption,
 } from "@zcode/shared";
 import {
   TID_SSH_CONNECT_TRIGGER,
@@ -13,6 +16,7 @@ import {
   TID_SSH_ERROR,
   TID_SSH_SUCCESS,
 } from "@zcode/shared";
+import type { ISourceServerManagementService } from "@zcode/services";
 import { AlertTriangleIcon } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogHeader } from "@/components/ui/dialog.js";
@@ -20,10 +24,14 @@ import { useCancelPendingRemoteConnection } from "@/hooks/useCancelPendingRemote
 import { useConfirmDialog } from "@/hooks/useConfirmDialog.js";
 import { useRemoteConnectionForm } from "@/hooks/useRemoteConnectionForm.js";
 import { useRemoteConnectionLogs } from "@/hooks/useRemoteConnectionLogs.js";
+import { useSourceServerManagementSnapshot } from "@/hooks/useSourceServerManagementSnapshot.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { getErrorMessage } from "@/lib/errorMessage.js";
 import {
   buildRemoteTarget,
+  buildRemoteTargetFromProfile,
+  collectRemoteFormFieldErrors,
+  formatRemoteDraftPreview,
   getRemoteWizardStepCopy,
   withDefaultRemoteResourcePackages,
 } from "@/lib/remoteConnectionWizard.js";
@@ -37,19 +45,20 @@ import { logger } from "@/logger.js";
 import {
   RemoteConnectionConnectingStep,
   RemoteConnectionDirectoryStep,
-  RemoteConnectionKindStep,
   RemoteConnectionSettingsStep,
+  getRecentRemoteWorkspaceHistory,
 } from "@/RemoteConnectionDialogContent.js";
 import {
   RemoteConnectionWizardHeader,
-  RemoteConnectionWizardSidebar,
   type RemoteWizardStep,
 } from "@/RemoteConnectionWizardChrome.js";
+import { RemoteConnectionSelection } from "@/remote-connection/RemoteConnectionSelection.js";
 import { useRemoteWorkspaceSessionStore } from "@/store/remoteWorkspaceSessionStore.js";
 import { useBaseWorkspaceServices } from "@/hooks/useWorkspaceServices.js";
 import type { VariantProps } from "class-variance-authority";
 import { buildRemoteConnectionProgress } from "@/remote-connection-flow/index.js";
 import { usePublishRemoteConnectionProgress } from "@/remote-connection-flow/ui/RemoteConnectionProgress.js";
+import type { AppSettingsConversationWorkspaceMap } from "@/remote/remoteWorkspaceProjection.js";
 
 interface RemoteConnectionDialogProps {
   onConnect: (
@@ -73,6 +82,10 @@ interface RemoteConnectionDialogProps {
   onFlowRequestIdChange?: (requestId: string | null) => void;
   preferredKind?: RemoteTarget["kind"];
   preferredWslDistro?: string;
+  /** 从设置 › 远程设备进入时为设备管理入口：不显示步骤条，表单可切换连接类型并返回即关闭。 */
+  completion?: "device-management";
+  sourceManagement?: ISourceServerManagementService;
+  remoteConversationWorkspaceBySourceServerId?: AppSettingsConversationWorkspaceMap;
 }
 
 export function RemoteConnectionDialog({
@@ -93,22 +106,37 @@ export function RemoteConnectionDialog({
   onFlowRequestIdChange,
   preferredKind,
   preferredWslDistro,
+  completion,
+  sourceManagement,
+  remoteConversationWorkspaceBySourceServerId,
 }: RemoteConnectionDialogProps) {
   const { intl } = useZCodeIntl();
   const confirmDialog = useConfirmDialog();
   const cancelPendingRemoteConnection = useCancelPendingRemoteConnection();
+  const deviceManagement = completion === "device-management";
+  const initialStepForOpen = useCallback((): RemoteWizardStep => {
+    // 官方 addingDevice：设备管理入口没有指定目标时直接进默认 SSH 表单，不展示设备选择首屏。
+    return preferredKind || deviceManagement ? "settings" : "device";
+  }, [deviceManagement, preferredKind]);
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [validationMessage, setValidationMessage] = useState("");
-  const [currentStep, setCurrentStep] = useState<RemoteWizardStep>("kind");
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  const [currentStep, setCurrentStep] = useState<RemoteWizardStep>(initialStepForOpen);
   const [connectedSessionId, setConnectedSessionId] = useState<string | null>(null);
   const [connectingRequestId, setConnectingRequestId] = useState<string | null>(null);
   const [pendingRemoteTarget, setPendingRemoteTarget] = useState<RemoteTarget | null>(null);
   const [selectingDirectory, setSelectingDirectory] = useState(false);
+  const [activeProfileName, setActiveProfileName] = useState<string | undefined>(undefined);
+  const [directoryPath, setDirectoryPath] = useState("");
   const selectingDirectoryRef = useRef(false);
+  const screenRef = useRef<HTMLDivElement>(null);
   const { connectionLogs, resetConnectionLogs } = useRemoteConnectionLogs(connectingRequestId);
   const open = controlledOpen ?? uncontrolledOpen;
+  const { snapshot, refresh: refreshSnapshot } = useSourceServerManagementSnapshot(
+    sourceManagement,
+    { enabled: open },
+  );
   const {
     kind,
     host,
@@ -157,15 +185,35 @@ export function RemoteConnectionDialog({
     clearSelectedSshConfigAlias,
     currentRuntimeOptionsLoading,
     currentRuntimeOptionsError,
+    discoveryLoading,
   } = useRemoteConnectionForm({
     open,
     isWindowsDesktop,
     preferredKind,
     preferredWslDistro,
+    // 选择首屏需要一次发现全部类型候选；设备管理表单只发现当前类型，切换类型后再发现。
+    discoverAll: !deviceManagement,
   });
   const directoryBrowserServices = useRemoteWorkspaceSessionStore((state) =>
     connectedSessionId ? (state.sessionsById[connectedSessionId]?.services ?? null) : null,
   );
+  const progressSourceServerId = useRemoteWorkspaceSessionStore((state) =>
+    connectedSessionId ? state.sessionsById[connectedSessionId]?.sourceServerId : undefined,
+  );
+  const recognizedServer = progressSourceServerId
+    ? snapshot?.servers.find((server) => server.sourceServerId === progressSourceServerId)
+    : undefined;
+  const recognizedDeviceName = recognizedServer?.displayName;
+  const recognizedDeviceVersion = recognizedServer?.lastSeenVersion;
+  const recentRemoteDirectories = useMemo(() => {
+    if (!progressSourceServerId || !snapshot) return [];
+    return getRecentRemoteWorkspaceHistory(
+      snapshot.workspaceHistory.filter((entry) => entry.sourceServerId === progressSourceServerId),
+      remoteConversationWorkspaceBySourceServerId,
+    )
+      .slice(0, 6)
+      .map((entry) => ({ path: entry.workspacePath }));
+  }, [progressSourceServerId, snapshot, remoteConversationWorkspaceBySourceServerId]);
   const baseServices = useBaseWorkspaceServices();
   const flowSnapshot = useMemo(
     () => ({
@@ -180,6 +228,15 @@ export function RemoteConnectionDialog({
   useEffect(() => {
     onFlowActiveChange?.(flowActive);
   }, [flowActive, onFlowActiveChange]);
+
+  // 打开后焦点跟随新屏移动；已聚焦在屏内时不抢焦点。
+  useEffect(() => {
+    if (!open) return;
+    if (screenRef.current?.contains(document.activeElement)) return;
+    screenRef.current
+      ?.querySelector<HTMLElement>('input:not(:disabled), button:not(:disabled), [tabindex="0"]')
+      ?.focus();
+  }, [open, currentStep]);
 
   const updateConnectingRequestId = useCallback(
     (requestId: string | null) => {
@@ -198,7 +255,25 @@ export function RemoteConnectionDialog({
 
   const resetFeedback = () => {
     setError("");
-    setValidationMessage("");
+    setValidationAttempt(0);
+  };
+
+  const resetDraftFields = () => {
+    setHost("");
+    setPort("");
+    setUsername("");
+    setPassword("");
+    setPrivateKeyPath("");
+    setPrivateKeyPassphrase("");
+    setWslDistro("");
+    setWslUser("");
+    setDockerContainer("");
+    setManualDockerContainer("");
+    setServerUrl("");
+    setServerName("");
+    setServerToken("");
+    setServerWorkspacePath("");
+    clearSelectedSshConfigAlias();
   };
 
   const resetDirectorySelectionState = useCallback(() => {
@@ -233,9 +308,11 @@ export function RemoteConnectionDialog({
       setLoading(false);
       resetDirectorySelectionState();
       resetConnectionLogs();
-      setCurrentStep("kind");
+      setCurrentStep(initialStepForOpen());
       setConnectedSessionId(null);
       setPendingRemoteTarget(null);
+      setActiveProfileName(undefined);
+      setDirectoryPath("");
       updateConnectingRequestId(null);
       applyOpenState(false);
     },
@@ -245,6 +322,7 @@ export function RemoteConnectionDialog({
       connectingRequestId,
       currentStep,
       handleCancelSession,
+      initialStepForOpen,
       loading,
       resetDirectorySelectionState,
       updateConnectingRequestId,
@@ -290,9 +368,6 @@ export function RemoteConnectionDialog({
   progressActionsRef.current = { resume: () => applyOpenState(true), cancel: handleCloseRequest };
   const resumeProgress = useCallback(() => progressActionsRef.current.resume(), []);
   const cancelProgress = useCallback(() => progressActionsRef.current.cancel(), []);
-  const progressSourceServerId = useRemoteWorkspaceSessionStore((state) =>
-    connectedSessionId ? state.sessionsById[connectedSessionId]?.sourceServerId : undefined,
-  );
   const connectionProgress = useMemo(
     () =>
       buildRemoteConnectionProgress({
@@ -374,6 +449,7 @@ export function RemoteConnectionDialog({
       setConnectedSessionId(sessionId);
       setCurrentStep(completionState.step);
       applyOpenState(completionState.open);
+      refreshSnapshot();
     } catch (connectError) {
       const completionState = getRemoteConnectionCompletionDialogState("error");
       const errorMessage = getErrorMessage(connectError);
@@ -385,6 +461,29 @@ export function RemoteConnectionDialog({
     }
   };
 
+  const formSnapshot = {
+    kind,
+    host,
+    port,
+    username,
+    sshAuthMethod,
+    assetInstallMode,
+    selectedSshConfigAlias,
+    password,
+    privateKeyPath,
+    privateKeyPassphrase,
+    wslDistro,
+    wslUser,
+    dockerContainer,
+    manualDockerContainer,
+    serverUrl,
+    serverName,
+    serverToken,
+    serverWorkspacePath,
+  };
+  const liveFieldErrors =
+    validationAttempt > 0 ? collectRemoteFormFieldErrors(intl, formSnapshot) : [];
+
   const handleConnect = async () => {
     if (loading) {
       // React 还没来得及把按钮置 disabled 时，快速重复点击会启动多个 SSH host process。
@@ -392,30 +491,16 @@ export function RemoteConnectionDialog({
       return;
     }
 
-    const { target: nextTarget, errorMessage } = buildRemoteTarget(intl, {
-      kind,
-      host,
-      port,
-      username,
-      sshAuthMethod,
-      assetInstallMode,
-      password,
-      privateKeyPath,
-      privateKeyPassphrase,
-      selectedSshConfigAlias,
-      wslDistro,
-      wslUser,
-      dockerContainer,
-      manualDockerContainer,
-      serverUrl,
-      serverName,
-      serverToken,
-      serverWorkspacePath,
-    });
-    if (!nextTarget) {
+    const errors = collectRemoteFormFieldErrors(intl, formSnapshot);
+    if (errors.length > 0) {
       // 必填项缺失属于表单校验，不应该和真实连接失败共用 destructive 错误样式。
-      // 这里单独落到 settings 步骤内的 warning 提示，用户能更快理解是“缺少输入”而不是“连接出错”。
-      setValidationMessage(errorMessage ?? "Connection failed");
+      // 提交时递增消息内联错误，并把焦点移到第一个出错字段。
+      setValidationAttempt((attempt) => attempt + 1);
+      return;
+    }
+
+    const { target: nextTarget } = buildRemoteTarget(intl, formSnapshot);
+    if (!nextTarget) {
       return;
     }
 
@@ -464,9 +549,11 @@ export function RemoteConnectionDialog({
       try {
         await onSelectProject(connectedSessionId, path, localWorkspacePath);
         resetConnectionLogs();
-        setCurrentStep("kind");
+        setCurrentStep(initialStepForOpen());
         setConnectedSessionId(null);
         setPendingRemoteTarget(null);
+        setActiveProfileName(undefined);
+        setDirectoryPath("");
         updateConnectingRequestId(null);
         applyOpenState(false);
       } catch (selectionError) {
@@ -489,6 +576,7 @@ export function RemoteConnectionDialog({
     },
     [
       connectedSessionId,
+      initialStepForOpen,
       localWorkspacePath,
       onSelectProject,
       resetDirectorySelectionState,
@@ -496,13 +584,20 @@ export function RemoteConnectionDialog({
     ],
   );
 
+  const openDialogAtInitialState = () => {
+    resetFeedback();
+    resetConnectionLogs();
+    setCurrentStep(initialStepForOpen());
+    setPendingRemoteTarget(null);
+    setActiveProfileName(undefined);
+    setDirectoryPath("");
+    updateConnectingRequestId(null);
+  };
+
   const handleOpenChange = (nextOpen: boolean) => {
     if (nextOpen) {
       if (shouldResetRemoteConnectionOnOpen(flowSnapshot)) {
-        resetFeedback();
-        resetConnectionLogs();
-        setCurrentStep("kind");
-        setPendingRemoteTarget(null);
+        openDialogAtInitialState();
       }
       applyOpenState(true);
       return;
@@ -511,7 +606,71 @@ export function RemoteConnectionDialog({
     void handleCloseRequest();
   };
 
-  const stepCopy = getRemoteWizardStepCopy(intl, currentStep, kind);
+  const handleSelectProfile = (profile: ConnectionProfile, path?: string) => {
+    resetFeedback();
+    setDirectoryPath(path ?? "");
+    setActiveProfileName(profile.displayName ?? profile.transport);
+    void startRemoteConnection(buildRemoteTargetFromProfile(profile));
+  };
+
+  const handleSelectAlias = (alias: SSHConfigAliasOption) => {
+    resetFeedback();
+    setKind("ssh");
+    applySshConfigAlias(alias);
+    setActiveProfileName(alias.alias);
+    const target: RemoteTarget = {
+      kind: "ssh",
+      host: alias.host?.trim() || alias.alias,
+      username: alias.username?.trim() ?? "",
+      port: alias.port,
+      sshConfigAlias: alias.alias,
+      privateKeyPath: alias.privateKeyPath,
+      assetInstallMode: DEFAULT_REMOTE_ASSET_INSTALL_MODE,
+    };
+    // 别名缺少用户名或认证材料时回到表单补全，避免直接用不完整目标发起部署。
+    if (!target.username || !target.privateKeyPath) {
+      setCurrentStep("settings");
+      return;
+    }
+    void startRemoteConnection(target);
+  };
+
+  const handleSelectTarget = (target: RemoteTarget) => {
+    resetFeedback();
+    setKind(target.kind);
+    if (target.kind === "wsl") setWslDistro(target.distro ?? "");
+    if (target.kind === "docker") setDockerContainer(target.container);
+    setActiveProfileName(undefined);
+    void startRemoteConnection(target);
+  };
+
+  const handleNewConnection = (nextKind: RemoteTarget["kind"]) => {
+    resetFeedback();
+    resetDraftFields();
+    setActiveProfileName(undefined);
+    setDirectoryPath("");
+    setKind(nextKind);
+    setCurrentStep("settings");
+  };
+
+  const handleKindChange = (nextKind: RemoteTarget["kind"]) => {
+    if (nextKind === kind) return;
+    resetFeedback();
+    setPendingRemoteTarget(null);
+    setActiveProfileName(undefined);
+    setKind(nextKind);
+  };
+
+  const stepCopy = getRemoteWizardStepCopy(intl, currentStep, kind, {
+    deviceName: recognizedDeviceName,
+    lineName: activeProfileName,
+    connectionReady: Boolean(connectedSessionId),
+    hasError: Boolean(error && currentStep === "connecting"),
+  });
+  const settingsPreview =
+    currentStep === "settings"
+      ? { kind, target: formatRemoteDraftPreview(formSnapshot) }
+      : undefined;
 
   return (
     <>
@@ -522,10 +681,7 @@ export function RemoteConnectionDialog({
           size={triggerSize}
           onClick={() => {
             if (shouldResetRemoteConnectionOnOpen(flowSnapshot)) {
-              resetFeedback();
-              resetConnectionLogs();
-              setCurrentStep("kind");
-              setPendingRemoteTarget(null);
+              openDialogAtInitialState();
             }
             applyOpenState(true);
           }}
@@ -538,19 +694,17 @@ export function RemoteConnectionDialog({
       <Dialog open={open} onOpenChange={handleOpenChange}>
         <DialogContent
           showCloseButton={false}
-          className="h-[calc(100dvh-1rem)] max-h-168 w-[calc(100vw-1rem)] max-w-4xl overflow-hidden rounded-2xl p-0 md:h-[calc(100vh-6rem)]"
+          className="top-[10vh] flex max-h-[calc(90dvh-1rem)] w-[calc(100vw-2rem)] max-w-2xl translate-y-0 flex-col overflow-hidden rounded-2xl p-0"
         >
-          <div
-            data-testid={TID_SSH_DIALOG}
-            className="flex h-full min-h-0 flex-col overflow-hidden md:flex-row"
-          >
-            <RemoteConnectionWizardSidebar currentStep={currentStep} />
-
+          <div data-testid={TID_SSH_DIALOG} className="flex min-h-0 flex-col overflow-hidden">
             <div className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden p-4 sm:gap-4 sm:p-6">
               <DialogHeader className="space-y-2">
                 <RemoteConnectionWizardHeader
+                  currentStep={currentStep}
+                  deviceManagement={deviceManagement}
                   title={stepCopy.title}
                   description={stepCopy.description}
+                  settingsPreview={settingsPreview}
                   onMinimize={
                     flowActive
                       ? () => {
@@ -570,32 +724,40 @@ export function RemoteConnectionDialog({
               {error && currentStep !== "connecting" ? (
                 <div
                   data-testid={TID_SSH_ERROR}
-                  // 远程连接的错误提示以前直接拼接颜色 token，和全局状态反馈样式不一致。
-                  // 这里统一改成 destructive 语义色对，避免 SSH/Docker 两种模式出现不同的错误视觉。
-                  className="flex items-start gap-3 rounded-xl bg-destructive px-4 py-3 text-ui-base text-destructive-foreground"
+                  // 统一改成 destructive 语义色对，避免 SSH/Docker 两种模式出现不同的错误视觉。
+                  className="flex items-start gap-3 rounded-md bg-destructive-surface px-3 py-3 text-ui-sm text-destructive-surface-foreground"
                 >
                   <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
                   {error}
                 </div>
               ) : null}
 
-              <div className="w-full min-h-0 flex-1">
-                {currentStep === "kind" ? (
-                  <RemoteConnectionKindStep
-                    kind={kind}
+              <div ref={screenRef} className="flex w-full min-h-0 flex-col">
+                {currentStep === "device" ? (
+                  <RemoteConnectionSelection
+                    snapshot={snapshot}
+                    aliases={sshConfigAliases}
+                    distros={wslDistros}
+                    containers={dockerContainers}
                     availableKinds={availableKinds}
-                    onKindChange={setKind}
-                    onCancel={() => closeDialog()}
-                    onNext={() => {
-                      resetFeedback();
-                      setCurrentStep("settings");
-                    }}
+                    dockerAvailable={dockerAvailable}
+                    loading={discoveryLoading}
+                    discoveryError={sshConfigAliasesError || currentRuntimeOptionsError}
+                    remoteConversationWorkspaceBySourceServerId={
+                      remoteConversationWorkspaceBySourceServerId ?? {}
+                    }
+                    onSelectProfile={handleSelectProfile}
+                    onSelectAlias={handleSelectAlias}
+                    onSelectTarget={handleSelectTarget}
+                    onNewConnection={handleNewConnection}
                   />
                 ) : null}
 
                 {currentStep === "settings" ? (
                   <RemoteConnectionSettingsStep
                     kind={kind}
+                    availableKinds={deviceManagement ? availableKinds : undefined}
+                    onKindChange={deviceManagement ? handleKindChange : undefined}
                     host={host}
                     port={port}
                     username={username}
@@ -622,11 +784,21 @@ export function RemoteConnectionDialog({
                     currentRuntimeOptionsLoading={currentRuntimeOptionsLoading}
                     currentRuntimeOptionsError={currentRuntimeOptionsError}
                     remoteWorkspaceSessions={remoteWorkspaceSessions}
-                    validationMessage={validationMessage}
+                    fieldErrors={liveFieldErrors}
+                    validationAttempt={validationAttempt}
+                    connectLabel={
+                      deviceManagement
+                        ? intl.formatMessage({ id: "remote.addAndConnect" })
+                        : undefined
+                    }
                     loading={loading}
                     onBack={() => {
+                      if (deviceManagement) {
+                        void handleCloseRequest();
+                        return;
+                      }
                       resetFeedback();
-                      setCurrentStep("kind");
+                      setCurrentStep("device");
                     }}
                     onHostChange={setHost}
                     onPortChange={setPort}
@@ -682,20 +854,26 @@ export function RemoteConnectionDialog({
                 ) : null}
 
                 {currentStep === "directory" ? (
-                  <div data-testid={TID_SSH_SUCCESS} className="h-full">
+                  <div data-testid={TID_SSH_SUCCESS} className="flex min-h-0 flex-col">
                     <RemoteConnectionDirectoryStep
+                      directoryPath={directoryPath}
+                      onDirectoryPathChange={setDirectoryPath}
                       services={directoryBrowserServices}
                       remoteTarget={pendingRemoteTarget}
-                      localSkillSyncService={baseServices.skillSyncService}
-                      remoteSkillSyncService={directoryBrowserServices?.skillSyncService ?? null}
-                      localMcpSyncService={baseServices.mcpSyncService}
-                      remoteMcpSyncService={directoryBrowserServices?.mcpSyncService ?? null}
-                      localPluginSyncService={baseServices.pluginSyncService}
-                      remotePluginSyncService={directoryBrowserServices?.pluginSyncService ?? null}
-                      localZCodeAgentService={baseServices.zcodeAgentService}
-                      remoteZCodeAgentService={directoryBrowserServices?.zcodeAgentService ?? null}
                       localWorkspacePath={localWorkspacePath}
                       selecting={selectingDirectory}
+                      deviceName={recognizedDeviceName}
+                      profileName={activeProfileName}
+                      deviceVersion={recognizedDeviceVersion}
+                      onRenameDevice={
+                        progressSourceServerId && sourceManagement
+                          ? async (name: string) => {
+                              await sourceManagement.renameSource(progressSourceServerId, name);
+                              refreshSnapshot();
+                            }
+                          : undefined
+                      }
+                      quickOpenEntries={recentRemoteDirectories}
                       onSelect={(path) => {
                         void handleSelectDirectory(path);
                       }}
@@ -712,6 +890,17 @@ export function RemoteConnectionDialog({
                       onCancel={() => {
                         void handleCloseRequest();
                       }}
+                      onChooseLater={() => {
+                        closeDialog();
+                      }}
+                      localSkillSyncService={baseServices.skillSyncService}
+                      remoteSkillSyncService={directoryBrowserServices?.skillSyncService ?? null}
+                      localMcpSyncService={baseServices.mcpSyncService}
+                      remoteMcpSyncService={directoryBrowserServices?.mcpSyncService ?? null}
+                      localPluginSyncService={baseServices.pluginSyncService}
+                      remotePluginSyncService={directoryBrowserServices?.pluginSyncService ?? null}
+                      localZCodeAgentService={baseServices.zcodeAgentService}
+                      remoteZCodeAgentService={directoryBrowserServices?.zcodeAgentService ?? null}
                       onSkillsSynced={async () => undefined}
                       onMcpSynced={async () => undefined}
                       onPluginsSynced={async () => undefined}

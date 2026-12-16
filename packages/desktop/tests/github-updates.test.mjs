@@ -114,6 +114,7 @@ test("generic feed, overrides, manual check and native download/install remain w
     "./autoUpdateVersion.js": await load("autoUpdateVersion", {
       semver: { __esModule: true, default: require("semver") },
     }),
+    "./autoUpdateBackoff.js": { resolveAutoUpdateBackoffDelayMs: () => 0 },
   });
   assert.deepEqual(
     module.resolveUpdateFeedSourceFromStartupConfig({
@@ -284,6 +285,7 @@ test("packaged macOS offers manual installation without native downloads, ready 
     "./autoUpdateVersion.js": await load("autoUpdateVersion", {
       semver: { __esModule: true, default: require("semver") },
     }),
+    "./autoUpdateBackoff.js": { resolveAutoUpdateBackoffDelayMs: () => 0 },
   });
 
   await module.hydratePendingPostUpdateReleaseNotes(settingService);
