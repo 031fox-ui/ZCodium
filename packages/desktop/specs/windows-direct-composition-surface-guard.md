@@ -27,3 +27,4 @@
 - 集成验证：在独立 Electron 测试窗口上手动把 `Intermediate D3D Window` 移离原点，触发防护后 `GetWindowRect` 恢复为与客户区原点对齐。
 - OpenUU 单应用窗口模式连续拉伸 ZCodium 后，画面不再出现整体左右偏移与单侧底色条，点击位置与显示位置一致。
 - `pnpm typecheck`、`pnpm lint` 与目标单测通过；重新打包后 `resources/app.asar.unpacked/node_modules/koffi` 存在且防护可加载。
+
