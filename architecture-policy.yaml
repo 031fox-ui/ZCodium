@@ -1118,3 +1118,8 @@ exceptions:
     paths:
       - apps/zcode-cli/packages/adapters/src/mcp/windows-process-table.ts
     reason: MCP stdio 侧 Windows 原生进程表读取，复用 shared 解析层；归属既有 mcp 模块，接管 zcode-cli 包不在本次范围内。
+  - id: windows-d3d-surface-guard-unmanaged-file
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/src/main/desktopWindowsD3dSurfaceGuard.ts
+    reason: Windows DirectComposition 子窗口错位防护模块，直接挂在既有 createBrowserWindow 窗口装配上，仅使用 koffi 调 user32；接管 packages/desktop/src/main 整个目录需要单独的模块边界重构，本次不改其他文件归属。
