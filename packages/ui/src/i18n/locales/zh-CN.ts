@@ -120,7 +120,10 @@ const zhCN: Record<string, string> = {
   "settings.source.removeSourceServerTitle": "移除这个设备？",
   "settings.source.removeSourceServerDescription":
     "将删除本机上的全部连接、凭据和项目记录，不影响远端服务与数据。",
-  "settings.source.connectionPreferences": "连接偏好",
+  "settings.source.preferences": "偏好设置",
+  "settings.source.hideProjectDeviceNames": "隐藏项目行设备名",
+  "settings.source.hideProjectDeviceNamesDescription":
+    "在任务列表的项目行中隐藏远程设备名，悬停仍可查看。",
   "settings.source.startupAutoReconnect": "启动时自动重连",
   "settings.source.startupAutoReconnectDescription":
     "启动时自动重连最近 7 天内在线过的设备。修改在下次启动时生效。",
@@ -2010,11 +2013,20 @@ const zhCN: Record<string, string> = {
   "ssh.configAliasEmpty": "当前机器未发现可用的 SSH 配置别名。",
   "ssh.configAliasLoadFailed": "SSH 配置别名读取失败，仍可手动输入连接信息。",
   "ssh.configAliasDescription": "选择别名后会自动填充主机、端口、用户名和私钥路径。",
+  "ssh.configAliasLinked": "已关联 Host {alias}",
+  "ssh.configAliasUnlink": "解除关联",
+  "ssh.configAliasLinkedHint": "修改任一字段会自动解除关联",
+  "ssh.importFromConfig": "从 SSH config 导入",
+  "ssh.importEmpty": "未发现 SSH config Host",
+  "ssh.pasteRecognized": "已识别 {target}",
   "ssh.connect": "连接",
   "ssh.cancel": "取消",
   "ssh.connecting": "正在连接...",
   "ssh.success": "已连接，并在新窗口中打开。",
   "ssh.validation.required": "主机和用户名不能为空",
+  "ssh.validation.hostRequired": "请输入主机",
+  "ssh.validation.usernameRequired": "请输入用户名",
+  "ssh.validation.port": "端口须为 1–65535 的整数",
   "ssh.validation.passwordRequired": "密码不能为空",
   "ssh.validation.privateKeyRequired": "私钥路径不能为空",
   "common.back": "上一步",
@@ -2849,6 +2861,11 @@ const zhCN: Record<string, string> = {
     "启用 Browser Use 官方插件，让新会话可以通过内置浏览器访问和操作网页。",
   "settings.browser.control.enabledToast": "已开启内置浏览器控制",
   "settings.browser.control.disabledToast": "已关闭内置浏览器控制",
+  "settings.browser.open.section": "打开方式",
+  "settings.browser.htmlClickOpensBrowser": "单击 HTML 文件时在内置浏览器中打开",
+  "settings.browser.htmlClickOpensBrowserDescription":
+    "开启后，在文件树中单击本地 .html 文件会在内置浏览器中打开；关闭时打开源码预览。右键菜单的「打开」始终打开源码预览。",
+  "settings.browser.htmlClickOpensBrowserSaveError": "保存打开方式失败，请重试",
   "settings.browser.security.section": "安全",
   "settings.embeddedBrowserAllowInsecureCertificates": "忽略证书校验",
   "settings.embeddedBrowserAllowInsecureCertificatesDescription":
@@ -2857,6 +2874,29 @@ const zhCN: Record<string, string> = {
     "证书校验设置已保存，重启应用后生效",
   "settings.browser.data.section": "浏览器数据",
   "settings.browser.desktopOnly": "浏览器数据只能在 ZCodium 桌面端管理。",
+  "settings.browser.otherBrowser.defaultBrowser": "默认浏览器",
+  "settings.browser.otherBrowser.defaultBrowserDescription":
+    "选择使用内置浏览器，或者外部浏览器，比如 Google Chrome。",
+  "settings.browser.otherBrowser.option.iab": "内置浏览器",
+  "settings.browser.otherBrowser.option.chrome": "Google Chrome",
+  "settings.browser.otherBrowser.option.edge": "Microsoft Edge",
+  "settings.browser.otherBrowser.saveError": "无法保存默认浏览器设置。",
+  "settings.browser.otherBrowser.control.chrome": "控制我的 Google Chrome",
+  "settings.browser.otherBrowser.control.edge": "控制我的 Microsoft Edge",
+  "settings.browser.otherBrowser.connected": "已连接",
+  "settings.browser.otherBrowser.notInstalled":
+    "未检测到扩展。请在 {browser} 中安装「ZCode 浏览器连接器」扩展。",
+  "settings.browser.otherBrowser.steps.chrome":
+    "安装方法：在浏览器中打开 {url}，打开页面右上角的「开发者模式」，再点左上角出现的「加载未打包的扩展程序」，然后选择下面的文件夹。",
+  "settings.browser.otherBrowser.steps.edge":
+    "安装方法：在浏览器中打开 {url}，打开左侧栏底部的「开发人员模式」，再点页面上方「开发人员选项」里的「加载解压缩的扩展」，然后选择下面的文件夹。",
+  "settings.browser.otherBrowser.extensionsPageCopied": "已复制，粘贴到浏览器打开",
+  "settings.browser.otherBrowser.extensionsPageFailed":
+    "无法打开扩展页。请在浏览器地址栏输入 {url}。",
+  "settings.browser.otherBrowser.openFolder": "打开扩展文件夹",
+  "settings.browser.otherBrowser.openFailed": "无法打开扩展文件夹。",
+  "settings.browser.otherBrowser.unavailable":
+    "连接端口被占用。请关闭多余的 ZCodium 实例后重启 ZCodium。",
   "settings.browser.import.title": "导入 Chrome 登录状态",
   "settings.browser.import.description":
     "一次性把 Chrome 登录状态带到内置浏览器，AI 就能直接打开你已经登录的网站，操作更流畅。",

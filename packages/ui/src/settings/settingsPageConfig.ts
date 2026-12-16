@@ -20,7 +20,7 @@ import {
   Keyboard,
   FileSearch,
   ShieldCheck,
-  Server,
+  HardDrive,
   User,
   SlidersHorizontal,
 } from "lucide-react";
@@ -76,12 +76,6 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "modelProvider",
     icon: Package,
     titleId: "settings.modelProviderTitle",
-    groupId: "basics",
-  },
-  {
-    id: "remoteDevices",
-    icon: Server,
-    titleId: "settings.remoteDevicesTitle",
     groupId: "basics",
   },
   // 个性化（用户自定义指令）是 Agent 能力组的第一项：编辑 ~/.zcodium/AGENTS.md，
@@ -161,6 +155,14 @@ const BASE_SETTINGS_SECTIONS: SettingsSectionDefinition[] = [
     id: "computerUse",
     icon: Monitor,
     titleId: "settings.computerUse.title",
+    groupId: "basics",
+  },
+  // 远程设备放在电脑控制下方，保持浏览器与电脑控制两个本机操控入口相邻。
+  {
+    id: "remoteDevices",
+    icon: HardDrive,
+    titleId: "settings.remoteDevicesTitle",
+    contentTitleId: "settings.remoteDevicesTitle",
     groupId: "basics",
   },
   // 键盘快捷键紧跟「电脑控制」：同属本机操控/效率配置，收纳在基础设置尾部。

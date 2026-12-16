@@ -38,6 +38,10 @@ import type {
   BrowserViewRestoredTabShell,
   BrowserViewRestoreTabsRequest,
   BrowserViewportSize,
+  ChromeExtensionBridgeStatus,
+  ChromeExtensionDirectoryOpenResult,
+  BrowserExtensionsPageOpenResult,
+  BrowserUseExtensionBrowser,
   DesktopZoomState,
   DesktopWindowChromeState,
   DesktopCommandId,
@@ -773,6 +777,23 @@ contextBridge.exposeInMainWorld("zcode", {
   /** 清理内置浏览器缓存或全部站点数据。 */
   clearEmbeddedBrowserData: (mode: "cache" | "all") =>
     ipcRenderer.invoke(PlatformChannels.ClearEmbeddedBrowserData, mode),
+  /** Chrome 扩展连接器状态。 */
+  getChromeExtensionBridgeStatus: (): Promise<ChromeExtensionBridgeStatus> =>
+    ipcRenderer.invoke(PlatformChannels.GetChromeExtensionBridgeStatus),
+  /** Chrome 扩展连接/断开时推送最新状态，返回 disposer。 */
+  onChromeExtensionBridgeStatusChanged: (
+    callback: (status: ChromeExtensionBridgeStatus) => void,
+  ): (() => void) => {
+    const handler = (_event: unknown, status: ChromeExtensionBridgeStatus) => callback(status);
+    ipcRenderer.on(PlatformChannels.ChromeExtensionBridgeStatusChanged, handler);
+    return () => ipcRenderer.removeListener(PlatformChannels.ChromeExtensionBridgeStatusChanged, handler);
+  },
+  /** 把随包扩展同步到稳定目录并在系统文件管理器中打开，供用户在 Chrome 中加载。 */
+  openChromeExtensionDirectory: (): Promise<ChromeExtensionDirectoryOpenResult> =>
+    ipcRenderer.invoke(PlatformChannels.OpenChromeExtensionDirectory),
+  /** 打开所选浏览器的扩展页（chrome://extensions 等）。 */
+  openBrowserExtensionsPage: (browser: BrowserUseExtensionBrowser) =>
+    ipcRenderer.invoke(PlatformChannels.OpenBrowserExtensionsPage, browser),
   /** 读取开发态 stdio tap proxy 开关状态 */
   getZCodeStdioTapDevState: (): Promise<ZCodeStdioTapDevState> =>
     ipcRenderer.invoke(PlatformChannels.GetZCodeStdioTapDevState),

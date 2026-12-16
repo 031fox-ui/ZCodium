@@ -19,7 +19,7 @@ export interface RemoteConnectionProgressLog {
 
 /** 只读展示事实和原 owner 的交互动作，不含 service、session 对象或准入队列。 */
 export interface RemoteConnectionProgress {
-  view: "kind" | "settings" | "connecting" | "directory";
+  view: import("@/RemoteConnectionWizardChrome.js").RemoteWizardStep;
   loading: boolean;
   selectingDirectory: boolean;
   dialogOpen: boolean;

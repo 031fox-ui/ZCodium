@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { createElement, useState } from "react";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { createElement } from "react";
+import { cleanup } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RemoteTarget } from "@zcode/shared";
@@ -21,6 +21,9 @@ vi.mock("@/DirectoryBrowser.js", () => ({
 
 vi.mock("@/RemoteConnectionFields.js", () => ({
   RemoteConnectionFields: () => createElement("div", { "data-testid": "remote-connection-fields" }),
+  RemoteSegmentedControl: () => createElement("div", { "data-testid": "remote-segmented-control" }),
+  SshConfigAliasPicker: ({ children }: { children?: unknown }) =>
+    createElement("div", {}, children as never),
 }));
 
 vi.mock("@/settings/RemoteSyncActions.js", () => ({
@@ -41,7 +44,6 @@ vi.mock("@/settings/RemoteSyncActions.js", () => ({
 
 import {
   RemoteConnectionDirectoryStep,
-  RemoteConnectionKindStep,
   RemoteConnectionSettingsStep,
 } from "@/RemoteConnectionDialogContent.js";
 import { buildAvailableKinds } from "@/hooks/useRemoteConnectionForm.js";
@@ -49,50 +51,6 @@ import { buildAvailableKinds } from "@/hooks/useRemoteConnectionForm.js";
 afterEach(cleanup);
 
 const allKinds: RemoteTarget["kind"][] = ["ssh", "server", "wsl", "docker"];
-
-function KindStepHarness() {
-  const [kind, setKind] = useState<RemoteTarget["kind"]>("ssh");
-  const [settings, setSettings] = useState(false);
-  return settings
-    ? createElement("div", { "data-testid": "settings-kind" }, kind)
-    : createElement(RemoteConnectionKindStep, {
-        kind,
-        availableKinds: allKinds,
-        onKindChange: setKind,
-        onNext: () => setSettings(true),
-        onCancel: vi.fn(),
-      });
-}
-
-describe("RemoteConnectionKindStep interactions", () => {
-  it.each(allKinds)("double-click opens settings for %s", (kind) => {
-    const view = render(createElement(KindStepHarness));
-    const card = view.getByRole("button", {
-      name: `remote.kind.${kind} remote.kind.${kind}.wizardDescription`,
-    });
-
-    fireEvent.click(card, { detail: 1 });
-    expect(view.queryByTestId("settings-kind")).toBeNull();
-    fireEvent.click(card, { detail: 2 });
-    fireEvent.doubleClick(card, { detail: 2 });
-
-    expect(view.getByTestId("settings-kind").textContent).toBe(kind);
-  });
-
-  it.each(allKinds)("single-click keeps %s selected until Next", (kind) => {
-    const view = render(createElement(KindStepHarness));
-    const card = view.getByRole("button", {
-      name: `remote.kind.${kind} remote.kind.${kind}.wizardDescription`,
-    });
-
-    fireEvent.click(card);
-    expect(view.queryByTestId("settings-kind")).toBeNull();
-    expect(card.classList.contains("bg-selected")).toBe(true);
-    fireEvent.click(view.getByRole("button", { name: "common.next" }));
-
-    expect(view.getByTestId("settings-kind").textContent).toBe(kind);
-  });
-});
 
 describe("RemoteConnectionDialogContent layout", () => {
   it("shows Server between SSH and Windows-only kinds in local development", () => {
@@ -119,32 +77,17 @@ describe("RemoteConnectionDialogContent layout", () => {
     ).toEqual(["ssh", "docker"]);
   });
 
-  it("renders the kind chooser as compact tiles", () => {
-    const html = renderToStaticMarkup(
-      createElement(RemoteConnectionKindStep, {
-        kind: "ssh",
-        availableKinds: ["ssh", "server", "wsl", "docker"],
-        onKindChange: vi.fn(),
-        onCancel: vi.fn(),
-        onNext: vi.fn(),
-      }),
-    );
-
-    expect(html).toContain("md:grid-cols-2");
-    expect(html).not.toContain("lg:grid-cols-3");
-    expect(html).toContain("min-h-32");
-    expect(html).toContain("text-ui-lg font-medium");
-  });
-
-  it("keeps the settings fields in their own scroll area above footer actions", () => {
+  it("shows connection type segmented control with kind options when adding a device", () => {
     const html = renderToStaticMarkup(
       createElement(RemoteConnectionSettingsStep, {
         kind: "ssh",
+        availableKinds: allKinds,
+        onKindChange: vi.fn(),
         host: "example.com",
         port: "22",
         username: "user",
         sshAuthMethod: "privateKey",
-        assetInstallMode: "local",
+        assetInstallMode: "local-download-upload",
         password: "",
         privateKeyPath: "/Users/test/.ssh/id_rsa",
         privateKeyPassphrase: "",
@@ -165,7 +108,6 @@ describe("RemoteConnectionDialogContent layout", () => {
         currentRuntimeOptionsLoading: false,
         currentRuntimeOptionsError: "",
         remoteWorkspaceSessions: [],
-        validationMessage: "",
         loading: false,
         onBack: vi.fn(),
         onHostChange: vi.fn(),
@@ -191,6 +133,7 @@ describe("RemoteConnectionDialogContent layout", () => {
 
     expect(html).toContain('data-testid="remote-connection-settings-scroll"');
     expect(html).toContain("overflow-y-auto");
+    expect(html).toContain('data-testid="remote-segmented-control"');
   });
 
   it("shows progress feedback while finalizing a selected remote directory", () => {

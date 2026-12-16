@@ -1084,6 +1084,11 @@ function RootInner({
         onFlowRequestIdChange={setRemoteConnectionRequestId}
         preferredKind={remoteConnectionOpenPreference?.preferredKind}
         preferredWslDistro={remoteConnectionOpenPreference?.preferredWslDistro}
+        completion={remoteConnectionOpenPreference?.completion}
+        sourceManagement={services.sourceServerManagementService}
+        remoteConversationWorkspaceBySourceServerId={
+          appSettings?.remoteConversationWorkspaceBySourceServerId
+        }
         hideTriggerWhenClosed
       />
       {remoteProjectCreation && services.projectService && services.remoteProjectService ? (

@@ -113,6 +113,7 @@ import {
   type ZCodeAutomationRun,
   type ZCodeAutomationRunOutcome,
   type ModelSelection,
+  type BrowserBackendDescriptor,
 } from "@zcode/shared";
 import {
   parseHostIncomingMessageEvent,
@@ -293,7 +294,13 @@ const pluginSandboxRegistrationBridge = createPluginSandboxRegistrationBridge({
 
 // browser-use host↔main 桥：把 agent 的 browser 命令经 parentPort 转给 main（WebContentsView+CDP）。
 // parentPort 为空（不应发生于 host 进程）时 postToMain 抛错，bridge 自身返回 backend_unavailable。
+// Main 会持续推送 Chrome 扩展 backend 快照，作为 IAB 之外的可选浏览器后端。
+let browserExtensionBackends: BrowserBackendDescriptor[] = [];
 const browserControlMainBridge = createBrowserControlMainBridge({
+  // 扩展 descriptor 由 Main 负责创建与代次管理，Host 只持有最新快照，避免跨进程 stale 裁决。
+  getExtensionBackends: () => browserExtensionBackends,
+  // 默认浏览器每次 discovery 现读设置，保证用户改设置后无需重启 Host。
+  getDefaultBrowser: async () => (await activeServices?.get(ISettingService).get())?.browserUseDefaultBrowser,
   postToMain: (message) => {
     if (!parentPort) {
       throw new Error("parentPort unavailable");
@@ -2889,6 +2896,12 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
   }
   if (msg.type === HostMessageTypes.InitLocal) {
     replyLanguage = msg.replyLanguage ?? null;
+    // 初值必须在任何 await 前同步写入；后续 Main 的变更消息再覆盖。
+    browserExtensionBackends = msg.browserExtensionBackends ?? [];
+  }
+  if (msg.type === HostMessageTypes.BrowserExtensionBackendsChanged) {
+    browserExtensionBackends = msg.browsers;
+    return;
   }
   if (msg.type === HostMessageTypes.ReplyLanguageChanged) {
     replyLanguage = msg.replyLanguage;

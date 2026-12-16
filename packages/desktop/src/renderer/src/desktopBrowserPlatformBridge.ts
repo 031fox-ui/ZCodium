@@ -20,6 +20,10 @@ type DesktopBrowserPlatformBridge = Pick<
   | "browserViewUpdateViewport"
   | "importChromeBrowserData"
   | "clearEmbeddedBrowserData"
+  | "getChromeExtensionBridgeStatus"
+  | "onChromeExtensionBridgeStatusChanged"
+  | "openChromeExtensionDirectory"
+  | "openBrowserExtensionsPage"
   | "getPathForFile"
   | "saveFile"
   | "printPageToPdf"
@@ -76,4 +80,17 @@ export const desktopBrowserPlatformBridge = {
   clearEmbeddedBrowserData: (mode) =>
     window.zcode.clearEmbeddedBrowserData?.(mode) ??
     Promise.resolve({ success: false, error: "unsupported" }),
+  // 条件定义而非兜底返回失败：设置页靠方法是否存在做能力检测，旧 preload 下必须保持 undefined。
+  getChromeExtensionBridgeStatus: window.zcode.getChromeExtensionBridgeStatus
+    ? () => window.zcode.getChromeExtensionBridgeStatus!()
+    : undefined,
+  onChromeExtensionBridgeStatusChanged: window.zcode.onChromeExtensionBridgeStatusChanged
+    ? (callback) => window.zcode.onChromeExtensionBridgeStatusChanged!(callback)
+    : undefined,
+  openChromeExtensionDirectory: window.zcode.openChromeExtensionDirectory
+    ? () => window.zcode.openChromeExtensionDirectory!()
+    : undefined,
+  openBrowserExtensionsPage: window.zcode.openBrowserExtensionsPage
+    ? (browser) => window.zcode.openBrowserExtensionsPage!(browser)
+    : undefined,
 } satisfies DesktopBrowserPlatformBridge;

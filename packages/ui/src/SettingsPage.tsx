@@ -106,7 +106,6 @@ import { resolveModelProviderConnectivityWorkspacePath } from "@/lib/modelProvid
 import {
   createSettingsPageConfig,
   GeneralSectionContent,
-  GeneralSectionHeader,
   resolveSettingsSectionForPlatform,
   TaskAutoArchiveSettings,
 } from "./settingsPageHelpers.js";
@@ -333,6 +332,8 @@ export function SettingsPage({
   const setNotificationEnabled = useZCodeStore((state) => state.setNotificationEnabled);
   const notificationSoundEnabled = useZCodeStore((state) => state.notificationSoundEnabled);
   const setNotificationSoundEnabled = useZCodeStore((state) => state.setNotificationSoundEnabled);
+  const hideProjectDeviceNames = useZCodeStore((state) => state.hideProjectDeviceNames);
+  const setHideProjectDeviceNames = useZCodeStore((state) => state.setHideProjectDeviceNames);
   const usageProviderSettingsRead = useProviderSettingsView();
   const usageProviderSettingsView =
     usageProviderSettingsRead.state.status === "ready"
@@ -1364,9 +1365,6 @@ export function SettingsPage({
                             ) : null}
                           </div>
                         </div>
-                        {activeSection === "general" ? (
-                          <GeneralSectionHeader localePreference={localePreference} />
-                        ) : null}
                       </div>
                       <div className="space-y-8">
                         {activeSection === "general" ? (
@@ -1513,6 +1511,8 @@ export function SettingsPage({
                             {...sourceServerSettings}
                             settings={sharedSettings}
                             onUpdateSettings={updateSharedSettings}
+                            hideProjectDeviceNames={hideProjectDeviceNames}
+                            onHideProjectDeviceNamesChange={setHideProjectDeviceNames}
                           />
                         ) : activeSection === "officialServices" ? (
                           <OfficialServicesSettingsSection

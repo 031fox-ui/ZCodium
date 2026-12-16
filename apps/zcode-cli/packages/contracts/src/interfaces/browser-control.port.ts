@@ -52,6 +52,12 @@ export const BROWSER_VIEWPORT_LIMITS = {
   maxHeight: 2160,
 } as const;
 
+/** 扩展握手上报的浏览器名（descriptor metadata.browserName），选择器按此匹配用户默认浏览器。 */
+export const BROWSER_NAME_METADATA_KEY = "browserName";
+
+/** Desktop 依据「默认浏览器」设置写入的 metadata key，标识每个 descriptor 对应的浏览器名。 */
+export const BROWSER_DEFAULT_BROWSER_NAME_METADATA_KEY = "defaultBrowserName";
+
 export interface BrowserViewportSize {
   width: number;
   height: number;

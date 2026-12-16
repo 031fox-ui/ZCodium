@@ -7,6 +7,7 @@ import type { ZCodeProvider } from "./zcode-task-types-core.js";
 import type { WorkspacePurpose } from "./workspacePurpose.js";
 import type { DynamicWorkflowMode } from "./dynamic-workflow-feature.js";
 import type { EmbeddedBrowserViewportPreference } from "./browser-use/command-metadata.js";
+import type { BrowserUseDefaultBrowser } from "./browser-use/backend.js";
 import type { AppToolSearchMode } from "./app-runtime-preferences.js";
 
 // ── Domain types ──
@@ -291,6 +292,10 @@ export interface AppSettings {
    * 只影响内置浏览器出口，不影响 ZCode 自身对后端与模型 API 的请求。默认关闭，重启后生效。
    */
   embeddedBrowserAllowInsecureCertificates?: boolean;
+  /** 单击文件树中的本地 .html 文件时是否在内置浏览器中打开；关闭时打开源码预览。 */
+  fileTreeHtmlClickOpensBrowser?: boolean;
+  /** 默认浏览器：未在对话中指定时，Browser Use 使用内置浏览器或用户的 Chrome / Edge。 */
+  browserUseDefaultBrowser?: BrowserUseDefaultBrowser;
   /** 人类用户主动打开 Browser tab 时的一次性显示偏好；Agent Browser Use 不读写。 */
   embeddedBrowserViewportPreference?: EmbeddedBrowserViewportPreference;
   /**

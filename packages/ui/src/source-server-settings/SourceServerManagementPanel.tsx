@@ -50,6 +50,7 @@ export function SourceServerManagementPanel(navigation: SourceServerManagementPa
   const { management, snapshot, ready, refresh, logsByProfileId, busy, error, run } =
     useSourceServerSettings();
   const { intl } = useZCodeIntl();
+  const { hideProjectDeviceNames = false, onHideProjectDeviceNamesChange } = navigation;
   const confirm = useConfirmDialog();
   const platform = useOptionalPlatform();
   const background = useRemoteConnectionProgress();
@@ -368,7 +369,8 @@ export function SourceServerManagementPanel(navigation: SourceServerManagementPa
         <p className="max-w-xl text-ui-sm text-remote-foreground-muted">
           {intl.formatMessage({ id: "settings.remoteDevicesDescription" })}
         </p>
-        {navigation.onCreateConnection ? (
+        {navigation.onCreateConnection &&
+        (!ready || activeProfiles.length > 0 || (snapshot?.servers.length ?? 0) > 0) ? (
           <Button type="button" size="sm" onClick={navigation.onCreateConnection}>
             <Plus className="size-3.5" />
             {intl.formatMessage({ id: "settings.source.newConnection" })}
@@ -478,8 +480,25 @@ export function SourceServerManagementPanel(navigation: SourceServerManagementPa
       ) : null}
       <section className="space-y-3 border-t border-border pt-3">
         <h3 className="text-ui-base font-medium">
-          {intl.formatMessage({ id: "settings.source.connectionPreferences" })}
+          {intl.formatMessage({ id: "settings.source.preferences" })}
         </h3>
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-ui-sm">
+              {intl.formatMessage({ id: "settings.source.hideProjectDeviceNames" })}
+            </p>
+            <p className="text-ui-xs text-remote-foreground-muted">
+              {intl.formatMessage({ id: "settings.source.hideProjectDeviceNamesDescription" })}
+            </p>
+          </div>
+          <Switch
+            data-testid="hide-project-device-names"
+            checked={hideProjectDeviceNames}
+            disabled={!onHideProjectDeviceNamesChange}
+            aria-label={intl.formatMessage({ id: "settings.source.hideProjectDeviceNames" })}
+            onCheckedChange={onHideProjectDeviceNamesChange}
+          />
+        </div>
         <div className="flex items-start justify-between gap-3">
           <div>
             <p className="text-ui-sm">
@@ -511,9 +530,15 @@ export function SourceServerManagementPanel(navigation: SourceServerManagementPa
         </div>
       </section>
       {ready && snapshot?.servers.length === 0 && activeProfiles.length === 0 ? (
-        <p className="py-4 text-center text-ui-sm text-remote-foreground-muted">
-          {intl.formatMessage({ id: "settings.source.empty" })}
-        </p>
+        <div className="space-y-3 py-4 text-center text-ui-sm text-remote-foreground-muted">
+          <p>{intl.formatMessage({ id: "settings.source.empty" })}</p>
+          {navigation.onCreateConnection ? (
+            <Button type="button" size="sm" onClick={navigation.onCreateConnection}>
+              <Plus className="size-3.5" />
+              {intl.formatMessage({ id: "settings.source.newConnection" })}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       <EditConnectionProfileDialog
         profile={editing?.profile ?? null}

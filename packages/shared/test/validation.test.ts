@@ -652,6 +652,28 @@ describe("hostResponseMessageSchema", () => {
     expect(patch.embeddedBrowserAllowInsecureCertificates).toBe(true);
   });
 
+  it("defaults file tree HTML click and default browser settings and accepts patches", () => {
+    const parsed = appSettingsSchema.parse({});
+    const invalid = appSettingsSchema.parse({ browserUseDefaultBrowser: "safari" });
+    const custom = appSettingsSchema.parse({
+      fileTreeHtmlClickOpensBrowser: true,
+      browserUseDefaultBrowser: "chrome",
+    });
+    const patch = appSettingsPatchSchema.parse({
+      fileTreeHtmlClickOpensBrowser: true,
+      browserUseDefaultBrowser: "edge",
+    });
+
+    // 升级用户默认保持源码预览与内置浏览器，未知浏览器值回退默认。
+    expect(parsed.fileTreeHtmlClickOpensBrowser).toBe(false);
+    expect(parsed.browserUseDefaultBrowser).toBe("iab");
+    expect(invalid.browserUseDefaultBrowser).toBe("iab");
+    expect(custom.fileTreeHtmlClickOpensBrowser).toBe(true);
+    expect(custom.browserUseDefaultBrowser).toBe("chrome");
+    expect(patch.fileTreeHtmlClickOpensBrowser).toBe(true);
+    expect(patch.browserUseDefaultBrowser).toBe("edge");
+  });
+
   it("defaults the composer Computer Use entry to hidden and accepts patches", () => {
     const parsed = appSettingsSchema.parse({});
     const shown = appSettingsSchema.parse({ computerUseComposerEntryHidden: false });

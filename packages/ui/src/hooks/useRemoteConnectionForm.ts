@@ -43,11 +43,14 @@ export function useRemoteConnectionForm({
   isWindowsDesktop,
   preferredKind,
   preferredWslDistro,
+  discoverAll = false,
 }: {
   open: boolean;
   isWindowsDesktop: boolean;
   preferredKind?: RemoteKind;
   preferredWslDistro?: string;
+  /** 选择首屏需要一次发现全部类型候选（SSH config、WSL 发行版、Docker 容器）。 */
+  discoverAll?: boolean;
 }) {
   const platform = usePlatform();
   const [kind, setKind] = useState<RemoteKind>("ssh");
@@ -186,7 +189,7 @@ export function useRemoteConnectionForm({
   );
 
   useEffect(() => {
-    if (!open || kind !== "ssh" || sshConfigAliasesLoaded) {
+    if (!open || (!discoverAll && kind !== "ssh") || sshConfigAliasesLoaded) {
       return;
     }
 
@@ -221,7 +224,7 @@ export function useRemoteConnectionForm({
     return () => {
       cancelled = true;
     };
-  }, [kind, open, platform, sshConfigAliasesLoaded]);
+  }, [discoverAll, kind, open, platform, sshConfigAliasesLoaded]);
 
   useEffect(() => {
     if (!selectedSshConfigAlias) {
@@ -236,7 +239,7 @@ export function useRemoteConnectionForm({
   }, [selectedSshConfigAlias, sshConfigAliases]);
 
   useEffect(() => {
-    if (!open || kind !== "wsl" || !isWindowsDesktop || wslOptionsLoaded) {
+    if (!open || (!discoverAll && kind !== "wsl") || !isWindowsDesktop || wslOptionsLoaded) {
       return;
     }
 
@@ -271,15 +274,15 @@ export function useRemoteConnectionForm({
     return () => {
       cancelled = true;
     };
-  }, [isWindowsDesktop, kind, open, platform, wslOptionsLoaded]);
+  }, [discoverAll, isWindowsDesktop, kind, open, platform, wslOptionsLoaded]);
 
   useEffect(() => {
-    if (!open || kind !== "docker" || dockerOptionsLoaded) {
+    if (!open || (!discoverAll && kind !== "docker") || dockerOptionsLoaded) {
       return;
     }
 
     refreshDockerContainers({ clearContainersOnError: true });
-  }, [dockerOptionsLoaded, kind, open, refreshDockerContainers]);
+  }, [discoverAll, dockerOptionsLoaded, kind, open, refreshDockerContainers]);
 
   const setHost = (value: string) => {
     if (!applyingSshAliasRef.current && selectedSshConfigAlias && value !== host) {
@@ -391,5 +394,6 @@ export function useRemoteConnectionForm({
       kind === "wsl" ? wslOptionsLoading : kind === "docker" ? dockerOptionsLoading : false,
     currentRuntimeOptionsError:
       kind === "wsl" ? wslOptionsError : kind === "docker" ? dockerOptionsError : "",
+    discoveryLoading: sshConfigAliasesLoading || wslOptionsLoading || dockerOptionsLoading,
   };
 }

@@ -14,6 +14,14 @@ vi.mock("@/i18n/IntlProvider.js", () => ({
   useZCodeIntl: () => ({ intl: { formatMessage: ({ id }: { id: string }) => id } }),
 }));
 vi.mock("@/project-sidebar/ProjectTaskRows.js", () => ({ ProjectTaskRows: () => null }));
+// 项目行测试聚焦设备名标签显隐；悬停卡单独记录传入的设备名，验证隐藏后悬停仍可查看。
+const hoverVisual = vi.hoisted(() => ({ deviceNames: [] as Array<string | undefined> }));
+vi.mock("@/project-sidebar/RemoteIdentityHoverCard.js", () => ({
+  RemoteIdentityHoverCard: (props: { children: unknown; deviceName?: string }) => {
+    hoverVisual.deviceNames.push(props.deviceName);
+    return props.children as never;
+  },
+}));
 afterEach(cleanup);
 it("still accepts native session drops with the full workspace identity", () => {
   const props = fixture();
@@ -64,6 +72,30 @@ function fixture(roots = ["/repo"]) {
     refresh: vi.fn(async () => {}),
   };
 }
+it("only hides the inline remote device label when hideDeviceName is enabled", () => {
+  const props = {
+    ...fixture(),
+    remoteHost: {
+      id: "remote-1",
+      membershipId: "membership-1",
+      kind: "ssh" as const,
+      target: null,
+      position: 0,
+      connectionStatus: "online" as const,
+    },
+    deviceLabel: "Studio PC",
+  };
+  const { rerender } = render(createElement(ProjectNode, props));
+
+  expect(screen.getByTestId("project-device").textContent).toContain("Studio PC");
+
+  // 隐藏只作用于行内设备名标签，项目行与展开入口必须仍然存在，悬停身份仍带设备名。
+  rerender(createElement(ProjectNode, { ...props, hideDeviceName: true }));
+  expect(screen.queryByTestId("project-device")).toBeNull();
+  expect(screen.getByTestId("virtual-project-toggle")).toBeDefined();
+  expect(hoverVisual.deviceNames.at(-1)).toBe("Studio PC");
+});
+
 it("keeps the three shortcuts and updates folder state", () => {
   const props = fixture();
   const { rerender } = render(createElement(ProjectNode, props));

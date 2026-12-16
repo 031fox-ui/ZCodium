@@ -35,7 +35,12 @@ export {
   type TextMatcher,
   type WaitUntil,
 } from "./playwright.js";
-export { selectBrowserForUrl, selectDefaultBrowser } from "./selection.js";
+export {
+  defaultBrowserPreference,
+  isPreferredBrowser,
+  selectBrowserForUrl,
+  selectDefaultBrowser,
+} from "./selection.js";
 export {
   BrowserApiPolicy,
   createBrowserApiProxy,

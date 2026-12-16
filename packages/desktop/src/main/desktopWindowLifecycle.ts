@@ -3,7 +3,13 @@ import { randomUUID } from "node:crypto";
 import { release as readPlatformRelease } from "node:os";
 import { app, BrowserWindow, Menu, MessageChannelMain, nativeImage } from "electron";
 import type { UtilityProcess as ElectronUtilityProcess } from "electron";
-import { HostMessageTypes, InternalChannels, PlatformChannels, type Locale } from "@zcode/shared";
+import {
+  HostMessageTypes,
+  InternalChannels,
+  PlatformChannels,
+  type Locale,
+  type BrowserBackendDescriptor,
+} from "@zcode/shared";
 import { createBrowserWindow } from "./desktopWindowChrome.js";
 import type { HostInitMessage, WindowBootstrapOptions } from "./desktopHostProcess.js";
 import type { StartupWorkspaceWarmupTarget } from "./startupWorkspace.js";
@@ -61,6 +67,8 @@ export function createWindow(options: {
   currentApplicationLocale?: () => Locale;
   /** Main 持有的 Agent 回复语言（null 为未设置）；spawn 时随 InitLocal 下发，后续由 reply-language-changed 推送。 */
   currentReplyLanguage?: () => string | null;
+  /** Chrome 扩展浏览器后端快照；随 InitLocal 下发给 Host，避免 Host 启动后发现不了已连接的扩展。 */
+  browserExtensionBackends?: BrowserBackendDescriptor[];
   persistWindowSize?: (state: DesktopWindowSize) => Promise<void>;
   /** Main 模块初始化期已开始的异步环境采集；通常在 renderer dom-ready 前完成。 */
   runtimeProcessEnvPatchPromise?: Promise<Record<string, string>>;
@@ -220,6 +228,8 @@ export function createWindow(options: {
         ...(options.currentApplicationLocale ? { locale: options.currentApplicationLocale() } : {}),
         // 回复语言同理：InitLocal 先于 Host 创建服务与 spawn CLI，CLI 不会读到“尚未加载”。
         replyLanguage: options.currentReplyLanguage?.() ?? null,
+        // 扩展快照随初值下发；断线/重连由 Main 的 browser-extension-backends-changed 跟进。
+        ...(options.browserExtensionBackends ? { browserExtensionBackends: options.browserExtensionBackends } : {}),
       });
       options.windowHostProcessMap.set(wcId, child);
       options.onHostProcessReady?.(wcId);

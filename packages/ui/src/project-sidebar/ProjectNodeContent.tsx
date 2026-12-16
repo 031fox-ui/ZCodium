@@ -53,6 +53,8 @@ export type ProjectNodeProps = {
   project: VirtualProject;
   remoteHost?: RemoteProjectHost;
   deviceLabel?: string;
+  /** 桌面端「隐藏项目行设备名」开关：开启后项目行不显示远程设备名，悬停仍可查看。 */
+  hideDeviceName?: boolean;
   diagnostics?: { error?: string };
   expanded: boolean;
   onExpandedChange(value: boolean): void;
@@ -79,6 +81,7 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
   project,
   remoteHost,
   deviceLabel,
+  hideDeviceName = false,
   diagnostics,
   tasks,
   hasUnread = false,
@@ -258,7 +261,8 @@ export const ProjectNodeContent = memo(function ProjectNodeContent({
                       <span className="truncate text-ui-base text-foreground-subtle">
                         {project.name}
                       </span>
-                      {remoteHost ? (
+                      {/* 隐藏设备名开关只影响桌面项目行的行内标签，悬停与完整身份详情仍保留设备名。 */}
+                      {remoteHost && !hideDeviceName ? (
                         <span
                           data-testid="project-device"
                           className="max-w-24 truncate text-ui-sm text-remote-foreground-muted"

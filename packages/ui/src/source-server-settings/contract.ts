@@ -66,6 +66,9 @@ export interface SourceServerManagementPanelProps extends SourceServerSettingsNa
     "remoteStartupAutoReconnectEnabled" | "remoteConversationWorkspaceBySourceServerId"
   > | null;
   onUpdateSettings?: (patch: Partial<AppSettings>) => Promise<unknown> | void;
+  /** 桌面项目行隐藏远程设备名（本机 store 偏好，非 Host 设置）。 */
+  hideProjectDeviceNames?: boolean;
+  onHideProjectDeviceNamesChange?: (hidden: boolean) => void;
 }
 
 export interface SourceServerUpdateAction {

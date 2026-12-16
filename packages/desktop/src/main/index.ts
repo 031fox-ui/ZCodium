@@ -19,6 +19,7 @@ import {
 } from "./desktopContextPromptRollout.js";
 import { buildBrowserViewCloseTabNotification } from "./browserView/browserCloseTabNotification.js";
 import { BrowserGuestManager } from "./browserView/browserGuestManager.js";
+import { createChromeExtensionBrowserBridge, registerChromeExtensionIpcHandlers, syncChromeExtensionDirectory } from "./browserView/chromeExtension/index.js";
 import { createElectronBrowserWebmRecorder } from "./browserView/electronBrowserWebmRecorder.js";
 import { installBrowserRestoreBootstrapProtocol } from "./browserView/browserRestoreBootstrapProtocol.js";
 import {
@@ -72,6 +73,7 @@ import {
   buildOfficialServiceEnvPatch,
   type UpdateStatePayload,
   HostMessageTypes,
+  type BrowserCommand,
 } from "@zcode/shared";
 import { logger, webRemoteControlRelayLogger } from "./logger.js";
 import { markMainLaunchAppReady } from "./desktopLaunchMarks.js";
@@ -313,6 +315,22 @@ const browserScreenshotSurfaceCoordinator = createDesktopBrowserScreenshotSurfac
   log: (message) => logger.debug(message),
   warn: (message) => logger.warn(message),
 });
+/** 高分辨率截图降采样到 CSS 像素；内置浏览器与 Chrome 扩展 backend 共用同一个宿主图像引擎实现。 */
+function resizeBrowserScreenshotToCssPixels(
+  base64Png: string,
+  target: { width: number; height: number },
+): string | undefined {
+  const source = nativeImage.createFromBuffer(Buffer.from(base64Png, "base64"));
+  if (source.isEmpty()) return undefined;
+  const resized = source.resize({
+    width: target.width,
+    height: target.height,
+    quality: "best",
+  });
+  if (resized.isEmpty()) return undefined;
+  return resized.toPNG().toString("base64");
+}
+
 const browserGuestManager = new BrowserGuestManager(
   (msg) => logger.debug(msg),
   undefined,
@@ -366,17 +384,7 @@ const browserGuestManager = new BrowserGuestManager(
       });
     }
   },
-  (base64Png, target) => {
-    const source = nativeImage.createFromBuffer(Buffer.from(base64Png, "base64"));
-    if (source.isEmpty()) return undefined;
-    const resized = source.resize({
-      width: target.width,
-      height: target.height,
-      quality: "best",
-    });
-    if (resized.isEmpty()) return undefined;
-    return resized.toPNG().toString("base64");
-  },
+  resizeBrowserScreenshotToCssPixels,
   browserScreenshotSurfaceCoordinator,
   {
     // Browser shell/pageState 不跨进程恢复，以保持“完整退出即清空”的语义，
@@ -442,6 +450,26 @@ async function runBrowserCommandOnView(params: {
   sessionContext?: "live" | "cached";
   command: unknown;
 }): Promise<{ ok: boolean; [k: string]: unknown }> {
+  if (chromeExtensionBrowserBridge.ownsBrowserId(params.browserId)) {
+    // Chrome 扩展 tab 不属于任何 ZCode 窗口：不点亮内置浏览器操作图标，也不接管内置浏览器弹窗。
+    // command 已由 hostBrowserExecuteRequestResponseSchema 在 IPC 边界校验。
+    return await chromeExtensionBrowserBridge.execute(
+      {
+        requestId: params.requestId,
+        browserId: params.browserId ?? "",
+        browserGeneration: params.browserGeneration ?? 0,
+        sessionId: params.sessionId,
+        ...(params.turnId ? { turnId: params.turnId } : {}),
+        workspaceKey:
+          params.workspaceIdentity?.trim() ||
+          params.workspaceKey ||
+          params.workspacePath ||
+          params.sessionId,
+        ...(params.remoteSessionId ? { remoteSessionId: params.remoteSessionId } : {}),
+      },
+      params.command as BrowserCommand,
+    );
+  }
   const endDialogAutomation = embeddedBrowserDialogController.beginAutomation(params.win.id);
   const command = params.command as { method?: string; tabId?: unknown } | null;
   const method = command?.method ?? "?";
@@ -607,6 +635,35 @@ const windowWorkspaceMap = new Map<number, Set<string>>();
 const windowTaskRealtimeHostIdMap = new Map<number, string>();
 const windowUnreadCountMap = new Map<number, number>();
 const windowHostProcessMap = new Map<number, ElectronUtilityProcess>();
+// Chrome 扩展 backend：用户 Chrome 里的「ZCode 浏览器连接器」经 127.0.0.1 WebSocket 连进来，
+// 与内置浏览器并列出现在 browser discovery 中。会话与 tab 归属只在 bridge 内维护（唯一事实源）。
+const chromeExtensionBrowserBridge = createChromeExtensionBrowserBridge({
+  appName: app.getName(),
+  logger: {
+    info: (message) => logger.info(message),
+    warn: (message) => logger.warn(message),
+    debug: (message) => logger.debug(message),
+  },
+  resizeScreenshotToCssPixels: resizeBrowserScreenshotToCssPixels,
+});
+chromeExtensionBrowserBridge.onDescriptorsChanged(() => {
+  const browsers = chromeExtensionBrowserBridge.descriptors();
+  for (const child of windowHostProcessMap.values()) {
+    child.postMessage({ type: HostMessageTypes.BrowserExtensionBackendsChanged, browsers });
+  }
+});
+registerChromeExtensionIpcHandlers({ bridge: chromeExtensionBrowserBridge, logger });
+// E2E 运行不监听扩展端口：开发者本机 Chrome 若装了扩展，会连进测试实例并改变 browser discovery 结果。
+if (!process.env.ZCODE_E2E_RUN_ID?.trim()) {
+  void app.whenReady().then(async () => {
+    await chromeExtensionBrowserBridge.start();
+    // 用户已加载过扩展时，把稳定目录同步到当前 App 版本；Chrome 下次重启扩展即生效。
+    await syncChromeExtensionDirectory({ onlyIfInstalled: true }).catch((error: unknown) =>
+      logger.warn("[chrome-extension] sync extension directory failed", error),
+    );
+  });
+}
+app.on("will-quit", () => void chromeExtensionBrowserBridge.close());
 const cuaPipFocusRouter = createCuaPipFocusRouter({
   send: (windowId, event) => {
     windowHostProcessMap.get(windowId)?.postMessage({
@@ -1931,6 +1988,7 @@ function createWindowInstance(startupBootstrap: StartupWindowBootstrap = {}) {
     initialWindowSize: currentDesktopWindowSize,
     currentApplicationLocale: () => currentApplicationLocale,
     currentReplyLanguage: () => currentReplyLanguage,
+    browserExtensionBackends: chromeExtensionBrowserBridge.descriptors(),
     resolveBrowserViewOwner: (webContentsId) =>
       browserGuestManager.getTabOwnerByWebContentsId(webContentsId),
     persistWindowSize: async (state) => {

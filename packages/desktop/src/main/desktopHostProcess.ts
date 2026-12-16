@@ -1,5 +1,6 @@
 /* eslint-disable max-lines -- host process 统一处理 main↔host 生命周期、日志、ZCode Agent，拆分前先保持跨进程消息收口。 */
 import {
+  type BrowserBackendDescriptor,
   type HostAgentProcessErrorResponse,
   type HostAgentProcessExceptionResponse,
   type HostAgentProcessExitedResponse,
@@ -89,6 +90,8 @@ export interface HostInitMessage {
   zcodeBuiltinProviderConfigFilePath: string;
   /** Main 提前异步采集并过滤的本机 runtime 环境；只允许传给 InitLocal。 */
   runtimeProcessEnvPatch?: Record<string, string>;
+  /** Main 创建的 Chrome 扩展浏览器后端快照；为空表示没有可用扩展连接。 */
+  browserExtensionBackends?: BrowserBackendDescriptor[];
 }
 
 export interface SpawnHostProcessOptions {
