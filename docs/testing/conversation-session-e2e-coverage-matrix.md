@@ -2203,6 +2203,7 @@ reserve → stop barrier → start/promote → remove 失败回滚仍由 `PV4-03
 | D17 | covered        | EA     | focused UI 证明 edit ACK 失败后保持编辑态和当前附件删除状态；blocked/stale 共用非 accepted 返回边界                                                                                           |
 | D18 | covered        | EA     | focused UI 粘贴 5121 字符完整进入 `newText`，不进入 composer attachment/upload 状态机                                                                                                         |
 | D19 | pending-review | TO     | `manual-review/pending/conversation-session-tool-history-order.test.ts`；2026-09-10 macOS synthetic 回放 1/1 通过（128000-token 窗口），live/后续请求/edit 的 provider 工具历史一致，尚未转正 |
+| D20 | partial | focused、GS | `product-projection.test.ts` 覆盖 guide 行 rewind 只删 guide 及其后并保留同轮前缀；`conversation-session-running-guide-steer.test.ts` 新增 stop→edit guide→重发场景，待正式 Electron E2E 运行 |
 
 ## E. Fork
 

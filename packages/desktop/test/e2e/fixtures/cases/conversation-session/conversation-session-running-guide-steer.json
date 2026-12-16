@@ -93,6 +93,13 @@
       "syntheticReason": "稳定观察 guide 从 steer queue drain 为真实 user row，并保留后续 running 窗口。"
     },
     {
+      "id": "upstream-running-guide-steer-edited",
+      "kind": "main",
+      "timingPolicy": "fast-text",
+      "source": "synthetic",
+      "syntheticReason": "D20 需要稳定返回编辑后的 guide 回复，验证 live 投影不吞 guide 前内容。"
+    },
+    {
       "id": "upstream-running-guide-goal-steer-drain",
       "kind": "main",
       "timingPolicy": "controlled-stream",

@@ -1893,9 +1893,31 @@ export class ProductProjection {
     if (targetRowId === null) return [];
     const targetRow = this.findRow(targetRowId);
     if (!targetRow) return [];
-    // 从该行所属 turn 的首行起移除（整段 turn 被 rewind/edit/retry 替换）。
+    // guide 行内联在 product turn 中部：编辑它只回退该 guide 起的后续执行段，
+    // 保留同轮 guide 前的 user/assistant/tool 行。若仍从 turnHeader 删除，live
+    // projection 会吞掉模型上下文仍保留的前缀（D20）。
+    const isGuidedUserRow = targetRow.kind === "userInput" && targetRow.guided === true;
     const turnHeaderRowId = this.turnHeaderRowIdByTurnId.get(targetRow.turnId) ?? targetRowId;
-    const fromRowId = Math.min(turnHeaderRowId, targetRowId);
+    const fromRowId = isGuidedUserRow ? targetRowId : Math.min(turnHeaderRowId, targetRowId);
+    const deltas: ConversationDelta[] = [];
+    if (isGuidedUserRow) {
+      const headerRow = this.findRow(turnHeaderRowId);
+      if (headerRow?.kind === "turnHeader" && headerRow.workSegments) {
+        // 被删除的 guide 及后续 segment 不能再留在 header 上，否则 live 工时/折叠事实与行集不一致。
+        const guideSegmentIndex = headerRow.workSegments.findIndex(
+          (segment) =>
+            segment.triggerEntityId === targetRow.entityId ||
+            segment.segmentId === targetRow.entityId,
+        );
+        if (guideSegmentIndex >= 0) {
+          const workSegments = this.completeWorkSegments(
+            headerRow.workSegments.slice(0, guideSegmentIndex),
+            this.ms(event),
+          );
+          deltas.push({ op: "row.upserted", row: { ...headerRow, workSegments } });
+        }
+      }
+    }
     // 清理被移除行的 messageId/tool 索引，避免悬挂映射。
     for (const [rowId] of this.messageIdByRowId) {
       if (rowId >= fromRowId) this.messageIdByRowId.delete(rowId);
@@ -1915,7 +1937,7 @@ export class ProductProjection {
         this.hookRowIdByInvocationId.delete(hookInvocationId);
       }
     }
-    return [{ op: "row.removed", fromRowId }];
+    return [...deltas, { op: "row.removed", fromRowId }];
   }
 
   /** messageId → rowId 反查（messageIdByRowId 的逆向线性扫描；行数有界，无需额外索引）。 */
