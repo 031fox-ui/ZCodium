@@ -25,6 +25,7 @@ import { waitForTaskStoreSnapshot } from "../helpers/conversation-session-store.
 import {
   E2E_REPLY_TOKEN,
   clickV4Stop,
+  editFirstV4UserQuery,
   getV4ConversationState,
   getV4GoalProjection,
   getV4Messages,
@@ -339,6 +340,54 @@ Message from coordinator:
     await browser.pause(1500);
     const stableProjection = await getGuidedPromptProjection(guidedMarker);
     expect(stableProjection.location).not.toBe("missing");
+  });
+
+  it("D20：guide 行停止后编辑重发，guide 前同轮内容不得从界面消失", async function () {
+    this.timeout(150000);
+
+    await prepareV4ConversationE2E({ resetDraftBeforeProvider: true });
+    expect((await readSettings()).zcodeInteractionBehavior).toBe("guide");
+
+    const runId = Date.now();
+    const baseMarker = `E2E_RUNNING_GUIDE_STEER_BASE_${runId}`;
+    const guidedMarker = `E2E_RUNNING_GUIDE_STEER_FOLLOWUP_${runId}`;
+    const editedMarker = `E2E_RUNNING_GUIDE_STEER_EDITED_${runId}`;
+
+    await sendV4Prompt(
+      `E2E_SLOW_STREAM ${baseMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`,
+    );
+    await waitForV4UserMessageContaining(baseMarker);
+    await waitForV4ConversationState(
+      (snapshot) => snapshot.state === "streaming",
+      "D20 guide 基线消息没有进入 streaming",
+      30000,
+    );
+    await waitForUpstreamRequestContaining(baseMarker);
+
+    await sendV4Prompt(`${guidedMarker}: Keep guiding the current turn and preserve this message.`);
+    await waitForV4ComposerText("", "D20 引导消息发送后输入框没有清空");
+    await browser.waitUntil(
+      async () => (await getGuidedPromptProjection(guidedMarker)).location === "user-message",
+      { timeout: 30000, timeoutMsg: "D20 引导消息没有 drain 成正式 user row" },
+    );
+
+    await clickV4Stop();
+    await waitForV4ConversationState(
+      (snapshot) => snapshot.state !== "streaming" && snapshot.runtimeStatus !== "streaming",
+      "D20 stop 后没有退出 streaming",
+      30000,
+    );
+
+    await editFirstV4UserQuery(
+      `${editedMarker}: Keep guiding the current turn and preserve this message.`,
+      guidedMarker,
+    );
+    await waitForV4AssistantMessageContaining("D20_GUIDE_EDIT_REPLY", 60000);
+
+    const users = await getV4Messages("user");
+    expect(users.some((message) => message.text.includes(baseMarker))).toBe(true);
+    expect(users.some((message) => message.text.includes(editedMarker))).toBe(true);
+    expect(users.some((message) => message.text.includes(guidedMarker))).toBe(false);
   });
 
   it("guide 模式下 active goal 运行中发送引导消息，不得 stop active target", async function () {

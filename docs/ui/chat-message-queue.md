@@ -62,6 +62,8 @@ restore request 必须幂等。目标已被消费或被另一端删除时，`del
 
 `guide` 是对 active turn 的引导语义，不作为普通 queue item 提供编辑、删除或立即发送。Stop 只停止当前执行；queue 是否 held/续跑由 CLI projection 明确表达。Goal 暂停、恢复和 queue drain 也由 CLI reducer/handler 统一裁决。
 
+已 drain 成正式 guided user row 后，若用户编辑该行，走 `editUserQuery`：从该 guide message 处 rewind，保留同一 product turn 的 guide 前内容；live 投影不得按 turnHeader 整轮删除（D20）。
+
 ## 当前入口
 
 - Schema：`packages/shared/src/zcode-protocol-v4/command.ts`、`snapshot.ts`

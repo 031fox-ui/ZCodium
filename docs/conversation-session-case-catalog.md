@@ -564,6 +564,7 @@ result（首个成功、其余取消），且正常回复。Hook 仅固定执行
 | D17 | latest real-user query 含附件                                                                            | 删除附件后 edit command 返回 blocked/stale/rejected/failed | editAttachmentFailurePreservesDraft | 行内编辑器保持打开并保留当前正文与附件删除状态，便于用户重试；不做 cleanup                                                                                                                    | accepted |
 | D18 | latest real-user query 进入行内 edit                                                                     | 粘贴 15360+ 字符并提交                                     | editLongPasteRemainsText            | 长文本完整进入 `newText`；不创建临时文本附件、不调用上传或 remote materialization                                                                                                             | accepted |
 | D19 | 较早轮完成 Bash→Read，Read 提前落盘                                                                      | 编辑 latest real-user query 并重跑                         | editPreservesToolHistoryOrder       | 保留轮的 provider calls/results 顺序及内容与 live 一致                                                                                                                                        | accepted |
+| D20 | guide drain 的 guided real-user row 位于同一 product turn 中部，guide 前已有 user/assistant/tool 行 | 编辑该 guide 行并重发 | editGuidedRowKeepsTurnPrefix | 原 session 从该 guide message 处 rewind；live projection 只删除 guide 行及其后，不得从 turnHeader 起删除同轮 guide 前内容；刷新/冷恢复与 live 的行集一致，模型 request 保留 guide 前完整历史 | accepted |
 
 ## E. Fork
 

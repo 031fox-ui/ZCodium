@@ -7485,6 +7485,148 @@ describe("fork / modelChange marker", () => {
     expect(projection.getTurnRewindAnchor(userRow!.rowId)).toBe("msg-a1");
   });
 
+  it("D20：编辑 guide 行 rewind 只删除 guide 及其后，保留同轮前缀", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(
+      SessionEventType.TurnStarted,
+      { turnNumber: 1, input: "原始问题", messageId: "msg-u1" },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "text_start", delta: "", done: false, assistantMessageId: "msg-a1" },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      {
+        kind: "text_delta",
+        delta: "guide 前回答",
+        done: false,
+        assistantMessageId: "msg-a1",
+      },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "text_end", delta: "", done: false },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.TurnSteerQueued,
+      {
+        pendingInputId: "p-g1",
+        input: "插话引导",
+        inputPreview: "插话引导",
+        inputSize: 12,
+        delivery: "guide",
+        targetTurnId: "turn-1",
+        queueLength: 1,
+        intent: {
+          sourceCommandId: "command-g1",
+          queueItemId: "p-g1",
+          clientId: "desktop",
+          kind: "sendText",
+          admissionSeq: 1,
+          admittedAt: 1_700_000_003_000,
+          requestedDelivery: "guide",
+          admittedDelivery: "guide",
+        },
+      },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.TurnSteerDrained,
+      {
+        pendingInputIds: ["p-g1"],
+        injectedMessageIds: ["msg-g1"],
+        drainedInputs: [
+          {
+            pendingInputId: "p-g1",
+            messageId: "msg-g1",
+            text: "插话引导",
+            delivery: "guide",
+            intent: {
+              sourceCommandId: "command-g1",
+              queueItemId: "p-g1",
+              clientId: "desktop",
+              kind: "sendText",
+              admissionSeq: 1,
+              admittedAt: 1_700_000_003_000,
+              requestedDelivery: "guide",
+              admittedDelivery: "guide",
+            },
+          },
+        ],
+        targetTurnId: "turn-1",
+      },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "text_start", delta: "", done: false, assistantMessageId: "msg-a2" },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      {
+        kind: "text_delta",
+        delta: "guide 后回答",
+        done: false,
+        assistantMessageId: "msg-a2",
+      },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "text_end", delta: "", done: false },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.TurnComplete,
+      { response: "", tokenCount: 0, toolCallCount: 0, duration: 9000, resultType: "success" },
+      { turnId: "turn-1" },
+    );
+
+    const { projection } = runAll(log.events);
+    const guideRow = projection
+      .getSnapshot()
+      .rows.window.find((row) => row.kind === "userInput" && row.guided === true)!;
+    expect(guideRow).toMatchObject({ text: "插话引导", turnId: "msg-u1" });
+    expect(
+      projection.resolveRowActionTarget(
+        { rowId: guideRow.rowId, entityId: guideRow.entityId },
+        "editUserQuery",
+      ),
+    ).toMatchObject({
+      ok: true,
+      editTarget: { transcriptMessageId: "msg-g1", productTurnId: "msg-u1" },
+    });
+
+    log.push(SessionEventType.RewindTriggered, {
+      targetMessageId: "msg-g1",
+      scope: "conversation",
+      branchCutAfterMessageId: "msg-a2",
+      branchGeneration: 1,
+    });
+    const { projection: rewound } = runAll(log.events);
+    const snapshot = rewound.getSnapshot();
+    expect(() => conversationSnapshotSchema.parse(snapshot)).not.toThrow();
+    expect(
+      snapshot.rows.window
+        .filter((row) => row.kind === "userInput" || row.kind === "assistantText")
+        .map((row) => (row.kind === "userInput" || row.kind === "assistantText" ? row.text : "")),
+    ).toEqual(["原始问题", "guide 前回答"]);
+    const header = snapshot.rows.window.find((row) => row.kind === "turnHeader");
+    expect(header).toMatchObject({ state: "completedSuccess" });
+    expect(header?.kind === "turnHeader" ? header.workSegments : undefined).toHaveLength(1);
+    expect(rewound.resolveEditTargetByEntityId("msg-g1")).toBeNull();
+    expect(rewound.resolveEditTargetByEntityId("msg-u1")).toMatchObject({
+      transcriptMessageId: "msg-u1",
+    });
+  });
+
   it("D/G：RewindTriggered 目标 messageId 无法反查（user 行无 messageId）→ 不误删", () => {
     const log = new EventLog();
     basicTurnEvents(log);

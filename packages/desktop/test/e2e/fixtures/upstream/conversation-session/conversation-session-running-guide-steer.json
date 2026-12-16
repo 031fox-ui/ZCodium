@@ -401,6 +401,33 @@
       }
     },
     {
+      "id": "upstream-running-guide-steer-edited",
+      "description": "D20: 编辑已 drain 的 guide 行后，guide 前同轮内容保留并重跑。",
+      "metadata": {
+        "kind": "main",
+        "timingPolicy": "fast-text",
+        "source": "synthetic",
+        "syntheticReason": "D20 需要稳定返回编辑后的 guide 回复，验证 live 投影不吞 guide 前内容。"
+      },
+      "maxMatches": 1,
+      "match": {
+        "method": "POST",
+        "pathIncludes": "/messages",
+        "bodyIncludes": ["E2E_RUNNING_GUIDE_STEER_BASE", "E2E_RUNNING_GUIDE_STEER_EDITED"],
+        "bodyExcludes": ["Generate a concise title", "CRITICAL: Respond with TEXT ONLY"],
+        "lastUserMessageIncludes": ["E2E_RUNNING_GUIDE_STEER_EDITED"]
+      },
+      "response": {
+        "statusCode": 200,
+        "text": {
+          "id": "upstream-e2e-running-guide-steer-edited",
+          "inputTokens": 160,
+          "outputTokens": 12,
+          "text": "D20_GUIDE_EDIT_REPLY"
+        }
+      }
+    },
+    {
       "id": "upstream-running-guide-goal-steer-drain",
       "description": "M06d: active goal continuation batch 完成后，guide steer 在目标链路内继续运行。",
       "metadata": {
