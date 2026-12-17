@@ -784,17 +784,23 @@ export function createBrowserWindow(options: {
   win.webContents.on("context-menu", (_event, params) => {
     // 只设置 Electron role 时，菜单文案跟随系统/Electron 语言，可能与应用语言不一致。
     // 每次右键时读取当前 locale 并显式设置 label，切换语言后下一次打开即可生效。
-    const template = buildTextContextMenuTemplate(
-      params,
-      options.currentApplicationLocale?.() ?? DEFAULT_LOCALE,
-    );
+    const applicationLocale = options.currentApplicationLocale?.() ?? DEFAULT_LOCALE;
+    const template = buildTextContextMenuTemplate(params, applicationLocale);
 
     if (!app.isPackaged) {
       if (template.length > 0) {
         template.push({ type: "separator" });
       }
+      // 开发态排查入口：刷新放在 Inspect Element 上面，页面卡住或改完样式时
+      // 不必再回到菜单栏找刷新。
       template.push({
-        label: "Inspect Element",
+        label: getDesktopMenuMessage(applicationLocale, desktopMenuMessageIds.viewReload),
+        click: () => {
+          win.webContents.reload();
+        },
+      });
+      template.push({
+        label: getDesktopMenuMessage(applicationLocale, desktopMenuMessageIds.viewInspectElement),
         click: () => {
           win.webContents.inspectElement(params.x, params.y);
         },

@@ -20,6 +20,8 @@ export const desktopMenuMessageIds = {
   viewActualSize: "titleBar.menu.view.actualSize",
   viewZoomIn: "titleBar.menu.view.zoomIn",
   viewZoomOut: "titleBar.menu.view.zoomOut",
+  viewReload: "titleBar.menu.view.reload",
+  viewInspectElement: "titleBar.menu.view.inspectElement",
   windowMinimize: "titleBar.menu.window.minimize",
   windowZoom: "titleBar.menu.window.zoom",
   windowBringAllToFront: "titleBar.menu.window.bringAllToFront",
@@ -58,7 +60,17 @@ export type DesktopMenuMessageId =
 
 type DesktopMenuLocaleMessages = Record<DesktopMenuMessageId, string>;
 
-export const desktopMenuMessages: Record<Locale, DesktopMenuLocaleMessages> = {
+/**
+ * fa-IR（波斯语）不再维护：允许缺键，缺失时由 getDesktopMenuMessage
+ * 按产品约定回退显示键名本身，不补翻译。新增键只需同步 zh-CN / en-US。
+ */
+type DesktopMenuMessagesByLocale = {
+  "zh-CN": DesktopMenuLocaleMessages;
+  "en-US": DesktopMenuLocaleMessages;
+  "fa-IR": Partial<DesktopMenuLocaleMessages>;
+};
+
+export const desktopMenuMessages: DesktopMenuMessagesByLocale = {
   "zh-CN": {
     "titleBar.menu.file": "文件",
     "titleBar.menu.edit": "编辑",
@@ -79,6 +91,8 @@ export const desktopMenuMessages: Record<Locale, DesktopMenuLocaleMessages> = {
     "titleBar.menu.view.actualSize": "实际大小",
     "titleBar.menu.view.zoomIn": "放大",
     "titleBar.menu.view.zoomOut": "缩小",
+    "titleBar.menu.view.reload": "重新加载",
+    "titleBar.menu.view.inspectElement": "检查元素",
     "titleBar.menu.window.minimize": "最小化",
     "titleBar.menu.window.zoom": "缩放",
     "titleBar.menu.window.bringAllToFront": "全部置于前台",
@@ -131,6 +145,8 @@ export const desktopMenuMessages: Record<Locale, DesktopMenuLocaleMessages> = {
     "titleBar.menu.view.actualSize": "Actual size",
     "titleBar.menu.view.zoomIn": "Zoom in",
     "titleBar.menu.view.zoomOut": "Zoom out",
+    "titleBar.menu.view.reload": "Reload",
+    "titleBar.menu.view.inspectElement": "Inspect Element",
     "titleBar.menu.window.minimize": "Minimize",
     "titleBar.menu.window.zoom": "Zoom",
     "titleBar.menu.window.bringAllToFront": "Bring all to front",
@@ -219,7 +235,8 @@ export const desktopMenuMessages: Record<Locale, DesktopMenuLocaleMessages> = {
 
 export function getDesktopMenuMessage(locale: Locale, id: DesktopMenuMessageId): string {
   const messages = desktopMenuMessages[locale] ?? desktopMenuMessages[DEFAULT_LOCALE];
-  return messages[id];
+  // fa-IR 不再维护：缺失的键回退显示键名本身，与 UI i18n 的波斯语回退约定一致。
+  return messages[id] ?? id;
 }
 
 export function formatDesktopMenuMessage(

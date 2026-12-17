@@ -15,10 +15,12 @@ const electronMocks = vi.hoisted(() => {
     webContents: {
       id: 17,
       getZoomFactor: vi.fn(() => 1),
+      inspectElement: vi.fn(),
       invalidate: vi.fn(),
       isDestroyed: vi.fn(() => false),
       on: vi.fn(),
       once: vi.fn(),
+      reload: vi.fn(),
       send: vi.fn(),
       setZoomFactor: vi.fn(),
     },
@@ -93,10 +95,12 @@ describe("desktopWindowChrome", () => {
     electronMocks.browserWindowInstance.setTitleBarOverlay.mockClear();
     electronMocks.browserWindowInstance.webContents.getZoomFactor.mockReset();
     electronMocks.browserWindowInstance.webContents.getZoomFactor.mockReturnValue(1);
+    electronMocks.browserWindowInstance.webContents.inspectElement.mockClear();
     electronMocks.browserWindowInstance.webContents.invalidate.mockClear();
     electronMocks.browserWindowInstance.webContents.isDestroyed.mockClear();
     electronMocks.browserWindowInstance.webContents.on.mockClear();
     electronMocks.browserWindowInstance.webContents.once.mockClear();
+    electronMocks.browserWindowInstance.webContents.reload.mockClear();
     electronMocks.browserWindowInstance.webContents.send.mockClear();
     electronMocks.browserWindowInstance.webContents.setZoomFactor.mockClear();
     electronMocks.loadWindow.mockReset();
@@ -1120,6 +1124,61 @@ describe("desktopWindowChrome", () => {
       "Select all",
     ]);
     expect(template[8]).toMatchObject({ role: "selectAll", enabled: true });
+  });
+
+  it("dev context menu exposes localized reload above Inspect Element", async () => {
+    let locale: "zh-CN" | "en-US" | "fa-IR" = "zh-CN";
+    const { createBrowserWindow } = await import("../src/main/desktopWindowChrome.js");
+
+    createBrowserWindow({
+      iconPath: "icon.png",
+      preloadPath: "preload.js",
+      logger: { warn: vi.fn() },
+      currentApplicationLocale: () => locale,
+    });
+
+    const contextMenuHandler = getWebContentsHandler("context-menu");
+    const params = {
+      isEditable: true,
+      selectionText: "",
+      editFlags: {
+        canUndo: true,
+        canRedo: true,
+        canCut: true,
+        canCopy: true,
+        canPaste: true,
+        canDelete: true,
+        canSelectAll: true,
+      },
+    };
+
+    const readDevMenuItems = () => {
+      const template = electronMocks.menuBuildFromTemplate.mock.calls.at(
+        -1,
+      )?.[0] as Electron.MenuItemConstructorOptions[];
+      return template.filter((item) => !item.role && Boolean(item.label));
+    };
+
+    contextMenuHandler({}, params);
+    let devItems = readDevMenuItems();
+    // 开发态菜单固定为：文本编辑项之后的分隔线 → 重新加载 → 检查元素。
+    expect(devItems.map((item) => item.label)).toEqual(["重新加载", "检查元素"]);
+    devItems[0]!.click?.(undefined as never, undefined as never, undefined as never);
+    expect(electronMocks.browserWindowInstance.webContents.reload).toHaveBeenCalledTimes(1);
+
+    locale = "en-US";
+    contextMenuHandler({}, params);
+    devItems = readDevMenuItems();
+    expect(devItems.map((item) => item.label)).toEqual(["Reload", "Inspect Element"]);
+
+    // 波斯语翻译不再维护：缺失的键回退显示键名本身，不补翻译。
+    locale = "fa-IR";
+    contextMenuHandler({}, params);
+    devItems = readDevMenuItems();
+    expect(devItems.map((item) => item.label)).toEqual([
+      "titleBar.menu.view.reload",
+      "titleBar.menu.view.inspectElement",
+    ]);
   });
   // DEV 角标删除后 applyAppIcon 只接收图标路径（原先为角标内存图额外接受 NativeImage），
   // 用例随之改为验证按路径加载并设置 Dock 图标。
