@@ -3638,6 +3638,10 @@ export const zcodeAvailablePluginSummarySchema = z
     description: z.string().optional(),
     version: z.string().optional(),
     installed: z.boolean(),
+    // 内置插件标记：来自随包 seed 的官方条目（bundled-marketplace / restorable builtins），
+    // 不是市场缓存条目。UI 用它区分“内置”与“缓存里的官方 CDN 候选”，
+    // 官方服务关闭时只对后者显示引导横幅。
+    builtin: z.boolean().optional(),
     componentTypes: z.array(z.string()).optional(),
     listing: zcodePluginStoreListingSchema.optional(),
   })

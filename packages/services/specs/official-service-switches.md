@@ -60,9 +60,17 @@ Host spawn agent（每次 spawn 都读当前设置）
 - **marketplace**：开关关闭时默认插件市场集合不包含官方 CDN 来源（`https://cdn-zcode.z.ai/zcode/official-plugin/marketplace.json`），插件市场只保留本地内置插件与个人来源；开关开启（且 agent env 投影为 1）时默认集合包含官方来源，插件市场可刷新并安装官方插件。
 - **marketplace 与远程资源源**：`resolveRemoteCdnBaseUrls` 的解析优先级为：用户显式 `ZCODE_REMOTE_ASSET_CDN_BASE_URL` > 发布构建内置的自有源（`ZCODIUM_REMOTE_ASSET_CDN_BASE_URL`，指向本仓库 GitHub Release 资产） > 官方 CDN（仅此路径受 marketplace 开关把关：开关关闭时对默认源返回空）。前两者是用户/自有分发配置，先于开关判断并按原值返回，不经过官方服务开关与官方出口策略；远端连接因此不再要求用户打开插件市场开关或配置环境变量。
 - 官方市场的网络出口由 agent HTTP 适配器的 `assertOfficialPlatformAccessible` 按 agent 进程开关裁决：关闭时刷新/下载在请求前拒绝。
-- **关闭时的展示投影**：Host 的插件 overview 在开关关闭时将官方市场与官方候选插件从公开投影中过滤，并注入 `officialMarketplaceEnabled: false`；插件市场“公开”分段因此为空，展示引导文案（去 设置 → Z.AI 服务 打开“Z.AI 插件市场与 CDN”）。已安装插件列表不过滤，用户仍可管理本地已安装的插件。
-- 本地市场记录与缓存不主动删除：重新打开开关后（Host 过滤即时解除）公开分段恢复可见；无需重启应用。
-- 该展示投影以 Host 的实时开关为准（`settingService.get` 投影）；agent 侧刷新/下载仍以 agent env 投影为准（重启应用后生效）。
+- **关闭时的展示投影**：商店 UI 以 `settingService.get()` 的 `officialServices.marketplace` 为展示事实源（字段缺省或读取失败按关闭，fail-closed）。
+  - 已缓存的官方 CDN 条目继续在“公开”分段可见、可打开详情：目录是只读快照，展示不需要联网；
+  - 打开非内置的官方 CDN 缓存条目详情时，顶部**常驻**引导横幅（文案里的“Z.AI 服务”是跳转入口，点击直达 设置 → Z.AI 服务）；判定只依赖设置事实与条目来源（`marketplace` 为官方市场且非内置），与任何一次刷新成功/失败无关，禁止做成概率性出现；
+  - 内置插件（随包 seed，含可恢复的已卸载内置）**不显示**该横幅：它们不依赖官方网络；
+  - 展示事实为关闭时，进入商店页跳过官方市场目录自动刷新；否则节流窗口内会反复发起注定被策略拒绝的请求，失败诊断落进 `store.error`，表现为“概率出现的红色横幅”；
+  - 手动刷新仍会真实发起；失败时页面错误横幅同样把“Z.AI 服务”渲染为跳转入口；
+  - 插件列表的“添加”菜单第一项提供“打开 Z.AI 服务设置”，供没有任何本地缓存的用户直达开关；
+  - 已安装插件列表不过滤，用户仍可管理本地已安装的插件。
+- Host 的插件 overview 保持透传（不再过滤官方市场或候选插件，也不注入展示开关）；关闭态的可见性与引导由 renderer 按设置事实判定。
+- 本地市场记录与缓存不主动删除：重新打开开关后详情页引导横幅立即消失（设置事实实时更新）；无需重启应用。
+- 该展示判定以 renderer 读取到的设置事实为准（`settingService.get` 投影）；agent 侧刷新/下载仍以 agent env 投影为准（重启应用后生效）。
 - **clientConfig**：只负责客户端配置与启动预热数据（`clientConfigService`）。**不覆盖 Provider 模板**——模型预设以内置配置为唯一事实源，CDN 模板下载链路不恢复（与“builtin json 是 builtin Provider 唯一事实源、CDN 只作套餐模板投递通道”的架构决策冲突）。
 - **官方平台 URL 的三层裁决**：`marketplace` / `clientConfig` 命中登记路径且开关开启才放行；命中已下线功能的路径恒拦截；未登记路径（含已下线的分享）恒拦截。已下线路径的正则保留在 `officialPlatformPolicy` 的独立表里，只为让报错精确指向具体功能，而不是含糊的“已下线或未登记”。匹配顺序上已下线表优先：`account` 的 `client/claim` 会被 `clientConfig` 的 `client` 前缀吞掉，反过来会让套餐认领路径在 clientConfig 开启时被误放行。
 - **account（原说明，能力已下线）**：浏览器授权登录入口原本只在用户主动打开的模型设置页（provider 详情）提供；OAuth 流程与 CLI 一致（浏览器授权 + Host 轮询 + deep link 回调）。能力已随去智谱化移除，`oauthService` 的相关入口恒返回未接入态或抛“已下线”，UI 不再提供入口。
@@ -90,5 +98,5 @@ Host spawn agent（每次 spawn 都读当前设置）
 5. 真实业务入口：关闭时 `clientConfigService` 在凭证与网络前兜底且 `resolveRemoteCdnBaseUrls` 对默认官方源返回空；打开后分别真的拉取客户端配置并出现 CDN 下载源。`offPeakServerClient` / `FeedbackHttpClient` 能力已下线，关闭与“存量开关仍写着开启”两种状态下都必须在凭证与网络前拒绝，且文案为“已下线”。显式 `ZCODE_REMOTE_ASSET_CDN_BASE_URL` 与构建内置的 `ZCODIUM_REMOTE_ASSET_CDN_BASE_URL` 在开关关闭时仍返回对应自建源、开关打开时保持原值，不被开关改写；显式覆盖优先于内置源。
 6. Desktop → Agent 投影：`buildOfficialServiceEnvPatch` 输出完整 2 键（开=1/关=0）；开关关闭时覆盖 shell 残留的 `=1`；已下线功能不再有环境变量映射，避免残留的 `=1` 看起来仍能放行；开关打开时 agent 的默认市场集合包含官方来源，关闭时不含。
 7. account 浏览器登录：能力已下线，模型设置页不再提供该入口。
-8. marketplace 关闭态：Host overview 过滤官方市场与官方候选插件并注入 `officialMarketplaceEnabled=false`；“公开”分段为空并展示开关引导文案；已安装列表保留；打开/关闭切换即时生效（Host 实时开关），无需重启。
-9. 回归测试：`appSettingsSchema` 保留字段、`update` 落盘、`get` 读回、跨进程投影、开关放行与真实业务入口、官方市场 seed 与 env 投影、关闭态公开投影过滤；`pnpm typecheck`、`pnpm lint`、架构检查通过。
+8. marketplace 关闭态：官方服务设置关闭时，“公开”分段仍展示已缓存的官方 CDN 条目；非内置的官方 CDN 条目详情顶部常驻引导横幅，“Z.AI 服务”可点击直达设置分区；内置插件条目（`builtin: true`）不显示横幅；进入商店页不触发官方市场目录自动刷新；添加菜单第一项跳转 设置 → Z.AI 服务；打开/关闭切换即时生效，无需重启。
+9. 回归测试：`appSettingsSchema` 保留字段、`update` 落盘、`get` 读回、跨进程投影、开关放行与真实业务入口、官方市场 seed 与 env 投影、关闭态详情引导横幅与内置豁免、添加菜单跳转；`pnpm typecheck`、`pnpm lint`、架构检查通过。

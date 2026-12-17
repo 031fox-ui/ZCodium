@@ -563,6 +563,10 @@ describe("ZCode plugins", () => {
         workingDirectory: root,
       });
       expect(overview.restorableBuiltins.map((p) => p.id)).toContain(SKILL_CREATOR_PLUGIN_ID);
+      // 可恢复条目来自随包内置定义，必须带 builtin 标记供 UI 免去官方服务引导横幅。
+      expect(
+        overview.restorableBuiltins.find((p) => p.id === SKILL_CREATOR_PLUGIN_ID)?.builtin,
+      ).toBe(true);
     } finally {
       await rm(root, { force: true, recursive: true });
     }
@@ -588,6 +592,10 @@ describe("ZCode plugins", () => {
       expect(
         overview.availablePlugins.find((plugin) => plugin.id === documentsId)?.componentTypes,
       ).toContain("ui");
+      // 目录条目来自随包 seed（带 cachePath），同样标记为 builtin。
+      expect(overview.availablePlugins.find((plugin) => plugin.id === documentsId)?.builtin).toBe(
+        true,
+      );
       expect(
         overview.restorableBuiltins.find((plugin) => plugin.id === documentsId)?.componentTypes,
       ).toEqual(["ui"]);

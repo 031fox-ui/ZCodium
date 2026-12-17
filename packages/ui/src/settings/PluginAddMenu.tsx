@@ -1,4 +1,4 @@
-import { ChevronDown, Loader2, Plus, Sparkles } from "lucide-react";
+import { ChevronDown, Loader2, Plus, Settings, Sparkles } from "lucide-react";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
 import { Button } from "@/components/ui/button.js";
 import {
@@ -9,6 +9,8 @@ import {
 } from "@/components/ui/dropdown-menu.js";
 import { usePluginCreator } from "@/hooks/usePluginCreator.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { setPendingSettingsSectionIntent } from "@/lib/settingsNavigation.js";
+import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 
 export function PluginAddMenu({
   onCreateTask,
@@ -23,6 +25,7 @@ export function PluginAddMenu({
 }) {
   const { intl } = useZCodeIntl();
   const creator = usePluginCreator(onCreateTask, isWebRemoteControl);
+  const openSettingsTab = useOptionalTabStore((state) => state.openSettingsTab);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -33,6 +36,18 @@ export function PluginAddMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" data-testid="plugin-add-menu">
+        {/* 第一位是官方插件入口：没有本地缓存时，用户不知道该去哪里打开官方市场。 */}
+        <DropdownMenuItem
+          data-testid="plugin-store-official-services-menu-item"
+          onSelect={() => {
+            // 设置页已打开时会通过事件即时切换到“Z.AI 服务”分区。
+            setPendingSettingsSectionIntent("officialServices");
+            openSettingsTab?.();
+          }}
+        >
+          <Settings className="size-4" aria-hidden="true" />
+          {intl.formatMessage({ id: "settings.plugins.store.openOfficialServicesSettings" })}
+        </DropdownMenuItem>
         <DropdownMenuItem
           data-testid="plugin-create-menu-item"
           disabled={creator.busy || !creator.available}
