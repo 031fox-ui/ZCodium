@@ -108,7 +108,11 @@ import { ensureSshRemoteReleaseAssets } from "./test/e2e/helpers/e2e-ssh-remote-
 import {
   ASK_USER_QUESTION_E2E_CLOCK_SCALE_ENV,
   BIGMODEL_PROVIDER_ID,
+  DATA_ROOT_MANIFEST_FILE_NAME,
+  DATA_ROOT_MANIFEST_SCHEMA_VERSION,
+  DATA_ROOT_PRODUCT_ID,
   ZAI_PROVIDER_ID,
+  ZCODE_VERSION,
 } from "@zcode/shared";
 import {
   seedPersonalProviderConfig,
@@ -216,8 +220,8 @@ const E2E_HOME_DIR = resolve(
 const E2E_PACKAGED_APP_BINARY_PATH = process.env.ZCODE_E2E_PACKAGED_APP_PATH?.trim()
   ? resolve(process.env.ZCODE_E2E_PACKAGED_APP_PATH)
   : null;
-// 目录隔离已回滚：所有 Desktop E2E 继续使用历史 ~/.zcode 布局。
-const E2E_STORAGE_ROOT = resolve(E2E_HOME_DIR, ".zcode");
+// 产品数据根已统一为 ~/.zcodium；E2E seed 必须与应用读取路径一致。
+const E2E_STORAGE_ROOT = resolve(E2E_HOME_DIR, ".zcodium");
 const E2E_APP_CONFIG_DIR = resolve(E2E_STORAGE_ROOT, "v2");
 const E2E_APP_SETTINGS_FILE = resolve(E2E_APP_CONFIG_DIR, "setting.json");
 const E2E_APP_CREDENTIALS_FILE = resolve(E2E_APP_CONFIG_DIR, "credentials.json");
@@ -3382,6 +3386,23 @@ function runGitE2ECommand(cwd: string, args: string[]) {
 
 function seedE2EStartupState(specs: string[] = []) {
   mkdirSync(E2E_APP_CONFIG_DIR, { recursive: true });
+  // 修复原因：E2E 在应用启动前预先写入 .zcodium/v2。必须先声明数据根归属，
+  // 否则启动器会把缺少 manifest 的目录判为 unowned 并整体备份让路，所有 seed 丢失。
+  writeFileSync(
+    resolve(E2E_STORAGE_ROOT, DATA_ROOT_MANIFEST_FILE_NAME),
+    JSON.stringify(
+      {
+        product: DATA_ROOT_PRODUCT_ID,
+        schemaVersion: DATA_ROOT_MANIFEST_SCHEMA_VERSION,
+        createdBy: "desktop",
+        createdAt: new Date().toISOString(),
+        firstSeenVersion: ZCODE_VERSION,
+      },
+      null,
+      2,
+    ),
+    "utf-8",
+  );
   const useFreshConversationWorkspace = specs.some((spec) =>
     spec.includes("conversation-session-conversation-workspace.test.ts"),
   );
@@ -3429,6 +3450,9 @@ function seedE2EStartupState(specs: string[] = []) {
         providerFamilyDomain: shouldUseBigmodelAuth ? "bigmodel" : "zai",
         providerFamilyDomainMigrated: true,
         providerFamilyDomainUpdatedAt: now,
+        // E2E 是已完成去智谱迁移的稳定环境；若缺此守卫，renderer 启动清理会删掉
+        // providerFamilyDomain，登录门禁随后把 Personal Provider 环境误判为未配置。
+        retiredProviderFamilySettingsPurged: true,
         ...(modelProviderRegressionFixture
           ? {
               recentProjects: [legacyDefaultProjectPath, ...passiveWorkspacePaths],

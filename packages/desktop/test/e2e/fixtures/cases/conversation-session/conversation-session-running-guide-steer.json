@@ -93,6 +93,20 @@
       "syntheticReason": "稳定观察 guide 从 steer queue drain 为真实 user row，并保留后续 running 窗口。"
     },
     {
+      "id": "upstream-running-guide-edited-base-slow-stream",
+      "kind": "main",
+      "timingPolicy": "controlled-stream",
+      "source": "synthetic",
+      "syntheticReason": "D20 需要独立稳定 running 窗口；共享 E2E_RUNNING_GUIDE_STEER_BASE 会被同组前一用例先消费。"
+    },
+    {
+      "id": "upstream-running-guide-edited-followup-drain",
+      "kind": "main",
+      "timingPolicy": "controlled-stream",
+      "source": "synthetic",
+      "syntheticReason": "D20 需要在 guide 已 drain 成正式 user row 且仍在请求时 stop。"
+    },
+    {
       "id": "upstream-running-guide-steer-edited",
       "kind": "main",
       "timingPolicy": "fast-text",

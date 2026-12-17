@@ -21,9 +21,9 @@ export function resolveE2EHomeDir({
 }
 
 export function resolveE2EStorageRoot(e2eHomeDir = resolveE2EHomeDir()): string {
-  // Bug 根因：回滚 storage profile 时删除了仍被 E2E 用例依赖的路径 helper。
-  // E2E 继续隔离 HOME，但 CLI 根固定使用历史目录 .zcode，不再区分 dev/stable profile。
-  return join(e2eHomeDir, ".zcode");
+  // 产品数据根已统一为 .zcodium；helper 必须与应用实际读取路径一致，
+  // 否则测试读写的 CLI/设置目录与应用无关，断言会永远看到空配置。
+  return join(e2eHomeDir, ".zcodium");
 }
 
 export function resolveE2ERuntimeRoot(e2eHomeDir = resolveE2EHomeDir()): string {
