@@ -3,8 +3,8 @@
 import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
 import { AddMarketplaceSourceDialog } from "@/settings/AddMarketplaceSourceDialog.js";
 import {
@@ -57,6 +57,30 @@ describe("PluginStoreSourcesDialog", () => {
 
     expect(html).toContain("Archive download timed out");
     expect(html).toContain("Refresh failed");
+  });
+
+  it("turns the official services mention in a refresh failure into a jump link", () => {
+    const onOpenOfficialServicesSettings = vi.fn();
+    render(
+      createElement(
+        ZCodeIntlProvider,
+        { initialLocale: "en-US" },
+        createElement(PluginStoreSourceRefreshFailure, {
+          failure: {
+            code: "official_platform_blocked",
+            failedAt: "2026-08-06T03:55:00.000Z",
+            message:
+              "ZCodium 默认不连接官方平台，marketplace 功能未开启。可前往设置的“Z.AI 服务”里打开；反馈请访问 https://github.com/ZCodium-project/ZCodium/issues",
+          },
+          onOpenOfficialServicesSettings,
+        }),
+      ),
+    );
+
+    const link = screen.getByTestId("official-services-settings-link");
+    expect(link.textContent).toBe("Z.AI 服务");
+    fireEvent.click(link);
+    expect(onOpenOfficialServicesSettings).toHaveBeenCalledTimes(1);
   });
 
   // claude-plugins-official 的刷新失败不提示（任何原因）；其它来源仍显示失败行。

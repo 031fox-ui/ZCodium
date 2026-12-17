@@ -7555,7 +7555,7 @@ const zhCN: Record<string, string> = {
   "settings.officialServicesTitle": "Z.AI 服务",
   "settings.plugins.store.officialMarketplaceDisabled":
     "Z.AI 官方插件市场已关闭。可前往设置的“Z.AI 服务”里打开“Z.AI 插件市场与 CDN”。",
-  "settings.plugins.store.openOfficialServicesSettings": "打开 Z.AI 服务设置",
+  "settings.plugins.store.openOfficialServicesSettings": "前往Z.AI服务",
   "webRemoteControl.botChannel.astrbot.description": "通过 AstrBot 打开的聊天平台访问这个工作区。",
   "webRemoteControl.botChannel.astrbot.title": "AstrBot",
   "zcode.error.providerBusiness.3007": "请求被网关安全校验拒绝，请稍后重试或联系支持。",

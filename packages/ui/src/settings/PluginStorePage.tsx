@@ -663,6 +663,7 @@ export function PluginStorePage({
           void removeMarketplace(marketplace, pluginManagementService)
         }
         operationId={operationId}
+        onOpenOfficialServicesSettings={openOfficialServicesSettings}
       />
       <AddMarketplaceSourceDialog
         open={addSourceOpen}
