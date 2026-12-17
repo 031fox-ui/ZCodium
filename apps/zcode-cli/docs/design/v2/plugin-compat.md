@@ -156,7 +156,7 @@ Startup must seed bundled official plugins before plugin discovery:
 
 ```text
 packages/android-emulator-plugin/
-  -> ~/.zcode/cli/plugins/cache/zcode-plugins-official/android-emulator/0.1.0/
+  -> ~/.zcodium/cli/plugins/cache/zcode-plugins-official/android-emulator/0.1.3/
 packages/ios-simulator-plugin/
   -> ~/.zcode/cli/plugins/cache/zcode-plugins-official/ios-simulator/0.1.0/
 packages/browser-use-plugin/
