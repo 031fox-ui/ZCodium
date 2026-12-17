@@ -226,15 +226,20 @@ Message from coordinator:
       const restored = (
         await getUpstreamRequestEvidence({ lastUserMessageIncludes: [restoredMarker] })
       )[0]!;
-      const lastInput = (
+      const restoredMessages = (
         restored.requestJson as { messages: Array<{ role: string; content: unknown }> }
-      ).messages.at(-1)!;
-      expect(lastInput.role).toBe("user");
-      expect(wireText(lastInput.content)).toContain(restoredBody);
-      expect(wireText(lastInput.content)).not.toContain(
+      ).messages;
+      // 冷恢复时 Windows 自动检测 Git Bash 会在恢复正文之后追加一条 shell 环境提醒，
+      // 它属于独立的 system 提醒而不是用户输入；断言必须定位携带恢复正文的那条消息。
+      const lastInput = restoredMessages.findLast((message) =>
+        wireText(message.content).includes(restoredMarker),
+      );
+      expect(lastInput?.role).toBe("user");
+      expect(wireText(lastInput?.content)).toContain(restoredBody);
+      expect(wireText(lastInput?.content)).not.toContain(
         "The coordinator sent a message while you were working:",
       );
-      expect(wireText(lastInput.content)).not.toContain("Another ZCode session sent a message:");
+      expect(wireText(lastInput?.content)).not.toContain("Another ZCode session sent a message:");
       for (const [marker, body, role] of [
         [
           guideOneMarker,
@@ -349,9 +354,11 @@ Message from coordinator:
     expect((await readSettings()).zcodeInteractionBehavior).toBe("guide");
 
     const runId = Date.now();
-    const baseMarker = `E2E_RUNNING_GUIDE_STEER_BASE_${runId}`;
-    const guidedMarker = `E2E_RUNNING_GUIDE_STEER_FOLLOWUP_${runId}`;
-    const editedMarker = `E2E_RUNNING_GUIDE_STEER_EDITED_${runId}`;
+    // 独立标记：同组前面的 running guide 用例已消耗 E2E_RUNNING_GUIDE_STEER_*
+    // 的 maxMatches=1 fixture，复用会让本用例的基础慢流落到通用 fixture。
+    const baseMarker = `E2E_RUNNING_GUIDE_EDITED_BASE_${runId}`;
+    const guidedMarker = `E2E_RUNNING_GUIDE_EDITED_FOLLOWUP_${runId}`;
+    const editedMarker = `E2E_RUNNING_GUIDE_EDITED_TEXT_${runId}`;
 
     await sendV4Prompt(
       `E2E_SLOW_STREAM ${baseMarker}: Reply with exactly "${E2E_REPLY_TOKEN}" and no other text.`,
@@ -370,6 +377,9 @@ Message from coordinator:
       async () => (await getGuidedPromptProjection(guidedMarker)).location === "user-message",
       { timeout: 30000, timeoutMsg: "D20 引导消息没有 drain 成正式 user row" },
     );
+    // 只有 guide 真正进入下一次 provider request，才证明它已从 pending steer
+    // 收口为 transcript 中的正式 user row；否则 stop 会撤销尚未提交的 live 行。
+    await waitForUpstreamRequestContaining(guidedMarker);
 
     await clickV4Stop();
     await waitForV4ConversationState(
