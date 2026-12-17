@@ -1,12 +1,10 @@
 # Login Page
 
-启动阶段如果没有恢复到 OAuth 用户，且没有可用模型供应商配置，Root 会展示 `WelcomeScreen`。
+启动阶段即使没有恢复 OAuth 用户、也没有可用模型供应商配置，Root 也不再自动展示 `WelcomeScreen`：provider 可用性守卫只完成启动可用性探针，不打开登录入口。应用直接进入默认会话 workspace；空草稿首页展示 `modelConfigMissing` 错误横幅，引导用户去设置里配置模型供应商。
 
-所有应用内登录入口都收敛到 `WelcomeScreen`，并复用 `LoginPanel` 的 OAuth 和 API Key 流程，避免手动登录、启动引导、模型供应商连接出现多套状态机：
+所有应用内登录入口都收敛到 `WelcomeScreen`，并复用 `LoginPanel` 的 OAuth 和 API Key 流程，避免手动登录、模型供应商连接出现多套状态机：
 
-- 启动自动引导：`WelcomeScreen`，由 provider 可用性守卫打开
-- 手动登录入口：`WelcomeScreen`，从设置页或 workspace shell 的登录操作打开
-- 模型供应商连接：`loginEntryRequest` 会打开 `WelcomeScreen` 并自动启动指定 provider 的 OAuth
+- 手动登录入口：`WelcomeScreen`，从设置页或 workspace shell 的登录操作（`TID_LOGIN_TRIGGER`）打开
 - 登录内容容器：使用 `bg-background`、`border-popover-border`、`shadow-md`
 
 完成 OAuth 回调、保存 API Key 或点击 API Key 表单底部的“跳过”后，登录页关闭并回到正常 Root 路由。

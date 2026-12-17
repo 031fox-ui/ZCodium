@@ -7,7 +7,6 @@ import { logger } from "@/logger.js";
 export interface ProviderAvailabilityLoginEntryGuardResult {
   hasUsableProvider: boolean;
   providerCount: number;
-  shouldOpenLoginEntry: boolean;
 }
 
 export function useProviderAvailabilityLoginEntryGuard({
@@ -19,7 +18,7 @@ export function useProviderAvailabilityLoginEntryGuard({
   modelSelectionError,
   refreshProviderState,
   readModelSelectionView,
-  setLoginEntryOpen,
+  closeStartupLoginEntry,
 }: {
   enabled?: boolean;
   user: UserInfo | null;
@@ -29,7 +28,7 @@ export function useProviderAvailabilityLoginEntryGuard({
   modelSelectionError?: Error;
   refreshProviderState: () => Promise<void>;
   readModelSelectionView: () => Promise<ModelSelectionView>;
-  setLoginEntryOpen: (open: boolean) => void;
+  closeStartupLoginEntry: () => void;
 }) {
   const [startupCheckCompleted, setStartupCheckCompleted] = useState(!enabled);
   const startupCheckCompletedRef = useRef(false);
@@ -41,7 +40,6 @@ export function useProviderAvailabilityLoginEntryGuard({
         return {
           hasUsableProvider: true,
           providerCount: modelSelectionView?.providers.length ?? 0,
-          shouldOpenLoginEntry: false,
         } satisfies ProviderAvailabilityLoginEntryGuardResult;
       }
 
@@ -54,33 +52,32 @@ export function useProviderAvailabilityLoginEntryGuard({
         : modelSelectionView;
       const availability = resolveProviderAvailabilityState({ modelSelectionView: refreshedView });
       const { hasUsableProvider, providerCount } = availability;
-      const shouldOpenLoginEntry = !providerFamilyDomain || (!user && !hasUsableProvider);
 
-      // 未登录且没有可用模型配置时必须引导用户连接账号或填写 API Key。
-      // 启动检查、API Key 设置回流等入口统一走这里，避免各处复制判断后语义分叉。
-      logger.info("[Root] provider 可用性登录入口守卫完成检查", {
+      // 产品规则：ZCodium 没有官方账号体系，启动或设置回流时不得因“未登录 /
+      // 没有可用 provider”自动打开“配置 API”登录入口。没有可用模型时直接进入
+      // 工作区，由空草稿首页的 modelConfigMissing 横幅引导用户去设置里配置。
+      // 守卫只保留可用性探针与关闭启动登录态的语义；手动登录入口不经过这里。
+      logger.info("[Root] provider 可用性守卫完成检查", {
         reason: options.reason,
         source: availability.source,
         providerCount,
         hasUsableProvider,
         hasUser: Boolean(user),
         hasProviderFamilyDomain: Boolean(providerFamilyDomain),
-        shouldOpenLoginEntry,
       });
-      setLoginEntryOpen(shouldOpenLoginEntry);
+      closeStartupLoginEntry();
       return {
         hasUsableProvider,
         providerCount,
-        shouldOpenLoginEntry,
       } satisfies ProviderAvailabilityLoginEntryGuardResult;
     },
     [
+      closeStartupLoginEntry,
       enabled,
       modelSelectionView,
       providerFamilyDomain,
       refreshProviderState,
       readModelSelectionView,
-      setLoginEntryOpen,
       user,
     ],
   );
