@@ -110,6 +110,9 @@ export interface ZCodeAvailablePluginData {
   description?: string;
   version?: string;
   installed: boolean;
+  // 内置插件标记：随包 seed 的官方条目带 cachePath，区别于从 CDN 目录缓存来的候选。
+  // UI 在官方服务关闭时只对非内置的官方缓存条目显示引导横幅。
+  builtin?: boolean;
   componentTypes?: string[];
   hookDetails?: PluginHookDetail[];
   // 商店信息（显示名/icon/分类/作者/链接/hero/示例提示词），来自目录条目。
@@ -356,6 +359,7 @@ export function getZCodePluginsOverview(
       marketplace: ZCODE_OFFICIAL_PLUGIN_MARKETPLACE,
       version: def.version,
       installed: false,
+      builtin: true,
       // Bugfix：可恢复条目只带 listing 时丢了 "ui"，卸载后的文档插件从「UI 插件」掉进分类分组。
       ...(def.componentTypes ? { componentTypes: [...def.componentTypes] } : {}),
       ...(listing ? { listing } : {}),
@@ -1223,6 +1227,12 @@ function toAvailablePluginData(
     ...(entry.description ? { description: entry.description } : {}),
     ...(entry.version ? { version: entry.version } : {}),
     installed: installedIds.has(id),
+    // 仅官方市场条目可由 cachePath 判定内置：cachePath 只由内置 seed 写入
+    // （source 为 filesystem/sea），CDN 目录条目没有本地路径；第三方市场即使手写
+    // cachePath 也不能拿到 builtin 标记。
+    ...(marketplace === ZCODE_OFFICIAL_PLUGIN_MARKETPLACE && entry.cachePath !== undefined
+      ? { builtin: true }
+      : {}),
     componentTypes: inferComponentTypes(entry.raw),
     ...(entry.listing ? { listing: entry.listing } : {}),
   };

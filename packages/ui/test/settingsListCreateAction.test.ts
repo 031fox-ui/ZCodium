@@ -102,14 +102,20 @@ describe("settings list create actions", () => {
     expect(source).not.toContain("SettingsResourceHeaderActions");
   });
 
-  it("shares the two-item Add menu across plugin pages", async () => {
+  it("shares the three-item Add menu across plugin pages", async () => {
     const menu = await readFile(
       new URL("../src/settings/PluginAddMenu.tsx", import.meta.url),
       "utf8",
     );
-    expect(menu.match(/<DropdownMenuItem[\s>]/g)).toHaveLength(2);
+    expect(menu.match(/<DropdownMenuItem[\s>]/g)).toHaveLength(3);
+    expect(menu).toContain('id: "settings.plugins.store.openOfficialServicesSettings"');
     expect(menu).toContain('id: "pluginCreator.create"');
     expect(menu).toContain('id: "pluginCreator.addMarketplace"');
+    // 官方服务入口必须排在第一位：没有本地缓存时用户不知道去哪打开官方插件市场。
+    expect(menu.indexOf('id: "settings.plugins.store.openOfficialServicesSettings"')).toBeLessThan(
+      menu.indexOf('id: "pluginCreator.create"'),
+    );
+    expect(menu).toContain('setPendingSettingsSectionIntent("officialServices")');
     for (const file of ["PluginStorePage.tsx", "PluginsSection.tsx"]) {
       const source = await readFile(new URL(`../src/settings/${file}`, import.meta.url), "utf8");
       expect(source).toContain("<PluginAddMenu");

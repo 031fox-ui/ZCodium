@@ -560,6 +560,7 @@ function toAvailablePluginSummary(input: {
   description?: string;
   version?: string;
   installed: boolean;
+  builtin?: boolean;
   componentTypes?: string[];
   listing?: ZCodeAvailablePluginSummary["listing"];
 }): ZCodeAvailablePluginSummary {
@@ -570,6 +571,7 @@ function toAvailablePluginSummary(input: {
     ...(input.description ? { description: input.description } : {}),
     ...(input.version ? { version: input.version } : {}),
     installed: input.installed,
+    ...(input.builtin !== undefined ? { builtin: input.builtin } : {}),
     ...(input.componentTypes ? { componentTypes: input.componentTypes } : {}),
     ...(input.listing ? { listing: input.listing } : {}),
   };

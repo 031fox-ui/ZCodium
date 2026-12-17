@@ -2568,8 +2568,7 @@ const zhCN: Record<string, string> = {
   "settings.replyLanguageDescription": "Agent 用这个语言回复。留空时跟随对话语言。",
   "settings.replyLanguagePlaceholder": "例如：简体中文、English、Português (Brasil)",
   "settings.replyLanguageSaveError": "保存回复语言失败，请查看日志",
-  "settings.replyLanguageLocalOnly":
-    "回复语言只能在本机桌面端设置，请在本机打开“行为与工具”设置。",
+  "settings.replyLanguageLocalOnly": "回复语言只能在本机桌面端设置，请在本机打开“行为与工具”设置。",
   "settings.personalization.title": "个性化",
   "settings.personalization.description":
     "添加自定义指令来个性化 Agent 的回复，指令会应用到你本机 Agent 的后续会话；远程设备需单独配置。",
@@ -7555,7 +7554,8 @@ const zhCN: Record<string, string> = {
   "settings.officialServices.title": "Z.AI 服务连接",
   "settings.officialServicesTitle": "Z.AI 服务",
   "settings.plugins.store.officialMarketplaceDisabled":
-    "Z.AI 官方插件市场已关闭。可在“设置 → Z.AI 服务”中打开“Z.AI 插件市场与 CDN”。",
+    "Z.AI 官方插件市场已关闭。可前往设置的“Z.AI 服务”里打开“Z.AI 插件市场与 CDN”。",
+  "settings.plugins.store.openOfficialServicesSettings": "打开 Z.AI 服务设置",
   "webRemoteControl.botChannel.astrbot.description": "通过 AstrBot 打开的聊天平台访问这个工作区。",
   "webRemoteControl.botChannel.astrbot.title": "AstrBot",
   "zcode.error.providerBusiness.3007": "请求被网关安全校验拒绝，请稍后重试或联系支持。",

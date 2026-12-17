@@ -30,6 +30,7 @@ import {
   type PluginStoreActions,
 } from "@/settings/PluginStoreCard.js";
 import {
+  isOfficialCachedStoreItem,
   isTrustedImageUrl,
   KNOWN_CATEGORY_LABEL_IDS,
   resolveItemDescription,
@@ -84,6 +85,44 @@ export function resolveExamplePromptDocumentIcon(prompt: string): ExamplePromptD
   return "documents";
 }
 
+/** 官方平台策略文案固定为中文（来自 @zcode/shared），默认按中文短语切分。 */
+const DEFAULT_OFFICIAL_SERVICES_MENTION = "Z.AI 服务";
+
+/**
+ * 把提示文案中第一次出现的官方服务名称渲染成跳转按钮。
+ *
+ * 官方平台关闭的执行点在 agent 侧，抛出的错误文案由 shared 统一维护；
+ * 这里只做展示层切分，不改错误文本本身。找不到短语时原样输出文本。
+ */
+export function OfficialServicesMentionLink({
+  text,
+  onOpenSettings,
+  mention = DEFAULT_OFFICIAL_SERVICES_MENTION,
+}: {
+  text: string;
+  onOpenSettings: () => void;
+  mention?: string;
+}) {
+  const index = text.indexOf(mention);
+  if (index < 0) {
+    return <>{text}</>;
+  }
+  return (
+    <>
+      {text.slice(0, index)}
+      <button
+        type="button"
+        data-testid="official-services-settings-link"
+        className="inline rounded-sm font-medium text-inherit underline underline-offset-2 transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
+        onClick={onOpenSettings}
+      >
+        {mention}
+      </button>
+      {text.slice(index + mention.length)}
+    </>
+  );
+}
+
 export function PluginStoreDetailView({
   item,
   actions,
@@ -91,6 +130,8 @@ export function PluginStoreDetailView({
   onRetryDescribe,
   onUsePrompt,
   advanced,
+  officialServicesDisabled = false,
+  onOpenOfficialServicesSettings,
 }: {
   item: StorePluginItem;
   actions: PluginStoreActions;
@@ -100,6 +141,9 @@ export function PluginStoreDetailView({
   onUsePrompt: (item: StorePluginItem, prompt: string) => void;
   /** 高级折叠区（rootPath/Hook 明细/配置项），仅已安装且有运行时信息时由父级注入。 */
   advanced?: ReactNode;
+  /** 官方服务（Z.AI 插件市场与 CDN）当前关闭：仅对官方 CDN 缓存条目显示引导横幅。 */
+  officialServicesDisabled?: boolean;
+  onOpenOfficialServicesSettings?: () => void;
 }) {
   const { intl, locale } = useZCodeIntl();
   const displayName = resolveItemDisplayName(item, locale);
@@ -122,8 +166,33 @@ export function PluginStoreDetailView({
   const componentsLoading = !item.info && (describeEntry?.status ?? "loading") === "loading";
   const componentsFailed = !item.info && describeEntry?.status === "error";
 
+  // 官方服务关闭时，官方 CDN 缓存条目详情顶部常驻引导横幅（内置插件豁免）。
+  // 判定只依赖设置事实与条目来源，不受一次刷新请求成功/失败影响，避免概率性出现。
+  const showOfficialServicesGuidance =
+    officialServicesDisabled &&
+    isOfficialCachedStoreItem(item) &&
+    onOpenOfficialServicesSettings !== undefined;
+  const officialServicesMention = locale.startsWith("zh") ? "Z.AI 服务" : "Z.AI services";
+
   return (
     <div className="space-y-8" data-testid="plugin-store-detail" data-plugin-id={item.id}>
+      {showOfficialServicesGuidance ? (
+        <div
+          data-testid="plugin-store-official-services-disabled"
+          className="flex items-start gap-2 rounded-xl border border-warning/30 bg-warning/10 px-3 py-2 text-ui-base text-warning"
+        >
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <p className="min-w-0">
+            <OfficialServicesMentionLink
+              text={intl.formatMessage({
+                id: "settings.plugins.store.officialMarketplaceDisabled",
+              })}
+              mention={officialServicesMention}
+              onOpenSettings={onOpenOfficialServicesSettings}
+            />
+          </p>
+        </div>
+      ) : null}
       {/* 头部：大图标后，显示名与菜单/主按钮同排；简介和来源提示另起一行。 */}
       <div className="space-y-3">
         <PluginStoreAvatar item={item} className="size-16 rounded-2xl" iconClassName="size-6" />
@@ -345,11 +414,8 @@ function ComponentSection({ group }: { group: PluginComponentDisplayGroup }) {
               </div>
               {componentItem.description ? (
                 <div className="mt-0.5 line-clamp-1 text-ui-base text-foreground-subtle">
-                  {resolveBuiltInPluginComponentDescription(
-                    componentItem.name,
-                    group.kind,
-                    intl,
-                  ) ?? componentItem.description}
+                  {resolveBuiltInPluginComponentDescription(componentItem.name, group.kind, intl) ??
+                    componentItem.description}
                 </div>
               ) : null}
             </div>

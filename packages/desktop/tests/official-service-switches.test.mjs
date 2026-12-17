@@ -202,26 +202,29 @@ test("agent spawn env and protocol entrypoint carry the official switches", asyn
   );
 });
 
-test("host filters the official marketplace from the public projection when the switch is off", () => {
+test("host keeps cached official marketplace entries visible when the switch is off", () => {
   const home = mkdtempSync(join(tmpdir(), "zcode-official-overview-"));
   const filter = runProbe(home, "overview-filter");
 
-  // 关闭：官方市场与官方候选插件不可见，已安装列表保留；标记为 false（UI 展示引导）。
-  assert.deepEqual(filter.closedMarketplaces, ["probe-market"], "关闭时公开市场不得包含官方市场");
+  // 关闭：缓存目录继续透传，UI 在详情页按设置显示引导横幅（内置插件豁免）。
+  // 过滤会隐藏缓存候选，用户就无法从市场打开它们了解如何启用官方服务。
+  assert.deepEqual(
+    filter.closedMarketplaces,
+    ["zcode-plugins-official", "probe-market"],
+    "关闭时缓存市场仍应透传",
+  );
   assert.deepEqual(
     filter.closedAvailable,
-    ["probe@probe-market"],
-    "关闭时公开候选插件不得包含官方插件",
+    ["github@zcode-plugins-official", "probe@probe-market"],
+    "关闭时缓存候选插件仍应透传",
   );
   assert.deepEqual(
     filter.closedInstalled,
     ["github@zcode-plugins-official"],
     "已安装列表必须保留，用户仍可管理本地插件",
   );
-  assert.equal(filter.closedFlag, false, "关闭时必须注入 officialMarketplaceEnabled=false");
 
-  // 打开：官方市场与候选插件恢复可见；标记为 true。
+  // 打开：overview 维持同一份透传数据。
   assert.deepEqual(filter.openedMarketplaces, ["zcode-plugins-official", "probe-market"]);
   assert.deepEqual(filter.openedAvailable, ["github@zcode-plugins-official", "probe@probe-market"]);
-  assert.equal(filter.openedFlag, true, "打开时 officialMarketplaceEnabled=true");
 });

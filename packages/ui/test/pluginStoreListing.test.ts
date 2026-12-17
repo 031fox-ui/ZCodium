@@ -11,6 +11,7 @@ import {
   formatCanonicalPluginName,
   formatCanonicalMarketplaceName,
   groupItemsByCategory,
+  isOfficialCachedStoreItem,
   resolveItemDescription,
   resolveItemDisplayName,
   resolvePluginDisplayName,
@@ -658,5 +659,41 @@ describe("document plugin default order", () => {
       marketplace: "personal",
     }));
     expect(sortInstalledStripItems(personal, "en-US")[0]?.name).toBe("aaa");
+  });
+});
+
+describe("official cached store items", () => {
+  it("marks builtin seeds separately from official CDN cache entries", () => {
+    const items = buildStoreItems({
+      marketplaces: [makeMarketplace({ id: "zcode-plugins-official" })],
+      marketplaceAvailabilityKnown: true,
+      availablePlugins: [
+        makeSummary({ id: "documents@zcode-plugins-official", builtin: true }),
+        makeSummary({ id: "lark-cli@zcode-plugins-official" }),
+      ],
+      installedPlugins: [],
+      plugins: [makeInfo({ id: "diagnostics@zcode-plugins-official", source: "official" })],
+      restorableBuiltins: [
+        makeSummary({ id: "skill-creator@zcode-plugins-official", builtin: true }),
+      ],
+    });
+    const byId = new Map(items.map((item) => [item.id, item]));
+
+    expect(byId.get("documents@zcode-plugins-official")?.builtin).toBe(true);
+    expect(byId.get("lark-cli@zcode-plugins-official")?.builtin).toBe(false);
+    // 运行时 source=official 与可恢复内置都属于随包 seed。
+    expect(byId.get("diagnostics@zcode-plugins-official")?.builtin).toBe(true);
+    expect(byId.get("skill-creator@zcode-plugins-official")?.builtin).toBe(true);
+
+    // 只有官方 CDN 缓存条目在官方服务关闭时显示引导横幅。
+    expect(isOfficialCachedStoreItem(byId.get("documents@zcode-plugins-official")!)).toBe(false);
+    expect(isOfficialCachedStoreItem(byId.get("lark-cli@zcode-plugins-official")!)).toBe(true);
+    expect(isOfficialCachedStoreItem(byId.get("skill-creator@zcode-plugins-official")!)).toBe(
+      false,
+    );
+  });
+
+  it("keeps personal marketplace entries out of the official guidance", () => {
+    expect(isOfficialCachedStoreItem({ marketplace: "personal" })).toBe(false);
   });
 });

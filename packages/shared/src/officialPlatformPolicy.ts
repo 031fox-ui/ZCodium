@@ -107,7 +107,7 @@ export function isOfficialPlatformEnabled(): boolean {
 export function assertOfficialServiceAvailable(key: OfficialServiceKey): void {
   if (!isOfficialServiceEnabled(key)) {
     throw new Error(
-      `ZCodium 默认不连接官方平台，此功能未开启。可在设置的“官方服务”里打开；反馈请访问 ${ZCODIUM_ISSUES_URL}`,
+      `ZCodium 默认不连接官方平台，此功能未开启。可前往设置的“Z.AI 服务”里打开；反馈请访问 ${ZCODIUM_ISSUES_URL}`,
     );
   }
 }
@@ -169,7 +169,7 @@ export function assertOfficialServiceRemoved(key: RemovedOfficialServiceKey): vo
 export function assertOfficialPlatformAvailable(): void {
   if (!isOfficialPlatformEnabled()) {
     throw new Error(
-      `ZCodium 默认不连接官方平台，此功能未开启。可在设置的“官方服务”里打开；反馈请访问 ${ZCODIUM_ISSUES_URL}`,
+      `ZCodium 默认不连接官方平台，此功能未开启。可前往设置的“Z.AI 服务”里打开；反馈请访问 ${ZCODIUM_ISSUES_URL}`,
     );
   }
 }
@@ -308,7 +308,7 @@ export function assertOfficialPlatformAccessible(input: string | URL): void {
   }
   if (key) {
     throw new Error(
-      `ZCodium 默认不连接官方平台，${key} 功能未开启。可在设置的“官方服务”里打开；反馈请访问 ${ZCODIUM_ISSUES_URL}`,
+      `ZCodium 默认不连接官方平台，${key} 功能未开启。可前往设置的“Z.AI 服务”里打开；反馈请访问 ${ZCODIUM_ISSUES_URL}`,
     );
   }
   throw new Error(

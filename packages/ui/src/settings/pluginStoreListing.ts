@@ -76,7 +76,6 @@ export function resolveBuiltinPluginLocalizedDescription(
   );
 }
 
-
 /**
  * 仅在名称唯一时允许从目录条目回退解析 listing。
  * 能力协议的旧 payload 可能没有 pluginId；同名插件并存时继续按裸名称 join
@@ -108,6 +107,8 @@ export interface StorePluginItem {
   installed: boolean;
   /** 已卸载的内置插件（可恢复）：安装按钮走 restoreBuiltin。 */
   restorable: boolean;
+  /** 内置插件（随包 seed，非市场缓存）：官方服务关闭时不做引导横幅。 */
+  builtin?: boolean;
   /** 已安装但原 marketplace 已移除；仍可运行和管理，但不能更新。 */
   orphaned: boolean;
   listing?: ZCodePluginStoreListing;
@@ -115,6 +116,17 @@ export interface StorePluginItem {
   /** 运行时信息（仅已发现的已安装插件有）：启用态、组件、manifest 回退字段。 */
   info?: ZCodePluginInfo;
   installedMeta?: ZCodeInstalledPluginSummary;
+}
+
+/**
+ * 官方 CDN 缓存条目：来自官方市场、但不是随包内置 seed。
+ * 官方服务关闭时，只有这类条目需要显示“去设置打开”的引导横幅；
+ * 内置插件随包落盘、不依赖官方网络，不显示。
+ */
+export function isOfficialCachedStoreItem(
+  item: Pick<StorePluginItem, "builtin" | "marketplace">,
+): boolean {
+  return !item.builtin && isPublicStoreMarketplaceId(item.marketplace);
 }
 
 // 市场和右侧推荐共用按插件的忙碌判定，避免安装一个插件时禁用整个推荐列表。
@@ -188,7 +200,9 @@ export function formatCanonicalMarketplaceName(name: string, locale: string): st
 export function resolveItemDisplayName(item: StorePluginItem, locale: string): string {
   // 无 listing 的内置插件（如 node-repl-host）在详情页也只能回退到 manifest slug，
   // 先按完整 ID 查内置本地化表。
-  return resolveBuiltinPluginLocalizedName(item.id, locale) ?? resolvePluginDisplayName(item, locale);
+  return (
+    resolveBuiltinPluginLocalizedName(item.id, locale) ?? resolvePluginDisplayName(item, locale)
+  );
 }
 
 export function resolveItemDescription(item: StorePluginItem, locale: string): string | undefined {
@@ -330,6 +344,7 @@ export function buildStoreItems(input: {
       installed:
         info?.packageStatus === "missing" ? false : summary.installed || info !== undefined,
       restorable: false,
+      builtin: summary.builtin === true,
       orphaned: false,
       ...(summary.listing ? { listing: summary.listing } : {}),
       summary,
@@ -350,6 +365,7 @@ export function buildStoreItems(input: {
         ...existing,
         installed: false,
         restorable: true,
+        builtin: true,
         ...(existing.listing || summary.listing
           ? { listing: existing.listing ?? summary.listing }
           : {}),
@@ -363,6 +379,7 @@ export function buildStoreItems(input: {
       marketplace: summary.marketplace,
       installed: false,
       restorable: true,
+      builtin: true,
       orphaned: false,
       ...(summary.listing ? { listing: summary.listing } : {}),
       summary,
@@ -380,6 +397,8 @@ export function buildStoreItems(input: {
       marketplace: info.marketplace,
       installed: true,
       restorable: false,
+      // 运行时 source=official 即随包内置；cache/inline 不是内置 seed。
+      builtin: info.source === "official",
       // 目录条目缺失不等于 Marketplace Source 已删除，overview 失败时来源状态也未知。
       // official/inline 插件不能由目录缺失推导成孤立安装。
       orphaned:

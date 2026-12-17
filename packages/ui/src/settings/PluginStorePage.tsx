@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { useServices } from "@/hooks/useServices.js";
+import { useSettings } from "@/hooks/useSettingService.js";
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { useZCodeSessionService } from "@/hooks/useZCodeSessionService.js";
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
@@ -25,6 +26,7 @@ import {
 import { AddMarketplaceSourceDialog } from "@/settings/AddMarketplaceSourceDialog.js";
 import { PluginStoreListView, type PluginStoreSegment } from "@/settings/PluginStoreListView.js";
 import {
+  OfficialServicesMentionLink,
   PluginStoreAdvancedSection,
   PluginStoreDetailView,
 } from "@/settings/PluginStoreDetailView.js";
@@ -42,6 +44,7 @@ import { ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@zcode/shared";
 import { PluginUninstallConfirmDialog } from "@/settings/PluginUninstallConfirmDialog.js";
 import { usePluginUninstall } from "@/settings/usePluginUninstall.js";
 import { claimMarketplaceAutoRefresh } from "@/settings/officialMarketplaceAutoRefresh.js";
+import { setPendingSettingsSectionIntent } from "@/lib/settingsNavigation.js";
 import { consumePluginStoreOpenTarget } from "@/lib/pluginStoreNavigation.js";
 import { SettingsBreadcrumbReporter } from "@/settings/SettingsHeaderBreadcrumb.js";
 import {
@@ -69,6 +72,18 @@ export function PluginStorePage({
   const { intl, locale } = useZCodeIntl();
   const { order: storeOrder, refresh: refreshStoreOrder } = usePluginStoreOrder();
   const { pluginManagementService, skillsService } = useServices();
+  const { settings: appSettings, loading: appSettingsLoading } = useSettings();
+  // 官方服务（Z.AI 插件市场与 CDN）开关是“能否刷新/安装官方市场条目”的展示层事实源；
+  // 缺省或读取失败按关闭处理（fail-closed），与 officialPlatformPolicy 的默认断连一致。
+  const officialServicesEnabled = appSettings?.officialServices?.marketplace === true;
+  // 设置加载完成前不下结论，避免进入详情瞬间闪现引导横幅。
+  const officialServicesDisabled = !appSettingsLoading && !officialServicesEnabled;
+  const openSettingsTab = useOptionalTabStore((state) => state.openSettingsTab);
+  const openOfficialServicesSettings = useCallback(() => {
+    // 复用设置页一次性分区意图：设置页已打开时会由事件监听即时切换分区。
+    setPendingSettingsSectionIntent("officialServices");
+    openSettingsTab?.();
+  }, [openSettingsTab]);
   const zcodeSessionService = useZCodeSessionService(
     workspacePath ?? undefined,
     undefined,
@@ -79,9 +94,6 @@ export function PluginStorePage({
   const marketplaces = usePluginManagementStore((state) => state.marketplaces);
   const marketplaceAvailabilityKnown = usePluginManagementStore(
     (state) => state.marketplaceAvailabilityKnown,
-  );
-  const officialMarketplaceEnabled = usePluginManagementStore(
-    (state) => state.officialMarketplaceEnabled,
   );
   const availablePlugins = usePluginManagementStore((state) => state.availablePlugins);
   const installedPlugins = usePluginManagementStore((state) => state.installedPlugins);
@@ -138,7 +150,10 @@ export function PluginStorePage({
   // 目录自动刷新（Catalog Auto-Refresh）：只针对 ZCode 官方市场。每次进入商店页都刷新 CDN 目录，
   // 否则新上架插件要等用户手动点刷新才可见；以 10 分钟窗口节流，并在发起时占位防抖（失败/在飞不重复），
   // 判据见 officialMarketplaceAutoRefresh。状态放模块级而非组件 ref，因为每次进入都是重新挂载。
+  // 官方服务关闭时必须跳过：否则每次节流窗口都会发起注定被策略拒绝的刷新，
+  // 失败诊断落进 store.error，表现为“概率出现的红色横幅”。
   useEffect(() => {
+    if (!officialServicesEnabled) return;
     const official = marketplaces.find((item) => item.id === ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID);
     if (
       official &&
@@ -146,7 +161,7 @@ export function PluginStorePage({
     ) {
       void updateMarketplace(ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID, pluginManagementService);
     }
-  }, [marketplaces, pluginManagementService, updateMarketplace]);
+  }, [marketplaces, officialServicesEnabled, pluginManagementService, updateMarketplace]);
 
   const items = useMemo(
     () =>
@@ -531,7 +546,8 @@ export function PluginStorePage({
           className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-ui-base text-destructive"
           data-testid="plugin-store-error"
         >
-          {error}
+          {/* 官方平台策略文案里的“Z.AI 服务”渲染成跳转入口，用户可直达开关。 */}
+          <OfficialServicesMentionLink text={error} onOpenSettings={openOfficialServicesSettings} />
         </div>
       ) : null}
 
@@ -550,6 +566,8 @@ export function PluginStorePage({
             )
           }
           onUsePrompt={handleUsePrompt}
+          officialServicesDisabled={officialServicesDisabled}
+          onOpenOfficialServicesSettings={openOfficialServicesSettings}
           advanced={
             detailItem.info ? (
               <div className="space-y-4">
@@ -615,7 +633,6 @@ export function PluginStorePage({
           segment={segment}
           onSegmentChange={setSegment}
           onOpenManage={onManageInstalled}
-          officialMarketplaceEnabled={officialMarketplaceEnabled}
         />
       )}
 

@@ -321,7 +321,8 @@ if (mode === "baseline") {
   result.openedDefaults = defaults.length;
   result.openedDefaultSource = defaults[0]?.source ?? null;
 } else if (mode === "overview-filter") {
-  // Host 的公开市场投影：关闭时官方市场/候选插件从 overview 过滤且注入标记，已安装列表保留。
+  // Host 的公开市场投影：关闭时缓存目录继续透传（UI 在详情页按设置显示引导横幅，
+  // 内置插件豁免），已安装列表保留；Host 不再过滤官方条目。
   const { createPluginManagementService } = await import(
     new URL("../../../services/src/plugins/pluginManagementService.ts", import.meta.url).href
   );
@@ -378,13 +379,11 @@ if (mode === "baseline") {
   result.closedMarketplaces = closed.marketplaces.map((item) => item.id);
   result.closedAvailable = closed.availablePlugins.map((item) => item.id);
   result.closedInstalled = closed.installedPlugins.map((item) => item.id);
-  result.closedFlag = closed.officialMarketplaceEnabled;
 
   await service.update({ officialServices: { ...ALL_OFF, marketplace: true } });
   const opened = await pluginManagementService.getPluginsOverview({ workspacePath: home });
   result.openedMarketplaces = opened.marketplaces.map((item) => item.id);
   result.openedAvailable = opened.availablePlugins.map((item) => item.id);
-  result.openedFlag = opened.officialMarketplaceEnabled;
 } else if (mode === "marketplace-seed") {
   // agent 实际 seed 行为：关闭时不写官方市场；env 打开（Desktop 投影路径）后写入官方 CDN 来源。
   const { ensureDefaultPluginMarketplaces, loadKnownMarketplacesSync } = await import(

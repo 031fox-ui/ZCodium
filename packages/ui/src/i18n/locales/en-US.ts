@@ -7941,7 +7941,8 @@ const enUS: Record<string, string> = {
   "settings.officialServices.title": "Z.AI service connections",
   "settings.officialServicesTitle": "Z.AI services",
   "settings.plugins.store.officialMarketplaceDisabled":
-    'The Z.AI official plugin marketplace is off. Enable "Z.AI marketplace and CDN" under Settings → Z.AI services.',
+    'The Z.AI official plugin marketplace is off. Go to Settings → Z.AI services to enable "Z.AI marketplace and CDN".',
+  "settings.plugins.store.openOfficialServicesSettings": "Open Z.AI service settings",
   "webRemoteControl.botChannel.astrbot.description":
     "Open this workspace through a chat platform connected via AstrBot.",
   "webRemoteControl.botChannel.astrbot.title": "AstrBot",
