@@ -448,16 +448,13 @@ function RootInner({
           : undefined,
       refreshProviderState,
       readModelSelectionView: readRootModelSelectionView,
-      setLoginEntryOpen: (open) => {
-        setWelcomeScreenOpenReason((currentReason) => {
-          if (open) {
-            return "startup-provider-required";
-          }
-          // JWT 过期提示确认后会先写入 session-expired，随后 provider
-          // 启动门禁以 open=false 收尾。这里若无条件清空，会覆盖重新登录页并回到工作区。
-          // 门禁只能关闭自己拥有的启动登录态，不能清理其它交互来源的 reason。
-          return currentReason === "startup-provider-required" ? null : currentReason;
-        });
+      closeStartupLoginEntry: () => {
+        // provider 可用性守卫不再打开“配置 API”登录入口（无可用 provider 时由
+        // 空草稿首页的 modelConfigMissing 横幅引导配置）；这里只清理守卫
+        // 历史上拥有的启动登录态，不能动其它交互来源的 reason。
+        setWelcomeScreenOpenReason((currentReason) =>
+          currentReason === "startup-provider-required" ? null : currentReason,
+        );
       },
     });
   const isResolvingProviderStartupState = shouldResolveProviderStartupState({
