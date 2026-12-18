@@ -3553,6 +3553,23 @@ export type ZCodePluginsSetEnabledResult = z.infer<typeof zcodePluginsSetEnabled
 // 商店信息（Store Listing）：目录条目携带的展示性元数据（显示名/icon/分类/作者/链接/hero/
 // 示例提示词），全部可选，UI 缺失时按降级矩阵处理（字母头像/隐藏区块/省略信息行）。
 // i18n 采用 `<字段>I18n` map，locale 解析复用 shared 的 plugin-display-name helper。
+/**
+ * 目录条目的扩展摘要（plugin-publishing §4.2–4.3）：插件要求的插件 API 版本范围与扩展申请的
+ * 权限档位。CLI 只透传、只留这两个键；App 用 isExtensionEngineCompatible 判断。grants 是开放的
+ * 字符串数组：以后新增的档位不能让旧 App 整页解析失败。
+ */
+export const zcodePluginExtensionSummarySchema = z
+  .object({
+    engines: z.object({ zcode: z.string().min(1) }).strict(),
+    grants: z.array(z.string()),
+  })
+  .strict();
+export type ZCodePluginExtensionSummary = z.infer<typeof zcodePluginExtensionSummarySchema>;
+
+/** 插件商店定向展示的区域：`cn` 国内登录入口，`global` 海外登录入口。 */
+export const zcodePluginStoreRegionSchema = z.enum(["cn", "global"]);
+export type ZCodePluginStoreRegion = z.infer<typeof zcodePluginStoreRegionSchema>;
+
 export const zcodePluginStoreListingSchema = z
   .object({
     displayName: z.string().optional(),
@@ -3575,6 +3592,16 @@ export const zcodePluginStoreListingSchema = z
      * 不参与安装门禁与计费，命名也不绑定具体套餐商品名。
      */
     requiresPaidPlan: z.boolean().optional(),
+    /**
+     * 带扩展的插件：只在 plugins/overview 带 includeExtensionSummary 时出现（§4.3 能力位）。
+     * 已装插件的 listing 来自目录最新版条目，所以这里是最新版的摘要。
+     */
+    extensionSummary: zcodePluginExtensionSummarySchema.optional(),
+    /**
+     * 目录条目声明的可见区域：`cn` 国内、`global` 海外；缺省表示所有区域可见。
+     * CLI 只透传这两个值（未知值在 CLI 读目录时丢弃），UI 按当前登录区域过滤商店浏览列表。
+     */
+    regions: z.array(zcodePluginStoreRegionSchema).optional(),
   })
   .strict();
 export type ZCodePluginStoreListing = z.infer<typeof zcodePluginStoreListingSchema>;

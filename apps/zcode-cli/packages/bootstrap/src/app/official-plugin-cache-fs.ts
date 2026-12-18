@@ -1,4 +1,4 @@
-import { renameSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const DEFAULT_RETRY_DURATION_MS = 1_500;
@@ -132,4 +132,19 @@ function sleepSync(delayMs: number): void {
   // 官方插件发现链路当前是同步 API。Windows 杀毒/索引器可能短暂占用缓存，
   // 用总预算受限的短等待吸收瞬时 EPERM，避免为热修扩大成整条启动链路异步化。
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
+}
+
+/** 读取 definition 声明的构建身份文件；旧构建没有该文件时按"无构建身份"比较，不阻断 seed。 */
+export function readOfficialPluginBuildIdentitySync(
+  rootPath: string,
+  definition: { buildIdentityPath?: string },
+): string | undefined {
+  const relativePath = definition.buildIdentityPath;
+  if (!relativePath) return undefined;
+  try {
+    return readFileSync(join(rootPath, ...relativePath.split("/")), "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
 }

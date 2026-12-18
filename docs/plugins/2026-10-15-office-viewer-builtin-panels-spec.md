@@ -135,3 +135,49 @@ Chrome / Skia 打印出的 PDF 常把部分汉字的 ToUnicode 写成部首兼�
 - report_view 携带 viewId，DocumentOwner 按窗口保存。get_view 可指定 viewId；多个窗口且未指定时返回窗口清单及歧义提示，不任选最后上报者。页面正常离开时释放视图；异常退出的旧视图最多造成保守的歧义提示，不串答。Agent 定位继续打开专用 surface，工具文案明确该行为。
 - 导入由服务端串行管理；新导入准入前清理超过 10 分钟没有数据的未完成导入。服务端启动只清扫过期的 `.partial`，保留成品和近期其他进程导入。并发 begin 不突破 4 槽上限，失败与退出清理不产生未处理 rejection。资源过期只用于回收，不用来决定页面同步顺序。
 - 覆盖：恢复键隐私、窗口缓存上限与隔离、多视图歧义、并发上限、超时回收、启动清扫及完成副本保留。
+
+## 8. 官方 4.2 定向加固（2026-12-18）
+
+审计版同步官方 4.2 时，office 四件套（documents / pdf / presentations / spreadsheets）**不做整包同步**：官方 4.2 的 office 改动主体是"受管 LibreOffice 启动器 + zcode-python/zcode-soffice 预装工具子系统"，审计版刻意不引入（不连接官方 CDN、不预装、不捆绑二进制）。转为**定向加固**：只摘取与"不连官方 CDN / 不预装"不矛盾、且能闭合真实审计暴露面的机制。
+
+### 8.1 版本（四处事实源须一致：package.json / plugin.json / official-plugin-definitions.ts / sea-official-plugin-assets.mjs）
+
+| 插件 | 版本 | 说明 |
+| --- | --- | --- |
+| documents | 0.2.1（不变） | 仅修复此前 SEA 清单漂移，无代码改动 |
+| pdf | 0.2.2 → 0.2.3 | convert.office 五项加固（见 8.2） |
+| presentations | 0.2.1 → 0.2.3 | LibreOffice 缺失改为"先探测、征得同意后安装"（见 8.3） |
+| spreadsheets | 0.2.1 → 0.2.2 | recalc 隔离 profile + 进程级超时 + 错误归因修正（见 8.4） |
+
+### 8.2 pdf `convert.office` 加固
+
+修复两处真实缺陷：(a) `--outdir` 指向输入目录且输出与输入同名时，生成的 PDF 覆盖源文档；(b) soffice 直接写源目录，转换未产出而目录已有同名旧 PDF 时把陈旧文件当本轮成果。
+
+加固项（保持裸 `soffice`，不引入 `zcode_libreoffice.py`）：
+1. **覆写守卫**：`final == src` 时执行前以 `OutputOverwritesInput` 拒绝（置于依赖探测之前）。
+2. **独立临时输出目录**：转换写入 `tempfile.TemporaryDirectory`，只接纳本次新生成的产物，再用 `os.replace` 落到最终路径，杜绝陈旧同名 PDF 冒充。
+3. **`%PDF-` 魔数校验**：交付前确认产物确为 PDF。
+4. **独立 profile**：`-env:UserInstallation=<temp>` 隔离，不污染用户默认 LibreOffice 配置。
+5. **取消收敛**：`subprocess.Popen` + `communicate(timeout)`，超时/`KeyboardInterrupt` 时终止子进程，避免孤儿 soffice。
+6. 成功输出补 `libreoffice_source`；`env.check` 恢复 `libreoffice_message` 键；安装提示改 `python3 -m pip`；`pdf-viewer/SKILL.md` 补回非 Desktop 场景 `open_document` 兜底。
+
+### 8.3 presentations：LibreOffice 安装话术
+
+原 SKILL.md 要求"必须安装、不得询问"，并从清华 TUNA 镜像强制下载数百 MB、给出 `sudo dpkg -i` / `msiexec /qn` 提权安装命令——这是本包最大的审计暴露面（未经同意的境外镜像下载 + 提权安装）。改为：**先探测已有安装 → 缺失时说明用途与体积 → 征得用户明确同意 → 优先系统包管理器**（brew / apt / winget）；仅当包管理器不可用且用户同意时才手动下载（官方站点或用户认可的镜像），不再硬编码强制镜像。
+
+### 8.4 spreadsheets `recalc` 加固
+
+原实现：把 recalc 宏写进**用户默认** LibreOffice profile 且不清理（污染用户配置）；Windows 上 profile 路径用 Unix `~/.config` 导致宏写不进去、recalc 直接失效；Windows 无进程级超时；错误分类倒置（几乎所有失败都误报"宏未配置"）。改为：
+1. **隔离临时 profile**：`-env:UserInstallation=<temp>` 内注入并执行宏，不碰用户默认配置，跨平台一致。
+2. **进程级超时**：`Popen` + `communicate(timeout)`，超时 `kill`，跨平台生效（含 Windows）。
+3. **错误归因修正**：超时明确报 `Recalculation timed out`；非零退出按真实 stderr 归因，仅在确含 `RecalculateAndSave`/`Module1` 时报宏问题。
+
+### 8.5 显式决策：visual-judge
+
+官方 4.2 从四款 office 插件整体删除 `visual-judge.md`（理由是设置页子智能体列表污染）。审计版**保留** visual-judge：分叉已在 #117 去除硬编码官方账号模型改为继承父会话模型，视觉验收是审计版仍需要的本地能力；不为对齐上游而删功能。bootstrap `requiredSeedPaths` 继续包含 `agents/visual-judge.md`。
+
+### 8.6 不在本次范围
+
+- office-runtime 按 session 隔离的查看器状态 + `adapters` isolation 管线 + 4 个 manifest 的 `isolation: "workspace"`：需三者原子落地，单点 cherry-pick 会静默失效，单独立项。
+- 官方受管 LibreOffice 启动器 / zcode-python / zcode-soffice 预装工具契约：与审计版立场冲突，不引入。
+

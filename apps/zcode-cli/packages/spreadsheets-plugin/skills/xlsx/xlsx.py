@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import zipfile
 from collections import defaultdict
 from pathlib import Path
@@ -169,34 +170,7 @@ def _find_soffice() -> Optional[str]:
     return None
 
 
-def _setup_libreoffice_macro() -> bool:
-    """Setup LibreOffice macro for recalculation if not already configured."""
-    if platform.system() == "Darwin":
-        macro_dir = os.path.expanduser(
-            "~/Library/Application Support/LibreOffice/4/user/basic/Standard"
-        )
-    else:
-        macro_dir = os.path.expanduser(
-            "~/.config/libreoffice/4/user/basic/Standard"
-        )
-
-    macro_file = os.path.join(macro_dir, "Module1.xba")
-
-    if os.path.exists(macro_file):
-        with open(macro_file, "r") as f:
-            if "RecalculateAndSave" in f.read():
-                return True
-
-    if not os.path.exists(macro_dir):
-        soffice_bin = _find_soffice()
-        if soffice_bin:
-            subprocess.run(
-                [soffice_bin, "--headless", "--terminate_after_init"],
-                capture_output=True, timeout=10,
-            )
-        os.makedirs(macro_dir, exist_ok=True)
-
-    macro_content = '''<?xml version="1.0" encoding="UTF-8"?>
+_MACRO_CONTENT = '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE script:module PUBLIC "-//OpenOffice.org//DTD OfficeDocument 1.0//EN" "module.dtd">
 <script:module xmlns:script="http://openoffice.org/2000/script" script:name="Module1" script:language="StarBasic">
     Sub RecalculateAndSave()
@@ -206,12 +180,47 @@ def _setup_libreoffice_macro() -> bool:
     End Sub
 </script:module>'''
 
+
+def _init_profile(soffice_bin: str, profile_uri: str) -> None:
+    """初始化一个隔离的 LibreOffice profile（首次运行会生成 user/ 目录结构）。"""
     try:
-        with open(macro_file, "w") as f:
-            f.write(macro_content)
+        subprocess.run(
+            [soffice_bin, "--headless", "--terminate_after_init",
+             f"-env:UserInstallation={profile_uri}"],
+            capture_output=True, timeout=30,
+        )
+    except Exception:
+        pass
+
+
+def _setup_recalc_macro(profile_root: Path) -> bool:
+    """把 recalc 宏写进隔离 profile 的 Standard 库，绝不改动用户默认配置。"""
+    macro_dir = profile_root / "user" / "basic" / "Standard"
+    macro_file = macro_dir / "Module1.xba"
+    try:
+        macro_dir.mkdir(parents=True, exist_ok=True)
+        macro_file.write_text(_MACRO_CONTENT, encoding="utf-8")
         return True
     except Exception:
         return False
+
+
+def _run_with_timeout(cmd: List[str], timeout: int) -> Tuple[int, str, str, bool]:
+    """运行子进程并在超时后强制结束，返回 (rc, stdout, stderr, timed_out)。"""
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+        return proc.returncode, out or "", err or "", False
+    except subprocess.TimeoutExpired:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        try:
+            proc.communicate(timeout=10)
+        except Exception:
+            pass
+        return -1, "", "", True
 
 
 def _libreoffice_recalc(filename: str, timeout: int = 30) -> Dict[str, Any]:
@@ -225,9 +234,6 @@ def _libreoffice_recalc(filename: str, timeout: int = 30) -> Dict[str, Any]:
         return {"error": f"File {filename} does not exist"}
 
     abs_path = str(Path(filename).absolute())
-
-    if not _setup_libreoffice_macro():
-        return {"error": "Failed to setup LibreOffice macro"}
 
     # Locate soffice binary (cross-platform)
     soffice_bin = _find_soffice()
@@ -247,38 +253,32 @@ def _libreoffice_recalc(filename: str, timeout: int = 30) -> Dict[str, Any]:
             "No install attempt = no substitute program."
         )}
 
-    lo_cmd: List[str] = [
-        soffice_bin, "--headless", "--norestore",
-        "vnd.sun.star.script:Standard.Module1.RecalculateAndSave"
-        "?language=Basic&location=application",
-        abs_path,
-    ]
+    # 用隔离的临时 profile 注入宏并执行重算：修复 Windows 上把宏写进 ~/.config 失败
+    # （R3），也不再污染用户默认 LibreOffice 配置（R2）。超时用进程级 Popen+kill 收敛，
+    # 跨平台生效（R4）；错误归因按真实 stderr，不再把一切失败误报成“宏未配置”（R5）。
+    with tempfile.TemporaryDirectory(prefix="zcode-xlsx-recalc-") as tmp:
+        profile_root = Path(tmp)
+        profile_uri = profile_root.as_uri()
+        _init_profile(soffice_bin, profile_uri)
+        if not _setup_recalc_macro(profile_root):
+            return {"error": "Failed to setup LibreOffice macro"}
 
-    # Wrap with a timeout binary when available
-    if platform.system() != "Windows":
-        timeout_bin: Optional[str] = None
-        if platform.system() == "Linux":
-            timeout_bin = "timeout"
-        elif platform.system() == "Darwin":
-            try:
-                subprocess.run(
-                    ["gtimeout", "--version"],
-                    capture_output=True, timeout=1, check=False,
-                )
-                timeout_bin = "gtimeout"
-            except (FileNotFoundError, subprocess.TimeoutExpired):
-                pass
-        if timeout_bin:
-            lo_cmd = [timeout_bin, str(timeout)] + lo_cmd
+        lo_cmd: List[str] = [
+            soffice_bin, "--headless", "--norestore",
+            f"-env:UserInstallation={profile_uri}",
+            "vnd.sun.star.script:Standard.Module1.RecalculateAndSave"
+            "?language=Basic&location=application",
+            abs_path,
+        ]
 
-    result = subprocess.run(lo_cmd, capture_output=True, text=True)
-
-    if result.returncode != 0 and result.returncode != 124:
-        error_msg = result.stderr or "Unknown error during recalculation"
-        if "Module1" in error_msg or "RecalculateAndSave" not in error_msg:
-            return {"error": "LibreOffice macro not configured properly"}
-        else:
-            return {"error": error_msg}
+        rc, _stdout, stderr_text, timed_out = _run_with_timeout(lo_cmd, timeout)
+        if timed_out:
+            return {"error": f"Recalculation timed out after {timeout}s"}
+        if rc != 0:
+            msg = (stderr_text or "").strip()
+            if "RecalculateAndSave" in msg or "Module1" in msg:
+                return {"error": "LibreOffice macro not configured properly"}
+            return {"error": msg or "Unknown error during recalculation"}
 
     # Scan recalculated file for Excel errors
     try:

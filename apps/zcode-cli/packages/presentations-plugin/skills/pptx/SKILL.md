@@ -175,11 +175,10 @@ pdftoppm -png -r 150 <out_dir>/deck.pdf <out_dir>/slide
 > instance may run at a time — if a conversion hangs, add
 > `--env:UserInstallation=file:///tmp/libreoffice_tmp`.
 >
-> 🔴 **`soffice` not installed? You MUST install it, not substitute it** — using PowerPoint/Keynote/WPS
-> to render instead is forbidden, and a large download is not a reason to skip. Once installed,
-> **register it on `PATH` and re-verify `soffice --version`** so the next probe doesn't reinstall it
-> (step 4 of the hard requirement). See
-> [HARD REQUIREMENT](#-hard-requirement--libreoffice-is-missing) below.
+> **`soffice` not installed?** Probe the well-known locations first; if it is genuinely missing,
+> explain it to the user and install it only with their consent (see
+> [LibreOffice is missing](#libreoffice-is-missing--probe-first-then-ask) below). Never substitute
+> PowerPoint/Keynote/WPS silently.
 
 ---
 
@@ -677,86 +676,45 @@ Required dependencies (should already be installed):
 - **pptxgenjs**: `npm install -g pptxgenjs` (creating presentations)
 - **playwright**: `npm install -g playwright@1.50.0` (HTML rendering)
 - **sharp**: `npm install -g sharp` (SVG rasterization and image processing)
-- **LibreOffice**: PDF conversion — install from the Tsinghua mirror
-  (`https://mirrors.tuna.tsinghua.edu.cn/libreoffice/libreoffice/stable/26.8.0/`, see the hard
-  requirement below); `sudo apt-get install libreoffice` only as a fallback
+- **LibreOffice**: PDF conversion — probe first; if missing, ask the user, then install via the
+  platform package manager (`brew install --cask libreoffice` / `sudo apt-get install libreoffice` /
+  `winget install TheDocumentFoundation.LibreOffice`). See the section below.
 - **Poppler**: `sudo apt-get install poppler-utils` (pdftoppm)
 - **defusedxml**: `pip install defusedxml` (secure XML parsing)
 
-### 🔴 HARD REQUIREMENT — LibreOffice is missing
+### LibreOffice is missing — probe first, then ask
 
 Every PPTX → PDF conversion and every rendered preview/thumbnail step depends on LibreOffice.
 
-**If LibreOffice is not installed, you MUST install it. This is not a choice.**
+**Probe before installing.** Check whether LibreOffice is already present — on `PATH`
+(`command -v soffice` / `Get-Command soffice`) or at a well-known path
+(`/Applications/LibreOffice.app/Contents/MacOS/soffice`, `/opt/libreoffice*/program/soffice`,
+`C:\Program Files\LibreOffice\program\soffice.exe`). If it exists but is off-`PATH`, just call it by
+its full path (or add it to `PATH`); do not reinstall.
 
-**FORBIDDEN — do not do any of these:**
-- ❌ Using Keynote, Microsoft PowerPoint, WPS Office, or any other program already on the user's
-  machine *instead of* installing LibreOffice.
-- ❌ Deciding on the user's behalf that the download is "too large", "too slow", or "not worth it".
-  **The package being large is NOT a reason to skip the install.** It is expected to be large.
-- ❌ Asking the user "should I use Keynote/PowerPoint instead to save time?" — that is the same
-  violation dressed up as a question. Do not offer the substitution.
-- ❌ Silently degrading (shipping the deck without the render check) to avoid installing.
+**If it is genuinely missing, ask the user before downloading anything.** LibreOffice is what
+renders the deck's real layout (master slides, themes, placeholder geometry), so it is the only way
+to verify slides actually fit before delivery. Tell the user what it is for and why it matters for
+their deck, roughly how large it is (several hundred MB), and that you will install it only if they
+agree.
 
-**REQUIRED sequence — no steps skipped, in this order:**
+**Get explicit consent, then prefer the platform's own package manager.** Use the system package
+manager first — no hardcoded regional mirror, no admin-bypassing script:
 
-1. **Explain the necessity to the user.** LibreOffice is what renders the deck's real layout —
-   master slides, themes, placeholder geometry — so it is the only way to verify slides actually
-   fit before delivery. Substituting it means shipping an unverified deck.
-2. **Tell them the download is large** (roughly several hundred MB) and may take a while. This is
-   information for the user, **not** a decision point for you — state it and proceed to install.
-3. **Install it now.** **Preferred source — Tsinghua TUNA mirror** (fast in China, current build):
-   `https://mirrors.tuna.tsinghua.edu.cn/libreoffice/libreoffice/stable/26.8.0/`. Pick the
-   subdirectory matching the OS and CPU arch (`uname -m` / `$env:PROCESSOR_ARCHITECTURE`) and
-   download the main package from it:
+- macOS: `brew install --cask libreoffice`
+- Linux (Debian/Ubuntu): `sudo apt-get install libreoffice`
+- Windows: `winget install TheDocumentFoundation.LibreOffice`
 
-   | Platform | Path | Main package |
-   |----------|------|--------------|
-   | Linux x86_64 (deb) | `deb/x86_64/` | `LibreOffice_26.8.0_Linux_x86-64_deb.tar.gz` |
-   | Linux ARM64 (deb) | `deb/aarch64/` | `LibreOffice_26.8.0_Linux_aarch64_deb.tar.gz` |
-   | Linux x86_64 (rpm) | `rpm/x86_64/` | `LibreOffice_26.8.0_Linux_x86-64_rpm.tar.gz` |
-   | macOS Apple Silicon | `mac/aarch64/` | `LibreOffice_26.8.0_MacOS_aarch64.dmg` |
-   | macOS Intel | `mac/x86_64/` | `LibreOffice_26.8.0_MacOS_x86-64.dmg` |
-   | Windows x64 | `win/x86_64/` | `LibreOffice_26.8.0_Win_x86-64.msi` |
-   | Windows ARM64 | `win/aarch64/` | `LibreOffice_26.8.0_Win_aarch64.msi` |
+Only if none of these is available AND the user still wants to proceed may you download manually
+from the official site (https://www.libreoffice.org/download/) for the matching OS/CPU arch, or
+from a mirror the user approves. Do not force any particular mirror.
+**Verify after install** with `soffice --version` (or the full path to `soffice`). If `soffice` ends up
+off `PATH`, call it by its full path for the rest of the session.
 
-   Linux (deb): `tar -xzf <pkg>.tar.gz && sudo dpkg -i LibreOffice_26.8.0*/DEBS/*.deb && sudo apt-get install -f -y`
-   macOS: `hdiutil attach <pkg>.dmg && cp -R /Volumes/LibreOffice/LibreOffice.app /Applications/ && hdiutil detach /Volumes/LibreOffice`
-   Windows: `msiexec /i <pkg>.msi /qn` (needs admin). Verify with `soffice --version`.
-
-   **If 26.8.0 is gone** (the mirror keeps only a few releases), list
-   `https://mirrors.tuna.tsinghua.edu.cn/libreoffice/libreoffice/stable/` and use the newest version
-   directory, substituting that version number above.
-
-   Package-manager fallback, only if the mirror is unreachable:
-   - macOS: `brew install --cask libreoffice`
-   - Linux (Debian/Ubuntu): `sudo apt-get install libreoffice`
-   - Windows: `winget install TheDocumentFoundation.LibreOffice`
-4. **Register the binary on `PATH`, then re-verify.** Do this as part of the install, not as an
-   afterthought: an install that leaves `soffice` off the executable search path is
-   indistinguishable from "not installed" to the next `command -v soffice` probe — which re-triggers
-   this whole block and makes you download several hundred MB you already have. **The mechanism
-   differs per OS — use the one for the platform you are on:**
-
-   | Platform | Register it | Then verify |
-   |----------|-------------|-------------|
-   | Linux | `sudo ln -sf /opt/libreoffice*/program/soffice /usr/local/bin/soffice` | `soffice --version` |
-   | macOS | `sudo ln -sf /Applications/LibreOffice.app/Contents/MacOS/soffice /usr/local/bin/soffice` | `soffice --version` |
-   | Windows | `setx PATH "$([Environment]::GetEnvironmentVariable('PATH','User'));C:\Program Files\LibreOffice\program"` | `& "C:\Program Files\LibreOffice\program\soffice.exe" --version` |
-
-   Notes: on Apple Silicon `/usr/local/bin` is not always on `PATH` — if the verify still fails, link
-   into `/opt/homebrew/bin` instead. On Windows `setx` only affects **newly launched** shells, so for
-   the rest of the current session call `soffice.exe` by its full path. Only continue once the verify
-   prints a version. Corollary: **probe before installing** — if the binary already exists on disk
-   but off-`PATH` (check `/opt/libreoffice*/program/soffice`,
-   `/Applications/LibreOffice.app/Contents/MacOS/soffice`,
-   `C:\Program Files\LibreOffice\program\soffice.exe`), register it instead of reinstalling.
-5. **Only after that install has actually been attempted AND failed** may you use software already
-   on the user's machine (Keynote, PowerPoint, WPS). Report the install failure and what you
-   switched to, and warn that the rendering may differ from this skill's normal checks.
-
-> **The gate is simple: no install attempt = no substitute program.** If you have not run the
-> install command and seen it fail, using Keynote/PowerPoint/WPS is a violation of this skill.
+**If the user declines to install, or the install fails,** you may fall back to software already on
+the machine (Keynote, PowerPoint, WPS) only with the user's knowledge — report what you switched to
+and warn that the render may differ from this skill's normal checks. Never install or substitute
+silently.
 
 ---
 

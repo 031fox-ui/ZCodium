@@ -112,15 +112,18 @@ import { OFFICIAL_PLUGIN_DEFINITIONS } from "../src/app/official-plugin-definiti
 import { resolveZCodePlugins } from "../src/plugins.js";
 
 const OFFICIAL_CACHE_ROOT = join("cache", "zcode-plugins-official");
-const BROWSER_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, "browser-use", "0.5.1");
-const ANDROID_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, "android-emulator", "0.1.0");
+const BROWSER_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, "browser-use", "0.5.3");
+const ANDROID_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, "android-emulator", "0.1.3");
 const SKILL_CREATOR_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, "skill-creator", "0.1.0");
 const ANDROID_MANIFEST_SUFFIX = join(ANDROID_CACHE_SUFFIX, ".zcode-plugin", "plugin.json");
 const CUA_DEFINITION = OFFICIAL_PLUGIN_DEFINITIONS.find(({ name }) => name === "computer-use");
 if (!CUA_DEFINITION) throw new Error("computer-use official plugin definition is missing");
 const CUA_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, CUA_DEFINITION.name, CUA_DEFINITION.version);
 
-describe("bundled official plugin cache resilience", () => {
+// 每个用例都要对全部官方插件做一次真实 seed；design 插件随包 389 个内容/资源文件，
+// 使单次 seed 从约 5s 升至约 7s。默认 5s 预算会让用例在临界处超时（非功能失败），
+// 故为这套重 seed 的用例显式放宽超时，反映真实耗时而不是掩盖断言问题。
+describe("bundled official plugin cache resilience", { timeout: 30000 }, () => {
   const cleanups: string[] = [];
   const originalEntrypoint = process.argv[1];
 
@@ -234,7 +237,7 @@ describe("bundled official plugin cache resilience", () => {
     await mkdir(join(incompletePluginRoot, ".zcode-plugin"), { recursive: true });
     await writeFile(
       join(incompletePluginRoot, ".zcode-plugin", "plugin.json"),
-      JSON.stringify({ name: "browser-use", version: "0.5.1" }),
+      JSON.stringify({ name: "browser-use", version: "0.5.3" }),
     );
     process.argv[1] = join(entrypointRoot, "zcode.cjs");
     const logger = createLogger();
@@ -277,7 +280,7 @@ describe("bundled official plugin cache resilience", () => {
     await mkdir(join(incompletePluginRoot, ".zcode-plugin"), { recursive: true });
     await writeFile(
       join(incompletePluginRoot, ".zcode-plugin", "plugin.json"),
-      JSON.stringify({ name: "browser-use", version: "0.5.1" }),
+      JSON.stringify({ name: "browser-use", version: "0.5.3" }),
     );
     process.argv[1] = join(entrypointRoot, "zcode.cjs");
     const logger = createLogger();

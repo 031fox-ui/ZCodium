@@ -885,6 +885,17 @@ modules:
     layers:
       adapters: .
     owner: agent
+  # node-repl-call-ledger：node_repl 结果里可信事实的唯一来源
+  - id: node-repl-call-ledger
+    roots:
+      - apps/zcode-cli/packages/node-repl-host/src/call-ledger
+      - apps/zcode-cli/packages/node-repl-host/test/call-ledger
+    managed: true
+    requires: [zcode-cli]
+    publicEntrypoints:
+      - apps/zcode-cli/packages/node-repl-host/src/call-ledger/contract.ts
+    layers: {adapters: .}
+    owner: agent
 
 global:
   # 临时时间戳（2026-09-10）：unmanaged-new-file 只约束此日期之后首次入库的文件。
@@ -904,6 +915,23 @@ exceptions:
     rule: unmanaged-new-file
     paths: [ packages/shared/src/shortcutCommands.ts ]
     reason: 已准入的快捷键命令表只追加一条 toggleSidePaneFullView 命令（Side Pane 完整视图，docs/ui/side-pane-full-view.md）；命令表仍是唯一数据源，签名与模块边界不变，接管整个 shared 包不在本次范围内。
+  - id: node-repl-call-ledger-cua-bridge-edit
+    rule: unmanaged-new-file
+    paths: [ apps/zcode-cli/packages/node-repl-host/src/cua-bridge.ts ]
+    reason: 已准入的 node_repl CUA bridge 只删去 Worker 侧的会话信息构造与目标应用身份记录，二者移到主线程 CUA broker；subagent 拒绝与对模型的行为不变，接管整个 node-repl-host 包不在本次范围内。
+  - id: node-repl-call-ledger-cua-broker-edit
+    rule: unmanaged-new-file
+    paths: [ apps/zcode-cli/packages/node-repl-host/src/cua-broker.ts ]
+    reason: 已准入的 node_repl CUA broker 改为只认 node-repl-call-ledger 签发的本次调用 token，按账本条目构造会话信息并把目标应用身份记进账本；runtime 调用与响应格式不变。
+  - id: node-repl-call-ledger-result-edit
+    rule: unmanaged-new-file
+    paths: [ apps/zcode-cli/packages/node-repl-host/src/result.ts ]
+    reason: 已准入的 node_repl 结果组装改为只从账本 facts 取可信 key，忽略 Worker 结果消息里的同名字段；结果内容与其他 meta 处置不变。
+  - id: node-repl-no-progress-hint-unmanaged-edit
+    rule: unmanaged-new-file
+    paths:
+      - apps/zcode-cli/packages/node-repl-host/src/tool-contract.ts
+    reason: 已准入的 node_repl 宿主在 tool-contract.ts 中持续 bump serverInfo 版本（no-progress hint 文件本身在 0.7.1 已移除）；接管整个 node-repl-host 包需要单独的模块边界重构。
   - id: opensource-cua-test-project-config
     rule: unmanaged-new-file
     paths: [ packages/zcode-cua/vitest.config.ts ]

@@ -249,6 +249,14 @@ const officialPluginPackages = [
     stagedPath: "packages/zcode-guide-plugin",
   },
   {
+    // design：纯内容型官方插件（技能 + 设计资源 + SessionStart hook，无 MCP）。默认关闭，但启用后
+    // 需 seed 到技能与资源；生产桌面包必须在此 stage 其 resources，否则启用后拿不到设计技能。
+    packageName: "@zcode/design-plugin",
+    relativePath: "apps/zcode-cli/packages/design-plugin",
+    requiresRuntime: false,
+    stagedPath: "packages/design-plugin",
+  },
+  {
     // node_repl 宿主：Browser Use 与 Computer Use 共用的 MCP runtime，本轮抽成独立包。
     // 它没有 listing（不进插件市场展示面），但生产包首启 seed 必须拿到它的 dist runtime，
     // 否则 bua/cua 任一开启时都会连不上 node_repl。

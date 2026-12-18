@@ -59,6 +59,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -273,13 +274,26 @@ def _probe_libreoffice() -> tuple[str, str]:
         "/opt/libreoffice/program/soffice",
         "/snap/bin/libreoffice.soffice",
     ]
+    binary = None
     for c in candidates:
         if Path(c).is_file():
-            return ("ok", "")
-    for alias in ("soffice", "libreoffice"):
-        if shutil.which(alias):
-            return ("ok", "")
-    return ("missing", "")
+            binary = c
+            break
+    if binary is None:
+        for alias in ("soffice", "libreoffice"):
+            found = shutil.which(alias)
+            if found:
+                binary = found
+                break
+    if binary is None:
+        return ("missing", "")
+    # 版本串仅用于可观测性；探测失败不影响可用性判定，回退为空消息。
+    try:
+        proc = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=15)
+        lines = (proc.stdout or proc.stderr or "").strip().splitlines()
+        return ("ok", lines[0].strip() if lines else "")
+    except Exception:
+        return ("ok", "")
 
 
 def _probe_tectonic() -> tuple[str, str]:
@@ -394,6 +408,7 @@ def env_check(argv: list):
             },
             "optional_other": {
                 "libreoffice": s_lo[0],
+                "libreoffice_message": s_lo[1],
                 "tectonic": s_tec[0],
             },
         }
@@ -454,7 +469,7 @@ def env_check(argv: list):
     show("tectonic", s_tec, optional=True)
 
     print("\n=== Install Commands (optional engines \u2014 install only when a route needs them, with the user's OK) ===")
-    print("  Core Python: pip install reportlab pypdf PyMuPDF pikepdf pdfplumber")
+    print("  Core Python: python3 -m pip install reportlab pypdf PyMuPDF pikepdf pdfplumber")
     print("  Node.js:     brew install node (macOS) / apt install nodejs (Ubuntu)")
     print("  Playwright:  npm install -g playwright && npx playwright install chromium   # large download, minutes")
     print("  LibreOffice: PREFERRED \u2192 Tsinghua mirror https://mirrors.tuna.tsinghua.edu.cn/libreoffice/libreoffice/stable/26.8.0/")
@@ -1827,6 +1842,11 @@ def convert_office(argv: list):
             hint=f"Supported formats: {', '.join(sorted(_CONVERTIBLE_EXTENSIONS))}",
         )
 
+    # 输出路径指向输入文档时必须在执行前拒绝：转换只生成交付副本，不允许覆盖源文件。
+    final = Path(out_path).resolve() if out_path else src.resolve().with_suffix(".pdf")
+    if final == src.resolve():
+        Output.error("OutputOverwritesInput", "PDF output must differ from the input document", code=4)
+
     binary = _locate_soffice()
     if binary is None:
         Output.error(
@@ -1847,30 +1867,64 @@ def convert_office(argv: list):
             ),
         )
 
-    target_dir = Path(out_path).parent if out_path else src.parent
-    target_dir.mkdir(parents=True, exist_ok=True)
+    final.parent.mkdir(parents=True, exist_ok=True)
 
-    cmd_list = [binary, "--headless", "--convert-to", "pdf", "--outdir", str(target_dir), str(src)]
+    # 独立临时输出目录 + 独立 profile：只接纳本次新生成且确为 PDF 的产物，既不会把源目录里
+    # 同名的旧 PDF 误当成本轮成果，也不污染用户默认 LibreOffice 配置。原实现把 soffice 直接
+    # 写进源目录，存在覆盖源文档、以及把陈旧同名 PDF 当成功的两个真实缺陷。
+    with tempfile.TemporaryDirectory(prefix="zcode-office-") as tmp:
+        tmp_dir = Path(tmp)
+        produced = tmp_dir / f"{src.stem}.pdf"
+        profile_dir = tmp_dir / "profile"
+        cmd_list = [
+            binary,
+            "--headless",
+            f"-env:UserInstallation={profile_dir.as_uri()}",
+            "--convert-to", "pdf",
+            "--outdir", str(tmp_dir),
+            str(src),
+        ]
 
-    try:
-        proc = subprocess.run(cmd_list, capture_output=True, text=True, timeout=120)
-        if proc.returncode != 0:
-            Output.error("ConvertError", f"Conversion failed: {proc.stderr.strip() or 'Unknown error'}", code=4)
-    except subprocess.TimeoutExpired:
-        Output.error("Timeout", "Conversion timeout (>120s)", code=4)
-    except Exception as exc:
-        Output.error("ConvertError", f"Conversion failed: {exc}", code=4)
+        proc = None
+        try:
+            proc = subprocess.Popen(
+                cmd_list, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True
+            )
+            try:
+                _, stderr = proc.communicate(timeout=120)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                Output.error("Timeout", "Conversion timeout (>120s)", code=4)
+            if proc.returncode != 0:
+                Output.error(
+                    "ConvertError",
+                    f"Conversion failed: {(stderr or '').strip() or 'Unknown error'}",
+                    code=4,
+                )
+        except KeyboardInterrupt:
+            # 取消时确保子进程被终止，避免留下孤儿 soffice 进程。
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+            raise SystemExit(130) from None
+        except OSError as exc:
+            Output.error("ConvertError", f"Conversion failed: {exc}", code=4)
 
-    auto_name = target_dir / f"{src.stem}.pdf"
-    final = Path(out_path) if out_path else auto_name
+        if not produced.exists():
+            Output.error("ConvertError", "Converted PDF file was not generated", code=4)
+        # 魔数校验：确认产物确实是 PDF，而不是被截断/写坏的文件。
+        with produced.open("rb") as fh:
+            if fh.read(5) != b"%PDF-":
+                Output.error("ConvertError", "Converted file is not a PDF", code=4)
+        os.replace(produced, final)
 
-    if out_path and final.name != auto_name.name and auto_name.exists():
-        auto_name.rename(final)
-
-    if not final.exists():
-        Output.error("ConvertError", "Converted PDF file was not generated", code=4)
-
-    Output.success({"input": str(src), "output": str(final), "format": ext})
+    Output.success(
+        {"input": str(src), "output": str(final), "format": ext, "libreoffice_source": binary}
+    )
 
 
 @cmd("convert.html")

@@ -1,0 +1,10 @@
+{
+  "name": "design",
+  "version": "0.8.0",
+  "description": "Design workflow for UI, web, app prototypes and HTML decks, delivered as workspace files.",
+  "author": {
+    "name": "ZCode"
+  },
+  "license": "Apache-2.0",
+  "skills": "skills"
+}

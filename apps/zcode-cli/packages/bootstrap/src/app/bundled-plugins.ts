@@ -17,6 +17,7 @@ import {
   getOfficialPluginCacheRetryAttempts,
   isTransientOfficialPluginCacheFsError,
   type OfficialPluginCacheRetryBudget,
+  readOfficialPluginBuildIdentitySync,
   removeOfficialPluginCacheDirectory,
   renameOfficialPluginCachePath,
 } from "./official-plugin-cache-fs.js";
@@ -66,6 +67,8 @@ interface OfficialPluginSeedPluginSource {
   definition: OfficialPluginDefinition;
   files: OfficialPluginSeedFile[];
   hash: string;
+  /** definition 声明 buildIdentityPath 时读取的构建身份；同版本下它变化也要重建。 */
+  buildIdentity?: string;
   missingSeedPaths: string[];
   rootPath?: string;
 }
@@ -312,6 +315,7 @@ function resolveFilesystemSeedSource(): OfficialPluginSeedSource | undefined {
         definition,
         files,
         hash: hashSeedFiles(files),
+        buildIdentity: readOfficialPluginBuildIdentitySync(rootPath, definition),
         missingSeedPaths: findMissingOfficialPluginSeedPaths(definition, files),
         rootPath,
       },
@@ -469,7 +473,11 @@ function isSeedCurrent(targetRoot: string, plugin: OfficialPluginSeedPluginSourc
   if (!existsSync(markerPath)) return false;
   try {
     const marker = JSON.parse(readFileSync(markerPath, "utf8")) as ReturnType<typeof seedMarker>;
-    return marker.hash === plugin.hash && marker.pluginVersion === plugin.definition.version;
+    return (
+      marker.hash === plugin.hash &&
+      marker.pluginVersion === plugin.definition.version &&
+      marker.buildIdentity === plugin.buildIdentity
+    );
   } catch {
     return false;
   }
@@ -625,6 +633,7 @@ function seedMarker(source: OfficialPluginSeedSource, plugin: OfficialPluginSeed
     marketplace: OFFICIAL_PLUGIN_MARKETPLACE,
     plugin: plugin.definition.name,
     pluginVersion: plugin.definition.version,
+    ...(plugin.buildIdentity === undefined ? {} : { buildIdentity: plugin.buildIdentity }),
     source: source.kind,
     version: 1,
   };

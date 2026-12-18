@@ -17,6 +17,10 @@ export const GEN_UI_STATE_METHOD = "zcode/gen-ui/state";
 export const GEN_UI_FOLLOW_UP_METHOD = "zcode/gen-ui/follow-up";
 export const GEN_UI_TWEAK_METHOD = "zcode/gen-ui/tweak";
 export const GEN_UI_PRESENTATION_METHOD = "zcode/gen-ui/presentation";
+// ZCodium 审计版策略：Gen UI 静态资源域白名单永不包含官方域（如 zcode.z.ai）。
+// 官方 4.2 在 CSP 里新增了 zcode.z.ai；本仓库有意只保留通用第三方 CDN / 字体源，
+// 保持与“不连官方云、不连官方 CDN”的审计立场一致。同步上游时不得把官方域加回此列表；
+// 改这个列表前先更新 docs/plugins/2026-12-18-official-4.2-builtin-plugin-sync-deviations.md。
 export const GEN_UI_STATIC_DOMAINS = [
   "cdnjs.cloudflare.com",
   "esm.sh",

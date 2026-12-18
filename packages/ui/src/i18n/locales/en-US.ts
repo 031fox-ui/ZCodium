@@ -4432,6 +4432,8 @@ const enUS: Record<string, string> = {
   "settings.skills.noDescription": "No description",
   "settings.skills.builtIn.skillCreator.description":
     "Create new skills, edit existing skills, and iterate wording. Use when writing SKILL.md from scratch, improving existing skills, turning repeated workflows into reusable skills, or refining skill descriptions to improve trigger reliability.",
+  "settings.skills.builtIn.design.description":
+    "Design workflow for workspace deliverables: HTML design files, interactive prototypes and HTML slide decks, including UI/UX, color, brand and design review. Not for in-chat interactive views or mockups (use the visualize plugin) or .pptx generation (call the presentations plugin when a pptx is needed).",
   "settings.skills.builtIn.docx.description":
     "Complete DOCX document creation, editing, and analysis capabilities with support for revisions, comments, formatting preservation, and text extraction. Also handles Word format conversion: legacy .doc → .docx, DOCX → PDF, DOCX → images (PNG/JPG) for visual review or previews, and DOCX → Markdown/plain text extraction. Use for creating new documents, modifying content, handling revisions, adding comments, other professional Word document tasks, or when the user asks to convert, export, or render a Word document to another format.",
   "settings.skills.builtIn.docxViewer.description":

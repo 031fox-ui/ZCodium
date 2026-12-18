@@ -18,6 +18,19 @@ import { resolveDefaultSkillRoots, type SkillRootResolutionOptions } from "./roo
 import { scanSkillFilesUnderRoot } from "./scan.js";
 
 const MAX_DESCRIPTION_LENGTH = 1024;
+const HIGH_SURROGATE_MIN = 0xd800;
+const HIGH_SURROGATE_MAX = 0xdbff;
+
+function truncateDescription(value: string, maxLength: number): string {
+  if (value.length <= maxLength) return value;
+  let end = maxLength;
+  // 避免在 UTF-16 代理对中间切断，防止截出孤立高代理项。
+  const lastCode = end > 0 ? value.charCodeAt(end - 1) : 0;
+  if (lastCode >= HIGH_SURROGATE_MIN && lastCode <= HIGH_SURROGATE_MAX) {
+    end -= 1;
+  }
+  return value.slice(0, end);
+}
 const SAFE_FRONTMATTER_KEYS = new Set([
   "name",
   "description",
@@ -202,16 +215,19 @@ export class NodeSkillAdapter implements SkillPort {
       });
       return null;
     }
-    const description = rawDescription ?? "";
+    let description = rawDescription ?? "";
     if (description.length > MAX_DESCRIPTION_LENGTH) {
+      // 修复原因：部分第三方/社区 skill 的 frontmatter description 超过 1024 字符，
+      // 此前直接返回 null 会丢弃整个 skill 导致不可发现与不可调用。
+      // 改为截断至上限并继续加载，同时将诊断降级为 warning 提示已截断。
+      description = truncateDescription(description, MAX_DESCRIPTION_LENGTH);
       diagnostics.push({
         code: "skill_description_too_long",
-        severity: "error",
-        message: `Skill description is too long: ${name}`,
+        severity: "warning",
+        message: `Skill description exceeds ${MAX_DESCRIPTION_LENGTH} characters and was truncated: ${name}`,
         path,
         skillName: name,
       });
-      return null;
     }
 
     // 第三方/旧版 skill 常带 version、homepage 等扩展字段。
