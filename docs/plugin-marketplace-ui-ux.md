@@ -329,8 +329,12 @@ existing catalog after upgrade
 | `heroImage`                              | 条目 | `string`（https URL 或包内相对路径）   | 详情 hero 横幅                          |
 | `examplePrompts` / `examplePrompts_i18n` | 条目 | `string[]` / `Record<locale,string[]>` | hero 区提示词胶囊                       |
 | `requiresPaidPlan`                       | 条目 | `boolean`（仅 `true` 生效）            | 卡片/详情标题右侧编程套餐杏色徽标       |
+| `regions`                                | 条目 | `("cn" \| "global")[]`                 | 目录声明的可见区域（4.2）；CLI 只保留认识的区域并去重 |
+| `extensionSummary`                       | 条目 | `{ engines:{zcode:string}, grants:string[] }` | 扩展插件要求的 API 范围与权限档位（4.2）；CLI 只透传 |
 
 已有可用字段继续透传：`category`、`author{name,url?}`、`description_i18n`、`keywords`。
+
+- 4.2 协议新增（`regions` / `extensionSummary`）：分叉已把二者加入 shared 协议 `zcodePluginStoreListingSchema`（strict）与 contracts `PluginStoreListing.regions`，并在 adapter 解析层用 `readStoreRegions`（忽略未知区域、去重、空则省略）与 `parseEntryExtensionSummary`（仅认非空 `engines.zcode`、`grants` 只留字符串）透传；未知区域值与非法扩展摘要都不报错，避免目录字段演进让 App 整页解析失败。UI 端的商店按区域过滤与扩展兼容判断为后续独立改动，本次只落协议与解析层。
 
 - 付费套餐提示：`requiresPaidPlan` 只在显式布尔 `true` 时生效，`"true"` / `1` 等歧义写法
   一律按无需套餐处理，避免目录写错就给免费插件挂上付费提示。字段描述的是「使用条件」

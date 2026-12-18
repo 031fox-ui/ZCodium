@@ -6,6 +6,7 @@ import { describeMarketplacePlugin } from "../src/plugins/index.js";
 import {
   loadMarketplaceManifestSync,
   normalizeAuthorValue,
+  parseEntryExtensionSummary,
   parseEntryStoreListing,
 } from "../src/plugins/marketplace.js";
 
@@ -122,6 +123,45 @@ describe("marketplace store listing", () => {
       .toEqual({ publisherType: "official" });
     expect(parseEntryStoreListing({ publisherType: "personal" })).toBeUndefined();
     expect(parseEntryStoreListing({ publisherType: true })).toBeUndefined();
+  });
+
+  it("keeps known store regions and drops unknown values", () => {
+    expect(parseEntryStoreListing({ regions: ["cn"] })).toEqual({ regions: ["cn"] });
+    // 未知区域被忽略，不因目录新增区域值让整页解析失败。
+    expect(parseEntryStoreListing({ regions: ["cn", "global", "jp"] })).toEqual({
+      regions: ["cn", "global"],
+    });
+    expect(parseEntryStoreListing({ regions: ["jp"] })).toBeUndefined();
+    expect(parseEntryStoreListing({ regions: "cn" })).toBeUndefined();
+    expect(parseEntryStoreListing({ regions: [] })).toBeUndefined();
+    // 去重且按稳定顺序输出。
+    expect(parseEntryStoreListing({ regions: ["global", "global", "cn"] })).toEqual({
+      regions: ["cn", "global"],
+    });
+  });
+
+  it("parses entry extension summary and drops malformed shapes", () => {
+    expect(
+      parseEntryExtensionSummary({
+        extensionSummary: { engines: { zcode: "^1.4.0" }, grants: ["sessions.read"] },
+      }),
+    ).toEqual({ engines: { zcode: "^1.4.0" }, grants: ["sessions.read"] });
+    // grants 缺省/混入非字符串按空数组；只保留字符串项。
+    expect(
+      parseEntryExtensionSummary({ extensionSummary: { engines: { zcode: ">=1.4.0 <3" } } }),
+    ).toEqual({ engines: { zcode: ">=1.4.0 <3" }, grants: [] });
+    expect(
+      parseEntryExtensionSummary({
+        extensionSummary: { engines: { zcode: "^1.4.0" }, grants: ["a", 1, null] },
+      }),
+    ).toEqual({ engines: { zcode: "^1.4.0" }, grants: ["a"] });
+    // 非法形状返回 undefined。
+    expect(parseEntryExtensionSummary({ extensionSummary: "^1.4.0" })).toBeUndefined();
+    expect(parseEntryExtensionSummary({ extensionSummary: { grants: [] } })).toBeUndefined();
+    expect(parseEntryExtensionSummary({ extensionSummary: { engines: { zcode: "  " } } }))
+      .toBeUndefined();
+    expect(parseEntryExtensionSummary({ extensionSummary: { engines: { zcode: 1 } } }))
+      .toBeUndefined();
   });
 
   it("returns manifest display metadata from describeMarketplacePlugin for installed plugins", async () => {
