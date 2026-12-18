@@ -1,7 +1,15 @@
 # PR 打开 / 更新（非 draft）时自动 review 当前 PR。
 # 默认 prompt 为 "Review this pull request"；如需自定义 review 重点，可在 with 下增加 prompt: |
-# 说明：action 会校验 PR 作者对仓库的写权限，因此这里只对协作者（OWNER/MEMBER/COLLABORATOR）的 PR 触发；
+# 说明：只对协作者（OWNER/MEMBER/COLLABORATOR）的 PR 触发；
 # 上游 fork 贡献者的 PR 即使在 action 内部也会因 GITHUB_TOKEN 只读而无法评论，故直接跳过。
+#
+# 版本说明（2026-12-18 重构）：
+# 原实现使用 anomalyco/opencode/github@latest，其内部调用 `opencode github run`。
+# 该子命令属于 OpenCode 1；OpenCode 2（当前 CLI）已移除 `github` 子命令，官方也于
+# 2026-10（anomalyco/opencode#59032，v2.2.0 起）停止发布该 Action。继续引用它，
+# CLI 会把 `github` 当作未知命令打印帮助并以退出码 1 结束，评审永远跑不起来。
+# 因此改为 V2 官方推荐路径：安装 @opencode/cli，用 `opencode run --standalone`
+# 消费 `gh pr diff` 的 diff，评审报告经 gh pr comment 回贴。
 name: assistant-review
 
 on:
@@ -18,7 +26,6 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-      actions: write # 供 action 内置缓存使用
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -41,10 +48,11 @@ jobs:
           HOOK
           chmod +x .git/hooks/pre-commit
 
+      - name: Install OpenCode CLI
+        run: npm install -g @opencode/cli
+
       - name: Run assistant review
-        uses: anomalyco/opencode/github@latest
         env:
-          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # CI 无人应答权限询问，opencode 会因此永久挂起；这里预先放行工具权限。
           # question 保持 deny，避免 agent 向无人应答的 CI 环境提问。
@@ -52,7 +60,29 @@ jobs:
           # 网关地址、模型标识与完整 provider 配置都不入库：整份内联配置经 Secret 注入，
           # 仓库内不出现任何网关端点或模型引用，避免内部服务地址随工作流公开。
           OPENCODE_CONFIG_CONTENT: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
+          REVIEW_MODEL: ${{ secrets.OPENCODE_REVIEW_MODEL }}
+        run: |
+          set -euo pipefail
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          # 评审模型为小模型，结论仅供参考；报告仅作为辅助评审输入，不替代人工审查。
+          prompt="Review this pull request. Use the diff as the source of truth. Focus on correctness, security and maintainability. Output a concise Markdown review report with findings and suggestions."
+          gh pr diff "$PR_NUMBER" \
+            | opencode run --standalone --model "$REVIEW_MODEL" "$prompt" \
+            > review-report.md 2> review-run.log \
+            || { echo "::error::opencode review failed"; cat review-run.log; exit 1; }
+          # 评论长度保护：超长报告截断，完整日志留作排错。
+          head -c 8000 review-report.md > review-report-trimmed.md
+
+      - name: Post review comment
+        if: always()
+        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file review-report-trimmed.md
+
+      - name: Upload review artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
         with:
-          model: ${{ secrets.OPENCODE_REVIEW_MODEL }}
-          use_github_token: true
-          share: false
+          name: assistant-review
+          path: |
+            review-report.md
+            review-run.log
+          retention-days: 30
