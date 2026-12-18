@@ -224,10 +224,13 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
       // - pdf 0.2.1 起面板带中日韩字体回退；
       // - #117：四款文档插件移除 visual-judge.md 硬编码的官方账号模型（account:bigmodel-individual-coding-plan/GLM-5.3-Flash），
       //   改为继承父会话模型；升版以刷新已有用户的插件缓存目录。
+      // - 4.2 定向加固：pdf 0.2.3（convert.office 五项加固：覆写守卫/独立临时目录/%PDF 魔数/隔离 profile/取消收敛）、
+      //   presentations 0.2.3（LibreOffice 缺失改为“先探测、征得同意后安装”，移除强制镜像）、
+      //   spreadsheets 0.2.2（recalc 改用隔离临时 profile + 进程级超时 + 错误归因修正）。
       ["documents", "docx", "Documents", "Word文档", "0.2.1"],
-      ["pdf", "pdf", "PDF", "PDF", "0.2.2"],
-      ["presentations", "pptx", "Presentations", "演示文档", "0.2.1"],
-      ["spreadsheets", "xlsx", "Spreadsheets", "电子表格", "0.2.1"],
+      ["pdf", "pdf", "PDF", "PDF", "0.2.3"],
+      ["presentations", "pptx", "Presentations", "演示文档", "0.2.3"],
+      ["spreadsheets", "xlsx", "Spreadsheets", "电子表格", "0.2.2"],
     ] as const
   ).map(
     ([name, skill, displayName, chineseName, version]): OfficialPluginDefinition => ({
