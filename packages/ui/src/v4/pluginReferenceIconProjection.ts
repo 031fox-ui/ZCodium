@@ -1,4 +1,4 @@
-import { resolvePluginIconSource } from "@/lib/pluginIconSource.js";
+import { resolvePluginIconSource } from "@/lib/plugin-icon-source/index.js";
 import type { ZCodePluginReferenceCatalogEntry } from "@zcode/shared";
 import type { ConversationStoreStatus } from "@/v4/conversationProjectionStore.js";
 

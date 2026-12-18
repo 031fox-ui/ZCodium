@@ -60,7 +60,7 @@ describe("PluginStoreItemMenu separator", () => {
     expect(html).not.toContain('data-slot="dropdown-menu-separator"');
   });
 
-  it("卸载前只有「更新」一项时同样保留分隔线", async () => {
+  it("官方 4.2 起菜单不含更新项，更新走卡片内联按钮，分隔线只随启用项出现", async () => {
     const html = await renderMenu(
       storeItem({
         installedMeta: {
@@ -71,11 +71,16 @@ describe("PluginStoreItemMenu separator", () => {
           scope: "user",
           updateStatus: "update-available",
         },
+        // canToggleEnabled 需要 item.info 与 onSetEnabled 同时存在。
+        info: { enabled: true } as StorePluginItem["info"],
       }),
-      makeActions(),
+      makeActions({ onSetEnabled: () => {} }),
     );
 
-    expect(html).toContain('data-testid="plugin-store-menu-update"');
+    // 官方 4.2：更新是卡片上的内联按钮（plugin-store-card-update），不在「…」菜单里。
+    expect(html).not.toContain('data-testid="plugin-store-menu-update"');
+    // 启用项存在时，卸载前保留分隔线。
+    expect(html).toContain('data-testid="plugin-store-menu-enabled"');
     expect(html).toContain('data-slot="dropdown-menu-separator"');
   });
 

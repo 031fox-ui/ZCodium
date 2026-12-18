@@ -28,8 +28,8 @@ const actions: PluginStoreActions = {
   togglingPluginId: null,
 };
 
-describe("PluginStoreListView installed strip", () => {
-  it("shows each installed plugin display name through the standard tooltip", async () => {
+describe("PluginStoreListView installed entries", () => {
+  it("shows each installed plugin display name on its market card", async () => {
     const item: StorePluginItem = {
       id: "example-plugin@zcode-plugins-official",
       name: "example-plugin",
@@ -61,15 +61,12 @@ describe("PluginStoreListView installed strip", () => {
         onQueryChange: () => {},
         segment: "public",
         onSegmentChange: () => {},
-        onOpenManage: () => {},
       }),
     );
 
-    expect(html).toContain('data-tooltip-title="Example Plugin"');
-    expect(html).toContain('aria-label="Example Plugin"');
-    const installedItemStart = html.indexOf('data-testid="plugin-store-installed-item"');
-    const installedItemEnd = html.indexOf("</button>", installedItemStart);
-    expect(html.slice(installedItemStart, installedItemEnd)).not.toContain("opacity-50");
+    // 官方 4.2 移除了已安装横条；已安装插件以卡片网格展示，显示名在卡片标题行。
+    expect(html).toContain('data-testid="plugin-store-card"');
+    expect(html).toContain("Example Plugin");
     expect(html).toContain("py-4 first:pt-0 last:pb-0");
     expect(html).toContain("h-px bg-surface");
   });

@@ -4,7 +4,7 @@ import {
   INLINE_FALLBACK_FILE_ICON_SRC,
   resolveFileDisplayDescriptor,
 } from "@/lib/fileDisplay.js";
-import { resolvePluginIconSource } from "@/lib/pluginIconSource.js";
+import { resolvePluginIconSource } from "@/lib/plugin-icon-source/index.js";
 import type { MentionCategory, MentionItemData } from "@/mentions/mentionTypes.js";
 import {
   COMMAND_MENTION_ICON_NODE,

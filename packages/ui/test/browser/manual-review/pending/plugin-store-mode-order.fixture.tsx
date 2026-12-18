@@ -137,7 +137,6 @@ function Fixture() {
         onQueryChange={setQuery}
         segment={segment}
         onSegmentChange={setSegment}
-        onOpenManage={() => {}}
         actions={{
           onOpenDetail: () => {},
           onUpdate: () => {},

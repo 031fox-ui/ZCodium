@@ -17,11 +17,16 @@ export function PluginAddMenu({
   onAddMarketplace,
   testId,
   isWebRemoteControl = false,
+  variant = "default",
+  size = "default",
 }: {
   onCreateTask?: (request?: CreateTaskRequest) => void;
   onAddMarketplace: () => void;
   testId: string;
   isWebRemoteControl?: boolean;
+  /** 市场顶栏与相邻动作统一 secondary + lg；设置页插件区保持默认主按钮。 */
+  variant?: "default" | "secondary";
+  size?: "default" | "lg";
 }) {
   const { intl } = useZCodeIntl();
   const creator = usePluginCreator(onCreateTask, isWebRemoteControl);
@@ -29,7 +34,7 @@ export function PluginAddMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="default" data-testid={testId}>
+        <Button type="button" variant={variant} size={size} data-testid={testId}>
           {creator.busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
           {intl.formatMessage({ id: "pluginCreator.add" })}
           <ChevronDown className="size-3.5" aria-hidden="true" />

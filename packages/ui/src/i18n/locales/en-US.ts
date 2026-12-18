@@ -4804,9 +4804,24 @@ const enUS: Record<string, string> = {
   "settings.plugins.store.searchResults": "Search results ({count})",
   "settings.plugins.store.searchEmpty": "No plugins match your search",
   "settings.plugins.store.installedStrip": "Installed",
-  "settings.plugins.store.manageInstalled": "Manage installed",
+  "settings.plugins.store.manageInstalled": "Manage plugins",
   "settings.plugins.store.segment.public": "Public",
+  "settings.plugins.store.segment.community": "Community",
   "settings.plugins.store.segment.personal": "Personal",
+  "settings.plugins.store.communityEmpty": "No community plugins yet",
+  "settings.plugins.store.ui.open": "Open",
+  "settings.plugins.store.ui.unsupported": "Plugin UI is available in local desktop projects only.",
+  "settings.plugins.store.ui.needsSession":
+    "Open this plugin in an available session of the current project.",
+  "settings.plugins.store.ui.unavailable":
+    "No plugin UI is available in this project. Check whether the plugin is enabled.",
+  "settings.plugins.store.ui.disabledInWorkspace":
+    "This plugin is disabled in this project. Enable it for this project in Manage plugins, then open it.",
+  "settings.plugins.store.ui.chooseSurface": "Choose a plugin interface",
+  "settings.plugins.store.ui.preview": "Enlarge preview",
+  "settings.plugins.store.ui.capability":
+    "Provides interactive interfaces that open in the side pane.",
+  "settings.plugins.store.ui.title": "App plugins",
   "settings.plugins.store.featured": "Featured",
   "settings.plugins.store.category.developerTools": "Developer Tools",
   "settings.plugins.store.category.productivity": "Productivity",
@@ -4819,6 +4834,16 @@ const enUS: Record<string, string> = {
   "settings.plugins.store.viewMoreFew": "See {names}",
   "settings.plugins.store.showLess": "Show less",
   "settings.plugins.store.install": "Install",
+  "settings.plugins.store.extension.requiresUpdate": "Requires newer ZCode",
+  "settings.plugins.store.extension.incompatibleHint":
+    "This plugin needs a newer version of ZCode. Update ZCode, then install it.",
+  "settings.plugins.store.extension.title": "Includes resident code",
+  "settings.plugins.store.extension.description":
+    "When enabled, the plugin's extension code keeps running inside ZCode.",
+  "settings.plugins.store.extension.grantsTitle": "Requested permissions",
+  "settings.plugins.store.extension.noGrants": "No permissions requested",
+  "settings.plugins.store.extension.consentNote":
+    "For information only. After you install, the plugin can use these permissions only after you grant them in the permission dialog.",
   "settings.plugins.store.paidPlanBadge": "Coding Plan",
   "settings.plugins.store.requiresPaidPlan": "This plugin works better with a Coding Plan",
   "settings.plugins.store.tryNow": "Try now",
@@ -4904,7 +4929,20 @@ const enUS: Record<string, string> = {
   "settings.plugins.checkForUpdates": "Check for updates",
   "settings.plugins.checkForUpdates.found": "Found {count} plugin update(s) available",
   "settings.plugins.checkForUpdates.none": "All installed plugins are up to date",
+  "settings.plugins.updateAll": "Update all ({count})",
+  "settings.plugins.updateAll.done": "Updated {count} plugin(s)",
+  "settings.plugins.updateAll.partial": "Updated {succeeded}, failed {failed}: {plugins}",
+  "settings.plugins.updateAll.aborted":
+    "Update all stopped because the plugin scope changed; updated {count} plugin(s)",
   "settings.plugins.list.updateAvailable": "Update",
+  "settings.plugins.workspaceTrust.pending": "Pending trust",
+  "settings.plugins.workspaceTrust.pendingHint":
+    "This plugin comes from the project configuration and does not load until you trust it. After that, new sessions run its hooks, MCP servers, skills, commands, and agents.",
+  "settings.plugins.workspaceTrust.trust": "Trust",
+  "settings.plugins.workspaceTrust.trusted": "Trusted {plugin}. It loads in new sessions.",
+  "settings.plugins.workspaceTrust.changed":
+    "The declarations of {plugin} changed. Review them and trust it again.",
+  "settings.plugins.workspaceTrust.failed": "Could not trust {plugin}",
   "settings.plugins.list.versionChanged": "Changed",
   "settings.plugins.restore": "Restore",
   "settings.plugins.restorableBuiltins.title": "Restore built-in plugins",
@@ -8407,6 +8445,13 @@ const enUS: Record<string, string> = {
   "chat.remoteFolder.unresolved":
     "This folder has no selected project. Choose another folder or cancel.",
   "chat.empty.createProjectOnDevice": "Create project on this device",
+  // Extension permissions (docs/plugins/extension-host.md §17.7). 插件商店详情页的安装前说明复用这些档位文案。
+  "extensions.grants.tier.sessions.read": "Read sessions",
+  "extensions.grants.tier.sessions.write": "Read and change sessions",
+  "extensions.grants.tier.sessions.fullAccess": "Read and change sessions, with full access",
+  "extensions.grants.tier.notifications": "Send system notifications",
+  "extensions.grants.dialog.fullAccessBody":
+    "Full access: the plugin can switch sessions in its project to full access, so the Agent reads and writes files, runs commands and uses the network without asking. Only grant this to plugins you trust.",
 };
 
 export default enUS;

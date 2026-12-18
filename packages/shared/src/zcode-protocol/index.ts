@@ -2975,6 +2975,20 @@ export const zcodePluginUiSurfaceSchema = z
   .strict();
 export type ZCodePluginUiSurface = z.infer<typeof zcodePluginUiSurfaceSchema>;
 
+/**
+ * 项目目录插件的信任状态（docs/plugins/workspace-plugin-dir-trust.md）。
+ * pending 时插件强制停用；trusted 表示本机用户域记录命中当前声明摘要。
+ */
+export const zcodePluginWorkspaceTrustSchema = z
+  .object({
+    state: z.enum(["pending", "trusted"]),
+    // 插件根相对工作区目录的路径（`/` 分隔），也是信任命令的定位键。
+    pluginRoot: nonEmptyString,
+    declarationDigest: z.string().regex(/^[a-f0-9]{64}$/u),
+  })
+  .strict();
+export type ZCodePluginWorkspaceTrust = z.infer<typeof zcodePluginWorkspaceTrustSchema>;
+
 export const zcodePluginInfoSchema = z
   .object({
     id: nonEmptyString,
@@ -3007,6 +3021,7 @@ export const zcodePluginInfoSchema = z
     rootSource: zcodePluginScopeSchema.optional(),
     enabledSource: zcodePluginScopeSchema.optional(),
     optionSources: z.record(z.string(), zcodePluginScopeSchema).optional(),
+    workspaceTrust: zcodePluginWorkspaceTrustSchema.optional(),
   })
   .strict();
 export type ZCodePluginInfo = z.infer<typeof zcodePluginInfoSchema>;

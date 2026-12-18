@@ -57,6 +57,18 @@ export type OpenPluginUiSideTabRequest = PluginUiOpenTarget & {
 };
 
 /**
+ * 草稿/会话壳打开插件界面的请求：与侧栏 tab 同构，只固定 surface 入口。
+ * 市场只接现有会话与面板契约；不创建会话，也不保存另一份安装状态。
+ */
+export type DraftPluginUiOpenRequest = Omit<
+  OpenPluginUiSideTabRequest,
+  "parentSessionId" | "toolCallId" | "surfaceId" | "serverName"
+> & {
+  surfaceId: string;
+  serverName: string;
+};
+
+/**
  * 侧栏 tab；工具卡片 id 为 `plugin-ui:<ws>:<session>:<pluginId>:<toolCallId>`，面板为 `plugin-ui:<ws>:<session>:<pluginId>:surface:<surfaceId>`；
  * 按 parentSessionId 作用域可见。
  */

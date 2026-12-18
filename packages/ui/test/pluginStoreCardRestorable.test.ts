@@ -19,6 +19,18 @@ vi.mock("@/components/ui/button.js", () => ({
   },
 }));
 
+// Radix 菜单在 SSR 下不渲染内容；把菜单原语替换为直出子节点，
+// 让「…」菜单项（启用/卸载）在静态标记里可见，便于断言结构。
+vi.mock("@/components/ui/dropdown-menu.js", () => ({
+  DropdownMenu: ({ children }: { children: ReactNode }) => createElement("div", null, children),
+  DropdownMenuTrigger: ({ children }: { children: ReactNode }) => children,
+  DropdownMenuContent: ({ children }: { children: ReactNode }) =>
+    createElement("div", { role: "menu" }, children),
+  DropdownMenuItem: ({ children, ...props }: { children: ReactNode; [key: string]: unknown }) =>
+    createElement("div", { role: "menuitem", "data-testid": props["data-testid"] }, children),
+  DropdownMenuSeparator: () => createElement("hr", { "data-slot": "dropdown-menu-separator" }),
+}));
+
 function restorableItem(overrides: Partial<StorePluginItem> = {}): StorePluginItem {
   const summary: ZCodeAvailablePluginSummary = {
     id: "skill-creator@zcode-plugins-official",
@@ -171,9 +183,11 @@ describe("PluginStoreCard restorable built-ins", () => {
     expect(html).toContain("Install");
   });
 
-  it("keeps the Workspace config menu for a missing package without offering uninstall", async () => {
+  it("keeps the config menu and reset action for a missing package on the detail page", async () => {
     const html = await renderDetail(
       restorableItem({
+        installed: true,
+        restorable: false,
         info: {
           id: "skill-creator@zcode-plugins-official",
           name: "skill-creator",
@@ -190,19 +204,22 @@ describe("PluginStoreCard restorable built-ins", () => {
       makeActions({ onResetConfig: () => {} }),
     );
 
+    // 官方 4.2：详情页对已安装条目渲染「…」菜单；恢复配置是详情页底部独立按钮。
     expect(html).toContain('data-testid="plugin-store-item-menu"');
-    expect(html).not.toContain('data-testid="plugin-store-menu-uninstall"');
-    expect(html).toContain("Install");
+    expect(html).toContain('data-testid="plugin-store-reset-config"');
   });
 
-  it("keeps installed card and detail enablement inside the actions menu", async () => {
+  it("keeps card enablement inline and detail enablement in the actions menu", async () => {
     const item = installedItemWithRuntimeInfo();
     const cardHtml = await renderCard(item, makeActions());
     const detailHtml = await renderDetail(item, makeActions());
 
+    // 官方 4.2：卡片尾部常驻内联开关（plugin-store-enabled-switch），
+    // 「…」菜单不再重复启用项（showEnabledAction={false}）；详情页菜单保留启用项。
     expect(cardHtml).toContain('data-testid="plugin-store-item-menu"');
-    expect(cardHtml).not.toContain('data-testid="plugin-store-enabled-switch"');
-    expect(detailHtml).not.toContain('data-testid="plugin-store-enabled-switch"');
+    expect(cardHtml).toContain('data-testid="plugin-store-enabled-switch"');
+    expect(cardHtml).not.toContain('data-testid="plugin-store-menu-enabled"');
     expect(detailHtml).toContain('data-testid="plugin-store-item-menu"');
+    expect(detailHtml).toContain('data-testid="plugin-store-menu-enabled"');
   });
 });

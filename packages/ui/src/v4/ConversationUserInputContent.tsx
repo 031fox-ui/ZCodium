@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
 import { FileDisplayInline } from "@/lib/fileDisplay.js";
-import { isTrustedPluginIconSource } from "@/lib/pluginIconSource.js";
+import { isTrustedPluginIconSource } from "@/lib/plugin-icon-source/index.js";
 import { usePluginReferenceIconProjection } from "@/v4/pluginReferenceIconContext.js";
 import {
   getPromptMentionVariantClassName,

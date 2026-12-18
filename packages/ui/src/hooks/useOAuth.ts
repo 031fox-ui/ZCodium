@@ -24,6 +24,9 @@ export function useOAuth(options: { bootstrapProviders?: boolean } = {}) {
   const [error, setError] = useState<string | null>(null);
   const [providers, setProviders] = useState<OAuthProviderMeta[]>([]);
   const [activeProvider, setActiveProvider] = useState<OAuthProviderId | null>(null);
+  // activeProvider 读取失败时为真。null 本身分不清「确认未登录」与「没读到」，
+  // 需要区分的调用方（插件商店定向展示）用它判断，其他调用方不受影响。
+  const [activeProviderReadFailed, setActiveProviderReadFailed] = useState(false);
   const [loadingProviders, setLoadingProviders] = useState(true);
   const [pendingProvider, setPendingProvider] = useState<OAuthProviderId | null>(null);
   const loginAttemptRef = useRef(0);
@@ -32,6 +35,7 @@ export function useOAuth(options: { bootstrapProviders?: boolean } = {}) {
   const refreshProviders = useCallback(async () => {
     try {
       setLoadingProviders(true);
+      setActiveProviderReadFailed(false);
       const providerList = await oauthService.getProviders();
       setProviders(providerList);
 
@@ -53,6 +57,8 @@ export function useOAuth(options: { bootstrapProviders?: boolean } = {}) {
       logger.error("[useOAuth] 加载 provider 列表失败:", err);
       setProviders([]);
       setActiveProvider(null);
+      // 渠道列表失败时 activeProvider 也没读到，同样不是「确认未登录」。
+      setActiveProviderReadFailed(true);
     } finally {
       setLoadingProviders(false);
     }
@@ -153,6 +159,7 @@ export function useOAuth(options: { bootstrapProviders?: boolean } = {}) {
     error,
     providers,
     activeProvider,
+    activeProviderReadFailed,
     loadingProviders,
     pendingProvider,
     refreshProviders,

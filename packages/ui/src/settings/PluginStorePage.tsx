@@ -1,3 +1,4 @@
+import type { DraftPluginUiOpenRequest } from "@/plugin-ui/contract.js";
 /* eslint-disable max-lines -- 插件商店容器统一编排列表/详情、市场源对话框、卸载确认、试用跳转与技能刷新收尾，集中维护保证交互一致。 */
 import { PluginAddMenu } from "@/settings/PluginAddMenu.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -5,7 +6,7 @@ import { useStore } from "zustand";
 import { useOptionalTabStore } from "@/store/TabStoreProvider.js";
 import { isWorkspaceTab } from "@/store/tabStore.js";
 import { marketingNavigation, finishMarketingNavigation } from "@/lib/marketingNavigation.js";
-import { RefreshCw, Settings } from "lucide-react";
+import { ArrowLeft, RefreshCw, Store } from "lucide-react";
 import { ControlHintTooltip } from "@/ControlHintTooltip.js";
 import { Button } from "@/components/ui/button.js";
 import { toast } from "@/components/ui/toast.js";
@@ -15,6 +16,10 @@ import { useSettings } from "@/hooks/useSettingService.js";
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { useZCodeSessionService } from "@/hooks/useZCodeSessionService.js";
 import { usePluginManagementStore } from "@/store/pluginManagementStore.js";
+import { useMarketPluginUi } from "@/plugin-ui/index.js";
+import { PluginsSection } from "@/settings/PluginsSection.js";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
+import { resolvePluginUiSurfaceTitle } from "@/plugin-ui/index.js";
 import type { CreateTaskRequest } from "@/app-shell/types.js";
 import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/zcodeDraftSkillInvalidation.js";
 import { refreshSharedSkillStoreForWorkspace } from "@/lib/skillStoreRefresh.js";
@@ -24,23 +29,29 @@ import {
   PluginWarningList,
 } from "@/settings/InstalledPluginManagement.js";
 import { AddMarketplaceSourceDialog } from "@/settings/AddMarketplaceSourceDialog.js";
-import { PluginStoreListView, type PluginStoreSegment } from "@/settings/PluginStoreListView.js";
+import { PluginStoreListView } from "@/settings/PluginStoreListView.js";
 import {
   OfficialServicesMentionLink,
   PluginStoreAdvancedSection,
   PluginStoreDetailView,
 } from "@/settings/PluginStoreDetailView.js";
 import { PluginStoreSourcesDialog } from "@/settings/PluginStoreSourcesDialog.js";
-import { isItemBusy, type PluginStoreActions } from "@/settings/PluginStoreCard.js";
+import { type PluginStoreActions } from "@/settings/PluginStoreCard.js";
 import {
   buildStoreItems,
   canUpdatePluginItem,
-  isPluginUpdatePending,
+  isItemBusy,
+  isPluginVisibleForLoginRegion,
   resolveItemDisplayName,
+  resolvePluginLoginRegion,
   resolvePluginDisplayName,
+  type PluginLoginRegion,
+  type PluginStoreSegment,
   type StorePluginItem,
 } from "@/settings/pluginStoreListing.js";
 import { ZCODE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@zcode/shared";
+import { useOAuth } from "@/hooks/useOAuth.js";
+import { useZCodeStore } from "@/store/StoreProvider.js";
 import { PluginUninstallConfirmDialog } from "@/settings/PluginUninstallConfirmDialog.js";
 import { usePluginUninstall } from "@/settings/usePluginUninstall.js";
 import { claimMarketplaceAutoRefresh } from "@/settings/officialMarketplaceAutoRefresh.js";
@@ -57,17 +68,27 @@ interface PluginStorePageProps {
   workspacePath?: string | null;
   workspaceIdentity?: string;
   onCreateTask?: (request?: CreateTaskRequest) => void;
-  onManageInstalled: () => void;
+  sessionId?: string | null;
+  remoteSessionId?: string | null;
+  embedded?: boolean;
+  paneId?: string;
+  onOpenDraftUi?: (request: DraftPluginUiOpenRequest) => void;
+  onBack?: () => void;
 }
 
-type PluginStoreView = "store" | "detail";
+type PluginStoreView = "store" | "detail" | "manage";
 
 export function PluginStorePage({
   isWebRemoteControl = false,
   workspacePath,
   workspaceIdentity,
   onCreateTask,
-  onManageInstalled,
+  sessionId,
+  remoteSessionId,
+  embedded = false,
+  paneId,
+  onOpenDraftUi,
+  onBack,
 }: PluginStorePageProps) {
   const { intl, locale } = useZCodeIntl();
   const { order: storeOrder, refresh: refreshStoreOrder } = usePluginStoreOrder();
@@ -89,6 +110,16 @@ export function PluginStorePage({
     undefined,
     workspaceIdentity,
   );
+  // 市场卡片读写 User 层；当前项目覆盖禁用导致打不开时，引导到插件管理的当前项目视图处理覆盖。
+  const pluginUi = useMarketPluginUi({
+    paneId,
+    onOpenDraftUi,
+    workspacePath,
+    workspaceIdentity,
+    sessionId,
+    remoteSessionId,
+  });
+  const [managementScope, setManagementScope] = useState("user");
   const plugins = usePluginManagementStore((state) => state.plugins);
   const pluginDiagnostics = usePluginManagementStore((state) => state.diagnostics);
   const marketplaces = usePluginManagementStore((state) => state.marketplaces);
@@ -113,6 +144,8 @@ export function PluginStorePage({
   const describePlugin = usePluginManagementStore((state) => state.describePlugin);
   const updatePlugin = usePluginManagementStore((state) => state.updatePlugin);
   const restoreBuiltin = usePluginManagementStore((state) => state.restoreBuiltin);
+  const setEnabled = usePluginManagementStore((state) => state.setEnabled);
+  const togglingPluginId = usePluginManagementStore((state) => state.togglingPluginId);
 
   const [view, setView] = useState<PluginStoreView>("store");
   const [detailPluginId, setDetailPluginId] = useState<string | null>(null);
@@ -125,7 +158,9 @@ export function PluginStorePage({
   const rootRef = useRef<HTMLDivElement | null>(null);
   // 返回列表页时恢复进入详情前的滚动位置（设置页 main 容器滚动）。
   const storeScrollTopRef = useRef(0);
-  const [initialNavigationTarget] = useState(() => consumePluginStoreOpenTarget());
+  const [initialNavigationTarget] = useState(() =>
+    embedded ? null : consumePluginStoreOpenTarget(),
+  );
   const initialNavigationTargetRef = useRef(initialNavigationTarget);
   useEffect(() => {
     if (initialNavigationTarget?.intent === "add-marketplace") setAddSourceOpen(true);
@@ -137,8 +172,9 @@ export function PluginStorePage({
     if (!workspacePath) {
       return;
     }
-    // Marketplace 只管理 Host User inventory；即使从 Workspace 当前窗口打开，也不能把
-    // Workspace config 投影带入市场，否则会让项目配置看起来像安装 scope。
+    // Bug 根因：市场启停曾写当前工作区覆盖，而“不指定项目”的对话每次都用新的草稿目录，
+    // 关闭只作用于当前草稿，新对话仍继承全局开启。市场改为读写同一层 User 配置，
+    // 项目覆盖只在插件管理中维护；若仍读生效视图，项目已有覆盖时开关会被刷新弹回。
     void initialize({
       workspacePath,
       workspaceIdentity,
@@ -163,6 +199,9 @@ export function PluginStorePage({
     }
   }, [marketplaces, officialServicesEnabled, pluginManagementService, updateMarketplace]);
 
+  const { region: loginRegion, pending: loginRegionPending } = usePluginLoginRegion();
+  // 商店浏览（分段、Featured、分类、UI 专区、搜索、详情定位）只看当前登录区域可见的条目；
+  // 已安装条目在 isPluginVisibleForLoginRegion 里保留，管理已安装视图用自己的全集不受影响。
   const items = useMemo(
     () =>
       buildStoreItems({
@@ -172,10 +211,11 @@ export function PluginStorePage({
         installedPlugins,
         plugins,
         restorableBuiltins,
-      }),
+      }).filter((item) => isPluginVisibleForLoginRegion(item, loginRegion)),
     [
       availablePlugins,
       installedPlugins,
+      loginRegion,
       marketplaceAvailabilityKnown,
       marketplaces,
       plugins,
@@ -195,8 +235,14 @@ export function PluginStorePage({
     );
   });
   useEffect(() => {
-    if (marketingRequest?.target.page !== "plugin_marketplace") return;
+    if (embedded || marketingRequest?.target.page !== "plugin_marketplace") return;
     if (!isMarketingDestinationVisible) return;
+    // 登录信息读取中时定向插件已隐藏，但还不能断定目标插件属于本区域；先不判定，
+    // 等读取结束后按过滤后的列表定位，避免读取期间误报不可用或打开被隐藏插件的详情。
+    // 读取失败不再等待：失败后区域保持 unknown 直到下次刷新，若继续等待，营销跳转会
+    // 一直挂到超时，连未标注插件也打不开。失败时直接按过滤后的列表处理（定向插件已隐藏，
+    // 会报不可用；未标注插件照常打开）。
+    if (loginRegionPending) return;
     const pluginId = marketingRequest.target.plugin_id;
     if (!workspacePath) {
       finishMarketingNavigation(marketingRequest.id, new Error("marketing_navigation_unavailable"));
@@ -218,8 +264,10 @@ export function PluginStorePage({
       setQuery("");
     }
   }, [
+    embedded,
     marketingRequest,
     isMarketingDestinationVisible,
+    loginRegionPending,
     workspacePath,
     loading,
     loadedWorkspacePath,
@@ -385,7 +433,8 @@ export function PluginStorePage({
     }
     const pendingCount = usePluginManagementStore
       .getState()
-      .installedPlugins.filter((item) => isPluginUpdatePending(item.updateStatus)).length;
+      .installedPlugins.filter((item) => canUpdatePluginItem({ installedMeta: item, orphaned: false }))
+      .length;
     if (pendingCount > 0) {
       toast(
         intl.formatMessage(
@@ -436,20 +485,38 @@ export function PluginStorePage({
   const actions: PluginStoreActions = useMemo(
     () => ({
       onOpenDetail: openDetail,
+      // 主导航交给根草稿，侧栏保留所属 pane 的绑定。
+      onOpenUi:
+        embedded || onOpenDraftUi
+          ? (item) =>
+              void pluginUi.open(
+                item.id,
+                item.info?.enabled
+                  ? undefined
+                  : () => setEnabled(item.id, true, pluginManagementService, "user"),
+              )
+          : undefined,
+      onSetEnabled: (pluginId, enabled) => {
+        void setEnabled(pluginId, enabled, pluginManagementService, "user");
+      },
       onInstall: (item) => void handleInstall(item),
       onUninstall: uninstall.requestUninstall,
       onUpdate: (pluginId) => void handleUpdatePlugin(pluginId),
-      operationId,
       activeOperations,
-      togglingPluginId: null,
+      togglingPluginId,
     }),
     [
       handleInstall,
       handleUpdatePlugin,
       openDetail,
-      operationId,
       activeOperations,
       uninstall.requestUninstall,
+      pluginUi,
+      pluginManagementService,
+      setEnabled,
+      togglingPluginId,
+      embedded,
+      onOpenDraftUi,
     ],
   );
 
@@ -464,30 +531,52 @@ export function PluginStorePage({
   const detailUpdatePending = canUpdatePluginItem(detailItem);
 
   return (
-    <div ref={rootRef} className="space-y-5" data-testid="plugin-store-root" data-view={view}>
-      <SettingsBreadcrumbReporter
-        items={
-          view === "detail" && detailItem
-            ? [{ label: resolveItemDisplayName(detailItem, locale) }]
-            : []
-        }
-        onSectionSelect={backToStore}
-      />
-      {view === "store" ? (
-        <h1
-          data-testid="plugin-store-title"
-          className="text-2xl font-semibold tracking-tight text-foreground lg:text-3xl"
-        >
-          {intl.formatMessage({ id: "workspace.openPluginsSettings" })}
-        </h1>
+    <div
+      ref={rootRef}
+      className="@container/plugin-store space-y-5"
+      data-testid="plugin-store-root"
+      data-view={view}
+    >
+      {!embedded ? (
+        <SettingsBreadcrumbReporter
+          items={
+            view === "detail" && detailItem
+              ? [{ label: resolveItemDisplayName(detailItem, locale) }]
+              : []
+          }
+          onSectionSelect={backToStore}
+        />
+      ) : null}
+      {view === "detail" ? (
+        <Button variant="ghost" data-testid="plugin-store-detail-back" onClick={backToStore}>
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {intl.formatMessage({ id: "settings.plugins.store.back" })}
+        </Button>
       ) : null}
       {view === "store" ? (
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="min-w-0 flex-1 text-ui-base leading-6 text-foreground-subtle">
-            {intl.formatMessage({ id: "settings.plugins.store.subtitle" })}
-          </p>
-          {/* 顶栏动作：刷新 / 市场源管理（齿轮）/ 新建市场源。 */}
-          <div className="flex shrink-0 items-center gap-2">
+        // 对齐原型：标题与动作同一行、去掉副标题，压缩头部信息密度。
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {onBack ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={intl.formatMessage({ id: "project.back" })}
+                onClick={onBack}
+              >
+                <ArrowLeft className="size-4" aria-hidden="true" />
+              </Button>
+            ) : null}
+            <h1
+              data-testid="plugin-store-title"
+              className="text-ui-xl font-semibold tracking-tight text-foreground"
+            >
+              {intl.formatMessage({ id: "workspace.openPluginsSettings" })}
+            </h1>
+          </div>
+          {/* 顶栏动作：刷新 / 市场源管理 / 添加 / 插件管理。 */}
+          <div className="flex flex-wrap items-center gap-2">
             <ControlHintTooltip
               title={
                 refreshing
@@ -498,7 +587,7 @@ export function PluginStorePage({
               <Button
                 type="button"
                 data-testid="plugin-store-refresh"
-                variant="outline"
+                variant="secondary"
                 size="icon-lg"
                 aria-label={
                   refreshing
@@ -520,16 +609,18 @@ export function PluginStorePage({
               <Button
                 type="button"
                 data-testid="plugin-store-sources-open"
-                variant="outline"
+                variant="secondary"
                 size="icon-lg"
                 aria-label={intl.formatMessage({ id: "settings.plugins.store.sources.title" })}
                 onClick={() => setSourcesOpen(true)}
               >
-                <Settings className="size-3.5" aria-hidden="true" />
+                <Store className="size-3.5" aria-hidden="true" />
               </Button>
             </ControlHintTooltip>
             <PluginAddMenu
               testId="plugin-store-create"
+              variant="secondary"
+              size="lg"
               isWebRemoteControl={isWebRemoteControl}
               onCreateTask={onCreateTask}
               onAddMarketplace={() => {
@@ -537,13 +628,24 @@ export function PluginStorePage({
                 setAddSourceOpen(true);
               }}
             />
+            <Button
+              type="button"
+              variant="default"
+              size="lg"
+              className="font-normal"
+              data-testid="plugin-store-manage-open"
+              onClick={() => setView("manage")}
+            >
+              {intl.formatMessage({ id: "settings.plugins.store.manageInstalled" })}
+            </Button>
           </div>
         </div>
       ) : null}
 
+      {/* 来源错误可能带连续长路径；允许断行，避免窄屏内容被错误文本撑宽。 */}
       {error && !addSourceOpen ? (
         <div
-          className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-ui-base text-destructive"
+          className="break-words rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-ui-base text-destructive"
           data-testid="plugin-store-error"
         >
           {/* 官方平台策略文案里的“Z.AI 服务”渲染成跳转入口，用户可直达开关。 */}
@@ -551,7 +653,47 @@ export function PluginStorePage({
         </div>
       ) : null}
 
-      {view === "detail" && detailItem ? (
+      {view === "manage" ? (
+        <div data-testid="plugin-store-manage" className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              data-testid="plugin-store-manage-back"
+              aria-label={intl.formatMessage({ id: "project.back" })}
+              onClick={backToStore}
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+            </Button>
+            <h1 className="text-ui-xl font-semibold">
+              {intl.formatMessage({ id: "settings.plugins.store.manageInstalled" })}
+            </h1>
+          </div>
+          <PluginsSection
+            mode="market"
+            inMarketplace
+            isDesktop
+            workspacePath={workspacePath}
+            workspaceIdentity={workspaceIdentity}
+            isWebRemoteControl={isWebRemoteControl}
+            initialScopeKey={managementScope}
+            onScopeChange={setManagementScope}
+            onCreateTask={onCreateTask}
+            onOpenPluginStore={(_scope, intent) => {
+              backToStore();
+              if (intent === "add-marketplace") setAddSourceOpen(true);
+            }}
+            onOpenUi={
+              embedded || onOpenDraftUi
+                ? (item) => {
+                    void pluginUi.open(item.id);
+                  }
+                : undefined
+            }
+          />
+        </div>
+      ) : view === "detail" && detailItem ? (
         <PluginStoreDetailView
           item={detailItem}
           actions={actions}
@@ -621,20 +763,45 @@ export function PluginStorePage({
             ) : undefined
           }
         />
-      ) : (
+      ) : null}
+      <div hidden={view !== "store"}>
         <PluginStoreListView
           order={storeOrder}
           items={items}
           marketplaces={marketplaces}
           actions={actions}
-          loading={loading || (operationId?.startsWith("marketplace:update:") ?? false)}
+          loading={
+            loading ||
+            activeOperations.some((operation) => operation.id.startsWith("marketplace:update:"))
+          }
           query={query}
           onQueryChange={setQuery}
           segment={segment}
           onSegmentChange={setSegment}
-          onOpenManage={onManageInstalled}
         />
-      )}
+      </div>
+
+      <Dialog
+        open={pluginUi.surfaces.length > 1}
+        onOpenChange={(open) => {
+          if (!open) pluginUi.closeSelection();
+        }}
+      >
+        <DialogContent className="sm:max-w-md" aria-describedby={undefined}>
+          <DialogTitle>
+            {intl.formatMessage({ id: "settings.plugins.store.ui.chooseSurface" })}
+          </DialogTitle>
+          {pluginUi.surfaces.map((surface) => (
+            <Button
+              key={surface.id}
+              variant="outline"
+              onClick={() => pluginUi.selectSurface(surface)}
+            >
+              {resolvePluginUiSurfaceTitle(surface.title, locale)}
+            </Button>
+          ))}
+        </DialogContent>
+      </Dialog>
 
       <PluginUninstallConfirmDialog
         open={uninstall.pendingPlugin !== null}
@@ -674,4 +841,36 @@ export function PluginStorePage({
       />
     </div>
   );
+}
+
+/**
+ * 插件商店的登录区域（docs/plugin-marketplace-ui-ux.md「按登录区域定向展示」）。
+ *
+ * 区域只从 useOAuth 的读取状态（activeProvider、loadingProviders、activeProviderReadFailed）派生，
+ * 不另外缓存；读取中或失败为 unknown。useOAuth 只在挂载时读一次
+ * activeProvider；商店页常驻时用户可能退出、换号或换入口，所以订阅 store 里现成的登录信号
+ * （用户身份与 OAuth 成功序号），变化时重新读取。不用超时或轮询。
+ */
+function usePluginLoginRegion(): { region: PluginLoginRegion; pending: boolean } {
+  const { activeProvider, activeProviderReadFailed, loadingProviders, refreshProviders } =
+    useOAuth();
+  const userId = useZCodeStore((state) => state.user?.id ?? null);
+  const oauthSuccessSeq = useZCodeStore((state) => state.oauthSuccessSeq);
+  // 挂载时 useOAuth 已经读过一次，这里只响应之后的登录状态变化。
+  const observedRef = useRef({ userId, oauthSuccessSeq });
+  useEffect(() => {
+    const observed = observedRef.current;
+    if (observed.userId === userId && observed.oauthSuccessSeq === oauthSuccessSeq) return;
+    observedRef.current = { userId, oauthSuccessSeq };
+    void refreshProviders();
+  }, [oauthSuccessSeq, refreshProviders, userId]);
+  return {
+    region: resolvePluginLoginRegion({
+      activeProvider,
+      loading: loadingProviders,
+      readFailed: activeProviderReadFailed,
+    }),
+    // 只有读取中才让营销跳转等待；读取失败是确定的结果，不等。
+    pending: loadingProviders,
+  };
 }

@@ -49,3 +49,5 @@ export {
   openPluginUiSidePane,
   type OpenScopedPluginUiSideTabRequest,
 } from "./sidePane/pluginUiSidePaneTab.js";
+export { useUiPluginRecommendations } from "./adapters/useUiPluginRecommendations.js";
+export { useMarketPluginUi, type MarketPluginUiTarget } from "./adapters/useMarketPluginUi.js";
