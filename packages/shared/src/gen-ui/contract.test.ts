@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  GEN_UI_STATIC_DOMAINS,
   genUiReferenceSchema,
   genUiWidgetStateSchema,
   buildGenUiStateKey,
@@ -90,5 +91,14 @@ describe("Gen UI boundaries", () => {
       Array.from({ length: 13 }, (_, i) => ({ ...control, id: `size${i}` })),
     ])
       expect(genUiTweakSchema.safeParse({ title: "Design", controls }).success).toBe(false);
+  });
+  it("never allows official domains in the Gen UI static resource CSP whitelist", () => {
+    // 审计版登记偏离：官方 4.2 往白名单加了 zcode.z.ai；本仓库有意排除任何官方域名。
+    // 同步上游时若把官方域带回来，此断言会立即失败，避免未来 CSP 无开关地静默扩大。
+    for (const host of GEN_UI_STATIC_DOMAINS) {
+      expect(host).not.toMatch(/(^|\.)z\.ai$/i);
+      expect(host).not.toMatch(/(^|\.)zcode\.z\.ai$/i);
+    }
+    expect(GEN_UI_STATIC_DOMAINS).not.toContain("zcode.z.ai");
   });
 });
