@@ -36,18 +36,6 @@ export function PluginAddMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" data-testid="plugin-add-menu">
-        {/* 第一位是官方插件入口：没有本地缓存时，用户不知道该去哪里打开官方市场。 */}
-        <DropdownMenuItem
-          data-testid="plugin-store-official-services-menu-item"
-          onSelect={() => {
-            // 设置页已打开时会通过事件即时切换到“Z.AI 服务”分区。
-            setPendingSettingsSectionIntent("officialServices");
-            openSettingsTab?.();
-          }}
-        >
-          <Settings className="size-4" aria-hidden="true" />
-          {intl.formatMessage({ id: "settings.plugins.store.openOfficialServicesSettings" })}
-        </DropdownMenuItem>
         <DropdownMenuItem
           data-testid="plugin-create-menu-item"
           disabled={creator.busy || !creator.available}
@@ -62,6 +50,18 @@ export function PluginAddMenu({
         >
           <Plus className="size-4" aria-hidden="true" />
           {intl.formatMessage({ id: "pluginCreator.addMarketplace" })}
+        </DropdownMenuItem>
+        {/* 末位是官方服务入口：没有本地缓存时，用户可从这里直达“Z.AI 服务”开关。 */}
+        <DropdownMenuItem
+          data-testid="plugin-store-official-services-menu-item"
+          onSelect={() => {
+            // 设置页已打开时会通过事件即时切换到“Z.AI 服务”分区。
+            setPendingSettingsSectionIntent("officialServices");
+            openSettingsTab?.();
+          }}
+        >
+          <Settings className="size-4" aria-hidden="true" />
+          {intl.formatMessage({ id: "settings.plugins.store.openOfficialServicesSettings" })}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

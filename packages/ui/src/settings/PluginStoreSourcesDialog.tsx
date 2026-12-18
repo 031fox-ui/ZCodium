@@ -4,6 +4,7 @@ import { CLAUDE_OFFICIAL_PLUGIN_MARKETPLACE_ID } from "@zcode/shared";
 import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { OfficialServicesMentionLink } from "@/settings/PluginStoreDetailView.js";
 import { resolveMarketplaceDisplayName } from "@/settings/pluginSourceLabel.js";
 import {
   isPublicStoreMarketplaceId,
@@ -20,8 +21,11 @@ function isRemovableMarketplace(marketplace: ZCodePluginMarketplaceSummary): boo
 
 export function PluginStoreSourceRefreshFailure({
   failure,
+  onOpenOfficialServicesSettings,
 }: {
   failure: NonNullable<ZCodePluginMarketplaceSummary["refreshFailure"]>;
+  /** 官方平台策略文案里的“Z.AI 服务”跳转设置分区。 */
+  onOpenOfficialServicesSettings?: () => void;
 }) {
   const { intl } = useZCodeIntl();
   return (
@@ -35,7 +39,11 @@ export function PluginStoreSourceRefreshFailure({
           { id: "settings.plugins.store.sources.refreshFailed" },
           { time: formatSourceTime(failure.failedAt) },
         )}
-        {`: ${failure.message}`}
+        {": "}
+        <OfficialServicesMentionLink
+          text={failure.message}
+          onOpenSettings={onOpenOfficialServicesSettings ?? (() => {})}
+        />
       </span>
     </div>
   );
@@ -49,6 +57,7 @@ export function PluginStoreSourcesDialog({
   onUpdateMarketplace,
   onRemoveMarketplace,
   operationId,
+  onOpenOfficialServicesSettings,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -56,6 +65,8 @@ export function PluginStoreSourcesDialog({
   onUpdateMarketplace: (marketplace: string) => void;
   onRemoveMarketplace: (marketplace: string) => void;
   operationId: string | null;
+  /** 刷新失败文案里“Z.AI 服务”的跳转入口。 */
+  onOpenOfficialServicesSettings?: () => void;
 }) {
   const { intl, locale } = useZCodeIntl();
   const claudeCodePlugins = intl.formatMessage({
@@ -112,7 +123,10 @@ export function PluginStoreSourcesDialog({
                     {marketplace.refreshFailure &&
                     // claude-plugins-official 的刷新失败不提示（同 pluginManagementStore.updateMarketplace）。
                     marketplace.id !== CLAUDE_OFFICIAL_PLUGIN_MARKETPLACE_ID ? (
-                      <PluginStoreSourceRefreshFailure failure={marketplace.refreshFailure} />
+                      <PluginStoreSourceRefreshFailure
+                        failure={marketplace.refreshFailure}
+                        onOpenOfficialServicesSettings={onOpenOfficialServicesSettings}
+                      />
                     ) : null}
                   </div>
                   <Button
