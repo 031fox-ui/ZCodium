@@ -63,20 +63,38 @@ jobs:
           OPENCODE_CONFIG_CONTENT: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
           REVIEW_MODEL: ${{ secrets.OPENCODE_REVIEW_MODEL }}
         run: |
-          set -euo pipefail
+          set -uo pipefail
           PR_NUMBER="${{ github.event.pull_request.number }}"
+          : "${REVIEW_MODEL:?OPENCODE_REVIEW_MODEL secret is not set}"
           # 评审模型为小模型，结论仅供参考；报告仅作为辅助评审输入，不替代人工审查。
           prompt="Review this pull request. Use the diff as the source of truth. Focus on correctness, security and maintainability. Output a concise Markdown review report with findings and suggestions."
-          gh pr diff "$PR_NUMBER" \
+          # opencode 在 standalone 模式下可能以非零码退出但仍输出了完整报告；
+          # 以报告内容为准：非零退出但报告非空则继续，仅在报告缺失时判失败。
+          if ! gh pr diff "$PR_NUMBER" \
             | opencode run --standalone --model "$REVIEW_MODEL" "$prompt" \
-            > review-report.md 2> review-run.log \
-            || { echo "::error::opencode review failed"; cat review-run.log; exit 1; }
-          # 评论长度保护：超长报告截断，完整日志留作排错。
-          head -c 8000 review-report.md > review-report-trimmed.md
+            > review-report.md 2> review-run.log; then
+            if [[ ! -s review-report.md ]]; then
+              echo "::error::opencode review failed (no report produced)"
+              cat review-run.log
+              exit 1
+            fi
+            echo "::warning::opencode exited non-zero but produced a report; using it"
+          fi
+          # 评论长度保护：按字符截断避免破坏 UTF-8，并加截断提示，完整报告留作 artifact。
+          cut -c1-8000 review-report.md > review-report-trimmed.md
+          printf '\n\n_[Report truncated — full output in artifacts]_\n' >> review-report-trimmed.md
 
       - name: Post review comment
         if: always()
-        run: gh pr comment "${{ github.event.pull_request.number }}" --body-file review-report-trimmed.md
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 评审步骤失败或报告为空时，合成兜底文案，避免 gh pr comment 因缺文件报出
+          # 与根因无关的 confusing 错误，掩盖真实失败。
+          if [[ ! -s review-report-trimmed.md ]]; then
+            echo "Assistant review did not produce a report (see artifacts for logs)." > review-report-trimmed.md
+          fi
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file review-report-trimmed.md
 
       - name: Upload review artifacts
         if: always()
