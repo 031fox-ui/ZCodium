@@ -44,12 +44,15 @@ jobs:
       - name: Run assistant review
         uses: anomalyco/opencode/github@latest
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # CI 无人应答权限询问，opencode 会因此永久挂起；这里预先放行工具权限。
           # question 保持 deny，避免 agent 向无人应答的 CI 环境提问。
           OPENCODE_PERMISSION: '{"*":"allow","question":"deny","doom_loop":"allow","external_directory":"allow"}'
+          # 网关地址、模型标识与完整 provider 配置都不入库：整份内联配置经 Secret 注入，
+          # 仓库内不出现任何网关端点或模型引用，避免内部服务地址随工作流公开。
+          OPENCODE_CONFIG_CONTENT: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
         with:
-          model: deepseek/deepseek-flash
+          model: ${{ secrets.OPENCODE_REVIEW_MODEL }}
           use_github_token: true
           share: false
