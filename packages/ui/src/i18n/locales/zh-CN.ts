@@ -4157,6 +4157,8 @@ const zhCN: Record<string, string> = {
   "settings.skills.noDescription": "暂无描述",
   "settings.skills.builtIn.skillCreator.description":
     "创建新技能、编辑现有技能并反复打磨措辞。适用于从零编写 SKILL.md、改进现有技能、把重复流程沉淀为可复用技能，或优化技能描述以提升触发可靠性。",
+  "settings.skills.builtIn.design.description":
+    "设计工作流：交付物是写入工作区的 HTML 设计稿、可交互原型或 HTML 演示稿，覆盖 UI/UX、配色、品牌与设计审查。不负责对话内的交互视图或 mockup（用 visualize 插件），也不直接生成 .pptx（需要 pptx 时调用 presentations 插件）。",
   "settings.skills.builtIn.docx.description":
     "完整的 DOCX 文档创建、编辑与分析能力，支持修订、批注、格式保留与文本提取。同时处理 Word 格式转换：旧版 .doc → .docx、DOCX → PDF、DOCX → 图片（PNG/JPG）用于视觉预览，以及 DOCX → Markdown/纯文本提取。适用于新建文档、修改内容、处理修订、添加批注等专业 Word 文档任务，或在用户要求转换、导出或渲染 Word 文档到其他格式时使用。",
   "settings.skills.builtIn.docxViewer.description":

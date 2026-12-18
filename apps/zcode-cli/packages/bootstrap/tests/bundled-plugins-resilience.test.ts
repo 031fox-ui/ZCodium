@@ -120,7 +120,10 @@ const CUA_DEFINITION = OFFICIAL_PLUGIN_DEFINITIONS.find(({ name }) => name === "
 if (!CUA_DEFINITION) throw new Error("computer-use official plugin definition is missing");
 const CUA_CACHE_SUFFIX = join(OFFICIAL_CACHE_ROOT, CUA_DEFINITION.name, CUA_DEFINITION.version);
 
-describe("bundled official plugin cache resilience", () => {
+// 每个用例都要对全部官方插件做一次真实 seed；design 插件随包 389 个内容/资源文件，
+// 使单次 seed 从约 5s 升至约 7s。默认 5s 预算会让用例在临界处超时（非功能失败），
+// 故为这套重 seed 的用例显式放宽超时，反映真实耗时而不是掩盖断言问题。
+describe("bundled official plugin cache resilience", { timeout: 30000 }, () => {
   const cleanups: string[] = [];
   const originalEntrypoint = process.argv[1];
 

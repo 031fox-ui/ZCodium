@@ -15,6 +15,7 @@ const OFFICIAL_BUILTIN_PLUGIN_NAMES = new Set([
   "browser-use",
   "document-skills",
   "documents",
+  "design",
   "pdf",
   "presentations",
   "spreadsheets",
@@ -33,6 +34,7 @@ const OFFICIAL_PLUGIN_PATH_MARKERS = [
   "/browser-use-plugin/",
   "/document-skills-plugin/",
   "/documents-plugin/",
+  "/design-plugin/",
   "/pdf-plugin/",
   "/presentations-plugin/",
   "/spreadsheets-plugin/",
@@ -69,6 +71,7 @@ export const BUILT_IN_SKILL_DESCRIPTION_KEYS: Record<string, string> = {
   "dynamic-workflows": "settings.skills.builtIn.dynamicWorkflows.description",
   docx: "settings.skills.builtIn.docx.description",
   "docx-viewer": "settings.skills.builtIn.docxViewer.description",
+  design: "settings.skills.builtIn.design.description",
   "executing-plans": "settings.skills.builtIn.executingPlans.description",
   "finishing-a-development-branch":
     "settings.skills.builtIn.finishingADevelopmentBranch.description",

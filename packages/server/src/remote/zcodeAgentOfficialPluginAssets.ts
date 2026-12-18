@@ -17,6 +17,7 @@ export const REMOTE_AGENT_OFFICIAL_PLUGIN_PACKAGE_NAMES = [
   "plugin-creator-plugin",
   "zcode-guide-plugin",
   "visualize-plugin",
+  "design-plugin",
   "zcode-site-plugin",
 ] as const;
 
@@ -119,6 +120,29 @@ export const REMOTE_AGENT_OFFICIAL_PLUGIN_REQUIRED_RELATIVE_PATHS = [
   "zcode-cua-plugin/docs/computer-use.md",
   "zcode-cua-plugin/scripts/computer-use-client.mjs",
   "zcode-cua-plugin/skills/computer-use/SKILL.md",
+  // design 纯内容型插件：远端缓存缺少技能正文/规则文件/脚本/hook 时会 seed 出残缺插件。
+  "design-plugin/skills/design/SKILL.md",
+  "design-plugin/skills/design/references/app.md",
+  "design-plugin/skills/design/references/catalog.md",
+  "design-plugin/skills/design/references/check.md",
+  "design-plugin/skills/design/references/create.md",
+  "design-plugin/skills/design/references/deck.md",
+  "design-plugin/skills/design/references/design-system.md",
+  "design-plugin/skills/design/references/image.md",
+  "design-plugin/skills/design/references/interact.md",
+  "design-plugin/skills/design/references/motion.md",
+  "design-plugin/skills/design/references/page.md",
+  "design-plugin/skills/design/references/redesign.md",
+  "design-plugin/skills/design/scripts/adapt-canvas.mjs",
+  "design-plugin/skills/design/scripts/audit-page.js",
+  "design-plugin/skills/design/scripts/audit.mjs",
+  "design-plugin/skills/design/scripts/design-lint.mjs",
+  "design-plugin/skills/design/scripts/design-tokens.mjs",
+  "design-plugin/skills/design/scripts/import-design-system.mjs",
+  "design-plugin/skills/design/scripts/probe.js",
+  "design-plugin/hooks/hooks.json",
+  "design-plugin/hooks/run-hook.cmd",
+  "design-plugin/hooks/design-rules",
 ] as const;
 
 export function buildRemoteAgentOfficialPluginDir(remoteProviderDir: string): string {
