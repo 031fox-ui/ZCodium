@@ -876,7 +876,7 @@ modules:
       - apps/zcode-cli/packages/bootstrap/src/zcode-protocol/resource-sampler.ts
       - packages/services/src/feedback/feedbackLogArchive.ts
     managed: true
-    requires: [shared, zcode-cli]
+    requires: [ shared, zcode-cli ]
     publicEntrypoints:
       - apps/zcode-cli/packages/adapters/src/memory-diagnostics/index.ts
       - apps/zcode-cli/packages/adapters/src/memory-diagnostics/contract.ts
@@ -891,11 +891,45 @@ modules:
       - apps/zcode-cli/packages/node-repl-host/src/call-ledger
       - apps/zcode-cli/packages/node-repl-host/test/call-ledger
     managed: true
-    requires: [zcode-cli]
+    requires: [ zcode-cli ]
     publicEntrypoints:
       - apps/zcode-cli/packages/node-repl-host/src/call-ledger/contract.ts
-    layers: {adapters: .}
+    layers: { adapters: . }
     owner: agent
+  # extension-host：由 architecture:adopt 登记
+  - id: extension-host
+    roots:
+      - packages/shared/src/extension-host
+    managed: true
+    requires: []
+    publicEntrypoints:
+      - packages/shared/src/extension-host/index.ts
+      - packages/shared/src/extension-host/contract.ts
+    layers:
+      domain: .
+  # plugin-store-visibility：由 architecture:adopt 登记
+  - id: plugin-store-visibility
+    roots:
+      - packages/shared/src/plugin-store-visibility
+    managed: true
+    requires: [shared]
+    publicEntrypoints:
+      - packages/shared/src/plugin-store-visibility/index.ts
+      - packages/shared/src/plugin-store-visibility/contract.ts
+    layers:
+      domain: .
+  # plugin-icon-source：由 architecture:adopt 登记
+  - id: plugin-icon-source
+    roots:
+      - packages/ui/src/lib/plugin-icon-source
+    managed: true
+    requires:
+      - ui
+    publicEntrypoints:
+      - packages/ui/src/lib/plugin-icon-source/index.ts
+      - packages/ui/src/lib/plugin-icon-source/contract.ts
+    layers:
+      ui: .
 
 global:
   # 临时时间戳（2026-09-10）：unmanaged-new-file 只约束此日期之后首次入库的文件。

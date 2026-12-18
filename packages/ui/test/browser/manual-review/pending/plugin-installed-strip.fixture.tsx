@@ -9,6 +9,7 @@ import "@/styles.css";
 const params = new URLSearchParams(location.search);
 document.documentElement.className =
   params.get("theme") === "light" ? "light theme-zai-light" : "dark theme-zai-dark";
+// 官方 4.2 移除了已安装横条；已安装插件以卡片网格展示，本 fixture 验证更新角标与内联更新按钮。
 const items: StorePluginItem[] = Array.from({ length: 12 }, (_, index) => {
   const name = `plugin-${String(index).padStart(2, "0")}`;
   return {
@@ -41,9 +42,8 @@ function Fixture() {
             loading={false}
             query=""
             onQueryChange={() => {}}
-            segment="public"
+            segment="personal"
             onSegmentChange={() => {}}
-            onOpenManage={() => {}}
             actions={{
               onOpenDetail: setOpened,
               onUpdate: setUpdated,

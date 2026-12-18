@@ -56,7 +56,6 @@ describe.each(["zh-CN", "en-US"])("plugin groups in %s", (locale) => {
               segment,
               onQueryChange: vi.fn(),
               onSegmentChange: vi.fn(),
-              onOpenManage: vi.fn(),
             }),
           ),
         );

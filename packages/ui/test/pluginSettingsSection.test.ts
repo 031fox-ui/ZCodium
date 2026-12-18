@@ -92,7 +92,7 @@ describe("Plugin settings section", () => {
     expect(pageSource).toContain('mode="skill"');
     expect(pageSource).toContain('activeSection === "commands"');
     expect(pageSource).toContain('mode="command"');
-    expect(sectionSource).toContain('mode?: "plugin" | "mcp" | "skill" | "command"');
+    expect(sectionSource).toContain('mode?: "plugin" | "market" | "mcp" | "skill" | "command"');
     expect(sectionSource).toMatch(/mode === "mcp"\s*\? "mcps"/);
     // 插件与独立 MCP/Skill/Command 页面都需要 Scope 菜单。
     expect(sectionSource).toContain("<PluginScopeMenu");
@@ -118,12 +118,15 @@ describe("Plugin settings section", () => {
     expect(commandSource).toContain("onFormScopeKeyChange");
   });
 
-  it("routes marketplace plugin management to Settings Plugins", () => {
+  it("routes marketplace plugin management to the in-page manage view", () => {
     const marketplaceSource = readSource("src/settings/PluginStorePage.tsx");
-    expect(marketplaceSource).toContain("onManageInstalled");
-    expect(marketplaceSource).toContain("onOpenManage={onManageInstalled}");
-    expect(marketplaceSource).not.toContain('"manage"');
-    expect(marketplaceSource).not.toContain("PluginStoreManageView");
+    // 官方 4.2：商店顶栏「插件管理」进入页内 manage 视图，复用 PluginsSection market 模式；
+    // 不再跳回 Settings 插件分区。
+    expect(marketplaceSource).toContain('type PluginStoreView = "store" | "detail" | "manage"');
+    expect(marketplaceSource).toContain('data-testid="plugin-store-manage-open"');
+    expect(marketplaceSource).toContain('data-testid="plugin-store-manage"');
+    expect(marketplaceSource).toContain('mode="market"');
+    expect(marketplaceSource).toContain("inMarketplace");
   });
 
   it("keeps User and Workspace as configuration views while the marketplace stays scope-free", () => {
@@ -173,7 +176,8 @@ describe("Plugin settings section", () => {
     );
     expect(marketplaceSource).not.toContain("PluginScopeMenu");
     expect(marketplaceSource).not.toContain("PluginConfigControls");
-    expect(marketplaceSource).not.toContain("setEnabled");
+    // 官方 4.2：市场卡片带常驻启停开关，市场页通过 User scope 写启用态，不再整页禁写。
+    expect(marketplaceSource).toContain("onSetEnabled:");
     expect(marketplaceSource).toContain('configScope: "user"');
     expect(marketplaceSource).toMatch(
       /installPlugin\([\s\S]*?item\.name,[\s\S]*?item\.marketplace,[\s\S]*?pluginManagementService,[\s\S]*?"user"/,
@@ -234,34 +238,26 @@ describe("Plugin settings section", () => {
     expect(source).toContain('clearLabel={intl.formatMessage({ id: "settings.search.clear" })}');
     expect(source).toContain("onClear={() =>");
     expect(source).not.toContain("border-b border-border pb-5");
-    expect(source).toContain('className="overflow-hidden rounded-xl bg-surface"');
-    expect(source).toContain('className="h-px bg-border/50"');
+    // 官方 4.2：已安装/内置分组行由市场卡片渲染，不再手绘 surface 容器与分隔线。
+    expect(source).toContain('<div className="grid grid-cols-1 gap-y-1">');
     expect(source).not.toContain("divide-y divide-border/50");
-    expect(source).toContain(
-      '"group/plugin-row flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-hover"',
-    );
     expect(source).not.toContain("rounded-xl border border-card-border bg-card");
     expect(source).not.toContain('index > 0 && "border-t border-border"');
     expect(source).not.toContain("{plugin.marketplace}");
     expect(source).toContain("resolvePluginDisplayName(");
-    expect(source).toContain("storeItemById.get(plugin.id) ?? { name: plugin.name }");
     expect(source).toContain("buildStoreItems({");
-    expect(source).toContain("<PluginStoreAvatar");
-    expect(source).toContain("item={storeItemById.get(plugin.id) ?? { name: plugin.name }}");
-    expect(source).toContain('className="size-9 bg-background"');
+    // 官方 4.2：管理列表复用市场卡片，行内不再手工拼头像/菜单/开关。
+    expect(source).toContain("<PluginStoreCard");
+    expect(source).toContain("management");
+    expect(source).toContain('data-testid="plugin-settings-plugin-row"');
+    expect(source).toContain("storeItemById.get(plugin.id) ??");
     expect(source).toContain("<SettingsResourceHeaderActions");
     expect(source).toContain("<PluginAddMenu");
     expect(source).toContain("<PluginInstallEmptyState");
     expect(source).toContain('id: "settings.plugin.plugins.emptyInstalledTitle"');
-    expect(source).toContain("group/plugin-row");
-    expect(source).toContain(
-      "text-foreground-subtle opacity-0 group-hover/plugin-row:opacity-100 focus-visible:opacity-100",
-    );
-    expect(source).toMatch(/<MoreHorizontal[\s\S]*<Switch/);
-    expect(source).toContain("<DropdownMenuItem");
-    expect(source).toContain("uninstall.requestUninstall(plugin.id)");
-    expect(source).toContain("handleUpdatePlugin(plugin.id)");
-    expect(source).toContain("canUpdatePluginItem(storeItemById.get(plugin.id))");
+    expect(source).toContain("<PluginUpdateAllButton");
+    expect(source).toContain("uninstall.requestUninstall");
+    expect(source).toContain("handleUpdatePlugin(pluginId)");
     expect(source).toContain("selectBuiltInPlugins(plugins, installedPlugins)");
     expect(source).toContain("visibleInstalledPlugins.length");
     expect(source).toContain('id: "settings.plugin.plugins.builtIn"');
@@ -277,7 +273,9 @@ describe("Plugin settings section", () => {
     expect(source).toContain("<SettingsBreadcrumbReporter");
     expect(source).toContain("<PluginStoreAdvancedSection>");
     expect(source).not.toContain("<InstalledPluginDetailDialog");
-    expect(source).toContain("actions.onOpenDetail(plugin.id)");
+    // 行点击进详情由共用卡片负责；管理列表只需把 onOpenDetail 接进 actions。
+    expect(source).toContain("onOpenDetail: (pluginId) => {");
+    expect(source).toContain("setSelectedPluginId(pluginId)");
     expect(source).toContain("onUpdate: (pluginId)");
     expect(source).toContain("<PluginUninstallConfirmDialog");
     expect(source).not.toContain("setEditing");

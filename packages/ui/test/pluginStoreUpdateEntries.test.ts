@@ -86,9 +86,8 @@ async function renderListView(item: StorePluginItem, actions: PluginStoreActions
       loading: false,
       query: "",
       onQueryChange: () => {},
-      segment: "public",
+      segment: "personal",
       onSegmentChange: () => {},
-      onOpenManage: () => {},
     }),
   );
 }
@@ -153,14 +152,17 @@ describe("plugin update badge and inline update entries", () => {
     ).toBe(true);
   });
 
-  it("overlays an update entry on the installed strip avatar only when updatable", async () => {
+  it("shows update badge and inline update button on the list card only when updatable", async () => {
+    // 官方 4.2 移除了已安装横条；更新入口是卡片上的角标与内联按钮。
     const pendingHtml = await renderListView(storeItem(), makeActions());
-    expect(pendingHtml).toContain('data-testid="plugin-store-installed-item-update"');
+    expect(pendingHtml).toContain('data-testid="plugin-store-update-badge"');
+    expect(pendingHtml).toContain('data-testid="plugin-store-card-update"');
 
     const noneHtml = await renderListView(
       storeItem({ installedMeta: installedMeta({ updateStatus: "none" }) }),
       makeActions(),
     );
-    expect(noneHtml).not.toContain('data-testid="plugin-store-installed-item-update"');
+    expect(noneHtml).not.toContain('data-testid="plugin-store-update-badge"');
+    expect(noneHtml).not.toContain('data-testid="plugin-store-card-update"');
   });
 });

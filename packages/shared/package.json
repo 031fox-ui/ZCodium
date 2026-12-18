@@ -33,7 +33,9 @@
     "./testing/fake-relay-v2": "./test/fixtures/fake-relay-v2.ts",
     "./request-security": "./src/request-security-edition/index.ts",
     "./web-remote-relay": "./src/web-remote-relay/index.ts",
-    "./agent-crash-diagnostic": "./src/agent-crash-diagnostic/index.ts"
+    "./agent-crash-diagnostic": "./src/agent-crash-diagnostic/index.ts",
+    "./extension-host": "./src/extension-host/index.ts",
+    "./plugin-store-visibility": "./src/plugin-store-visibility/index.ts"
   },
   "scripts": {
     "lint": "oxlint",

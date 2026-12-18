@@ -6,18 +6,21 @@ describe("plugin settings scope interaction", () => {
     const source = await readSourceTextAsync(
       new URL("../src/settings/PluginsSection.tsx", import.meta.url),
     );
+    const detailSource = await readSourceTextAsync(
+      new URL("../src/settings/PluginStoreDetailView.tsx", import.meta.url),
+    );
 
-    expect(source).toContain('id: "settings.plugins.scope.inheritedUser"');
-    expect(source).toContain('id: "settings.plugins.scope.userDefault"');
-    expect(source).toContain('id: "settings.plugins.scope.workspaceOverride"');
+    // 官方 4.2 起管理列表复用市场卡片，行内不再渲染 scope 徽标；
+    // Workspace 覆盖说明保留在分组提示，重置入口在详情页与卡片动作。
     expect(source).toContain('id: "settings.plugins.scope.workspaceHint"');
-    expect(source).toContain('id: "settings.plugins.scope.restoreUserDefault"');
     expect(source).toContain('data-testid="plugin-settings-workspace-scope-hint"');
-    expect(source).toContain('data-testid="plugin-settings-enabled-pending"');
+    expect(source).toContain("onResetConfig:");
+    expect(source).toContain("handleResetPluginConfig(pluginId)");
+    expect(detailSource).toContain('data-testid="plugin-store-reset-config"');
+    expect(detailSource).toContain('id: "settings.plugins.scope.restoreUserDefault"');
     // 逐项投影不能退回单个全局 togglingPluginId，否则 A/B 并发会吞掉 A 的 busy。
-    expect(source).toMatch(/aria-busy=\{activeOperations\.some\(/);
-    expect(source).toContain("`plugin:set-enabled:${plugin.id}`");
-    expect(source).toContain("handleResetPluginConfig(plugin.id)");
+    expect(detailSource).toContain("isItemBusy(item, actions)");
+    expect(source).toContain("activeOperations");
   });
 
   it("allows a resource to override the compact default scope label", async () => {
