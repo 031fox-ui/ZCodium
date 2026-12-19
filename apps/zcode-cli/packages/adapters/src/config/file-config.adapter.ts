@@ -186,6 +186,7 @@ function needsVisualizeMigration(parsed: unknown): boolean {
  */
 function migrateVisualizeDefaultOff(value: unknown): Record<string, unknown> | undefined {
   if (!needsVisualizeMigration(value)) return undefined;
+  if (!isRecord(value)) return undefined;
   return patchPluginEnabled(value, VISUALIZE_PLUGIN_ID, false);
 }
 
