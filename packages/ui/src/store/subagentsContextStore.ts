@@ -7,6 +7,18 @@ import {
   type ZCodeProvider,
 } from "@zcode/shared";
 import { logger } from "@/logger.js";
+const serviceAuthorityIds = new WeakMap<object, number>();
+let nextServiceAuthorityId = 1;
+
+// 服务实例是 renderer 内最小、稳定的 authority 边界：同路径/identity 可同时存在于 Controller 与多个 Source，
+// 只按路径分桶会让 in-flight Promise 跨 RPC authority 复用（审计版内联自官方 serviceAuthorityKey）。
+export function getServiceAuthorityId(service: object): number {
+  const existing = serviceAuthorityIds.get(service);
+  if (existing !== undefined) return existing;
+  const created = nextServiceAuthorityId++;
+  serviceAuthorityIds.set(service, created);
+  return created;
+}
 
 export interface SubagentsContextSnapshot {
   workspacePath: string;
@@ -50,9 +62,11 @@ let nextRequestId = 0;
 export function getSubagentsContextKey(
   workspacePath: string,
   provider: ZCodeProvider,
-  workspaceIdentity?: string | null,
+  workspaceIdentity: string | null | undefined,
+  subagentsService: ISubagentsService,
 ): string {
-  return `${workspaceIdentity?.trim() || workspacePath}::${normalizeAgentProviderToZCodeAgent(provider)}`;
+  const authority = getServiceAuthorityId(subagentsService);
+  return `${authority}::${workspaceIdentity?.trim() || workspacePath}::${normalizeAgentProviderToZCodeAgent(provider)}`;
 }
 
 function updateContext(
@@ -93,13 +107,20 @@ async function loadContext(
     bypassCache: boolean;
   },
   set: (
-    updater: (state: SubagentsContextStoreState) => Partial<SubagentsContextStoreState>,
+    updater: (
+      state: SubagentsContextStoreState,
+    ) => Partial<SubagentsContextStoreState>,
   ) => void,
   get: () => SubagentsContextStoreState,
 ): Promise<void> {
   const provider = normalizeAgentProviderToZCodeAgent(params.provider);
   const workspaceIdentity = params.workspaceIdentity?.trim() || undefined;
-  const key = getSubagentsContextKey(params.workspacePath, provider, workspaceIdentity);
+  const key = getSubagentsContextKey(
+    params.workspacePath,
+    provider,
+    workspaceIdentity,
+    params.subagentsService,
+  );
   const existing = get().contexts[key];
   const requestId = ++nextRequestId;
   latestRequestIds.set(key, requestId);
@@ -163,40 +184,90 @@ async function loadContext(
   }
 }
 
-export const useSubagentsContextStore = create<SubagentsContextStoreState>((set, get) => ({
-  contexts: {},
-  async initialize(workspacePath, provider, subagentsService, workspaceIdentity) {
-    const key = getSubagentsContextKey(workspacePath, provider, workspaceIdentity);
-    // 多个可见 pane 会各自挂载 Subagents 消费者。旧单例把“当前 workspace”
-    // 当成全局可变字段，跨 workspace pane 会互相触发 initialize；按 workspaceKey+provider
-    // 分桶后，每个 effect 只订阅自己的稳定快照。
-    if (get().contexts[key]) return;
-    await loadContext(
-      { workspacePath, provider, subagentsService, workspaceIdentity, bypassCache: false },
-      set,
-      get,
-    );
-  },
-  async refresh(workspacePath, provider, subagentsService, workspaceIdentity) {
-    await loadContext(
-      { workspacePath, provider, subagentsService, workspaceIdentity, bypassCache: true },
-      set,
-      get,
-    );
-  },
-  async setEnabled(workspacePath, provider, agentId, enabled, subagentsService, workspaceIdentity) {
-    try {
-      await subagentsService.setEnabled({ agentId, enabled });
-      await get().refresh(workspacePath, provider, subagentsService, workspaceIdentity);
-    } catch (error) {
-      const key = getSubagentsContextKey(workspacePath, provider, workspaceIdentity);
-      const message = error instanceof Error ? error.message : String(error);
-      set((state) => {
-        const existing = state.contexts[key];
-        return existing
-          ? updateContext(state, key, { ...existing, loading: false, error: message })
-          : {};
-      });
-    }
-  },
-}));
+export const useSubagentsContextStore = create<SubagentsContextStoreState>(
+  (set, get) => ({
+    contexts: {},
+    async initialize(
+      workspacePath,
+      provider,
+      subagentsService,
+      workspaceIdentity,
+    ) {
+      const key = getSubagentsContextKey(
+        workspacePath,
+        provider,
+        workspaceIdentity,
+        subagentsService,
+      );
+      // Bugfix：多个可见 pane 会各自挂载 Subagents 消费者。旧单例把“当前 workspace”
+      // 当成全局可变字段，跨 workspace pane 会互相触发 initialize；按 workspaceKey+provider
+      // 分桶后，每个 effect 只订阅自己的稳定快照。
+      if (get().contexts[key]) return;
+      await loadContext(
+        {
+          workspacePath,
+          provider,
+          subagentsService,
+          workspaceIdentity,
+          bypassCache: false,
+        },
+        set,
+        get,
+      );
+    },
+    async refresh(
+      workspacePath,
+      provider,
+      subagentsService,
+      workspaceIdentity,
+    ) {
+      await loadContext(
+        {
+          workspacePath,
+          provider,
+          subagentsService,
+          workspaceIdentity,
+          bypassCache: true,
+        },
+        set,
+        get,
+      );
+    },
+    async setEnabled(
+      workspacePath,
+      provider,
+      agentId,
+      enabled,
+      subagentsService,
+      workspaceIdentity,
+    ) {
+      try {
+        await subagentsService.setEnabled({ agentId, enabled });
+        await get().refresh(
+          workspacePath,
+          provider,
+          subagentsService,
+          workspaceIdentity,
+        );
+      } catch (error) {
+        const key = getSubagentsContextKey(
+          workspacePath,
+          provider,
+          workspaceIdentity,
+          subagentsService,
+        );
+        const message = error instanceof Error ? error.message : String(error);
+        set((state) => {
+          const existing = state.contexts[key];
+          return existing
+            ? updateContext(state, key, {
+                ...existing,
+                loading: false,
+                error: message,
+              })
+            : {};
+        });
+      }
+    },
+  }),
+);

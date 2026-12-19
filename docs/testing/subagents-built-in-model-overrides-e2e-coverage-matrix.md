@@ -12,7 +12,7 @@
 | `SM` | `packages/desktop/test/e2e/start-plan-manual-claim-experience.test.ts`                                                                 |
 | `SE` | `packages/desktop/test/e2e/settings/settings-subagent-create-edit-persistence.test.ts`                                                 |
 | `SS` | `packages/services/test/subagentsService.test.ts`                                                                                      |
-| `SU` | `packages/ui/test/subagentsSection.test.ts`                                                                                            |
+| `SU` | （官方 4.2 起退役）`packages/ui/test/subagentsSection.test.ts`，改由 E2E SE 与 `packages/ui/test/pluginScopeMenuDispatch.test.ts`（作用域菜单分派）覆盖                                                                                            |
 | `TC` | `packages/ui/test/thoughtLevelCycleControlSelectionValue.test.ts`                                                                      |
 | `SC` | `apps/zcode-cli/packages/core/tests/subagent-explore.test.ts`、`apps/zcode-cli/packages/core/tests/subagent-profile.test.ts`           |
 | `BT` | `apps/zcode-cli/packages/bootstrap/tests/subagents.test.ts`、`apps/zcode-cli/packages/bootstrap/tests/runtime-config.test.ts`          |

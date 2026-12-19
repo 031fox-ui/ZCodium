@@ -4,12 +4,19 @@ The Subagents settings list is an independent Agent capabilities entry. It uses 
 
 ## Scope contract
 
-- The page-level scope menu contains User and each open workspace. The adjacent summary reports the number of subagents in the selected scope.
+- The page-level scope menu is device-grouped (official 4.2): this computer's「User」and projects first, then each online remote device's「User」and projects (projects live under a per-device submenu with a search box past eight entries). The adjacent summary reports the number of subagents in the selected scope. Offline devices are not listed, and a selected-but-offline target is fail-closed with a blocked notice — no cross-Host fallback (see `packages/ui/src/settings-scope/CONTRACT.md`).
 - User scope shows direct user agents, user-installed plugin agents grouped by plugin, and built-in agents.
 - Workspace scope shows direct agents from `<workspace>/.zcode/agents` and agents from plugins installed into that workspace, grouped by plugin. Built-in agents never appear in workspace scope.
 - Search is case-insensitive and hides empty groups. A zero-result search shows one search-empty state instead of empty group headings.
 - New is placed beside the Installed heading. New inherits the selected page scope; Edit shows the resource scope but does not allow changing it.
 - Workspace identity is carried together with workspace path when listing or mutating workspace resources. The path remains the filesystem target and identity remains the isolation key.
+
+### Official 4.2 additions
+
+- Built-in subagents have a three-state model override: `Default` (tooltip explains the Coding Plan GLM-5.4 / GLM-5.3 → GLM-5.3-Flash default), `Follow main model` (persists `inheritParentModel: true`, no model or reasoning control), or a specific model — mutually exclusive.
+- Rows carry per-row operating state: only the acting row disables its own controls. Read-only refresh no longer disables every row, so an already-open Radix select stays open.
+- The add/edit form validates live: the save button only disables while saving; name-character errors show as you type (`aria-invalid`), while length/description/prompt/model errors appear after first submit and clear as the value changes; the name field keeps a persistent rule hint.
+- Row avatars use the workflow tile face (`WorkflowAgentFace`, idle, colored by `SUBAGENT_WORKFLOW_COLOR`), including the color picker and plugin badges.
 
 ### User authority when a remote conversation is active
 
@@ -37,11 +44,14 @@ explicit Source User -> SourceSettingsAttachment  -> selected Source user agents
 - This correction uses existing service injection and attachments. It creates no Host or
   stream state and preserves desktop `continuous` and mobile `replayable` delivery.
 
-Regression coverage: `subagentsSection.test.ts` checks User creation with remote active,
-same-path remote identities, offline targets and plugin initialization; `subagentsStore.test.ts`
-checks authority-scoped refresh. `conversation-session-r3-settings-scopes.test.ts` checks
-real GUI creation and both local/remote filesystem destinations. Source User availability
-and labels remain a separate acceptance item.
+Regression coverage: `subagentsStore.test.ts` checks authority-scoped refresh;
+`workspaceCatalogContextStores.test.ts` checks per-`workspaceIdentity` bucketing of the subagent
+context store; `pluginScopeMenuDispatch.test.ts` checks the device-grouped vs legacy flat scope
+menu dispatch. `plugins/manual-review/pending/plugin-subagent-override-cold.test.ts` and
+`conversation-session-r3-settings-scopes.test.ts` check real GUI create/edit and both local/remote
+filesystem destinations. The former App-level `subagentsSection.test.ts` is retired upstream
+(official 4.2 relies on E2E SE-01..06/SE-INH/SE-REV); this fork keeps the E2E
+`packages/desktop/test/e2e/settings/settings-subagent-create-edit-persistence.test.ts`.
 
 The SSH regression must distinguish connection completion from directory selection:
 `waitForSSHDirectoryStep` reports `closed` when the conversation flow unmounts the

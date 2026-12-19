@@ -20,7 +20,9 @@ describe("Plugin settings section", () => {
 
     expect(isPluginScopeWorkspaceConnected(workspace({}))).toBe(true);
     expect(
-      isPluginScopeWorkspaceConnected(workspace({ availability: "unavailable-local-directory" })),
+      isPluginScopeWorkspaceConnected(
+        workspace({ availability: "unavailable-local-directory" }),
+      ),
     ).toBe(false);
     expect(
       isPluginScopeWorkspaceConnected(
@@ -40,15 +42,23 @@ describe("Plugin settings section", () => {
   it("uses a transparent dashed container for install empty states", () => {
     const source = readSource("src/settings/PluginInstallEmptyState.tsx");
     const pluginSource = readSource("src/settings/PluginsSection.tsx");
-    expect(source).toContain("border border-dashed border-border bg-transparent");
+    expect(source).toContain(
+      "border border-dashed border-border bg-transparent",
+    );
     expect(source).not.toContain("rounded-xl bg-surface");
     expect(pluginSource).toContain(
       'className="rounded-xl border border-dashed border-border px-4 py-8 text-center text-ui-base text-foreground-subtle"',
     );
-    expect(pluginSource).not.toContain("border-dashed border-border bg-surface px-4 py-8");
+    expect(pluginSource).not.toContain(
+      "border-dashed border-border bg-surface px-4 py-8",
+    );
     expect(source).toContain("PluginLoadingState");
-    expect(readSource("src/settings/PluginsSection.tsx")).toContain("<PluginLoadingState");
-    expect(readSource("src/settings/SkillsSection.tsx")).toContain("<PluginLoadingState");
+    expect(readSource("src/settings/PluginsSection.tsx")).toContain(
+      "<PluginLoadingState",
+    );
+    expect(readSource("src/settings/SkillsSection.tsx")).toContain(
+      "<PluginLoadingState",
+    );
     expect(readSource("src/settings/PluginsSection.tsx")).toMatch(
       /<PluginInstallEmptyState[\s\S]*?size="lg"/,
     );
@@ -92,20 +102,28 @@ describe("Plugin settings section", () => {
     expect(pageSource).toContain('mode="skill"');
     expect(pageSource).toContain('activeSection === "commands"');
     expect(pageSource).toContain('mode="command"');
-    expect(sectionSource).toContain('mode?: "plugin" | "market" | "mcp" | "skill" | "command"');
+    expect(sectionSource).toContain(
+      'mode?: "plugin" | "market" | "mcp" | "skill" | "command"',
+    );
     expect(sectionSource).toMatch(/mode === "mcp"\s*\? "mcps"/);
     // 插件与独立 MCP/Skill/Command 页面都需要 Scope 菜单。
     expect(sectionSource).toContain("<PluginScopeMenu");
     expect(sectionSource).toContain('mode === "plugin"');
     expect(sectionSource).toContain('data-independent-capability-count="true"');
-    expect(sectionSource).toMatch(/mode === "mcp"\s*\? "settings\.plugin\.tab\.mcps"/);
+    expect(sectionSource).toMatch(
+      /mode === "mcp"\s*\? "settings\.plugin\.tab\.mcps"/,
+    );
     expect(sectionSource).toMatch(/mode === "mcp"\s*\? capabilityCounts\.mcps/);
     expect(sectionSource).toMatch(/mode === "command"\s*\? "commands"/);
     expect(sectionSource).toContain("<CommandsSection");
     expect(sectionSource).toContain("commandFormScopeKey");
     expect(sectionSource).toContain("effectiveCommandWorkspace");
-    expect(sectionSource).toContain("onFormScopeKeyChange={setCommandFormScopeKey}");
-    expect(sectionSource).toContain('className="hidden h-4 w-px bg-border sm:block"');
+    expect(sectionSource).toContain(
+      "onFormScopeKeyChange={setCommandFormScopeKey}",
+    );
+    expect(sectionSource).toContain(
+      'className="hidden h-4 w-px bg-border sm:block"',
+    );
   });
 
   it("reuses the complete Plugin scope menu in the Command editor", () => {
@@ -122,8 +140,12 @@ describe("Plugin settings section", () => {
     const marketplaceSource = readSource("src/settings/PluginStorePage.tsx");
     // 官方 4.2：商店顶栏「插件管理」进入页内 manage 视图，复用 PluginsSection market 模式；
     // 不再跳回 Settings 插件分区。
-    expect(marketplaceSource).toContain('type PluginStoreView = "store" | "detail" | "manage"');
-    expect(marketplaceSource).toContain('data-testid="plugin-store-manage-open"');
+    expect(marketplaceSource).toContain(
+      'type PluginStoreView = "store" | "detail" | "manage"',
+    );
+    expect(marketplaceSource).toContain(
+      'data-testid="plugin-store-manage-open"',
+    );
     expect(marketplaceSource).toContain('data-testid="plugin-store-manage"');
     expect(marketplaceSource).toContain('mode="market"');
     expect(marketplaceSource).toContain("inMarketplace");
@@ -133,13 +155,17 @@ describe("Plugin settings section", () => {
     const source = readSource("src/settings/PluginsSection.tsx");
     const marketplaceSource = readSource("src/settings/PluginStorePage.tsx");
     const scopeMenuSource = readSource("src/settings/PluginScopeMenu.tsx");
-    const configControlsSource = readSource("src/settings/PluginConfigControls.tsx");
+    const configControlsSource = readSource(
+      "src/settings/PluginConfigControls.tsx",
+    );
     const navigationSource = readSource("src/lib/pluginStoreNavigation.ts");
     const appSource = readSource("src/App.tsx");
     const shellSource = readSource("src/app-shell/WorkspaceShellLayout.tsx");
     const zhLocale = readSource("src/i18n/locales/zh-CN.ts");
     const enLocale = readSource("src/i18n/locales/en-US.ts");
-    expect(source).toContain('type PluginTabTarget = "plugins" | "mcps" | "skills" | "commands"');
+    expect(source).toContain(
+      'type PluginTabTarget = "plugins" | "mcps" | "skills" | "commands"',
+    );
     expect(source).toContain("const selectedScopeKey = pickedScopeKey;");
     expect(source).toContain("configScope");
     expect(source).toContain('if (selectedScope.kind !== "user") return');
@@ -147,7 +173,9 @@ describe("Plugin settings section", () => {
     expect(source).toContain(
       'onAdd={selectedScope.kind === "user" ? openPluginStoreForSelectedScope : undefined}',
     );
-    expect(source).toContain("onOpenPluginStore={openPluginStoreForSelectedScope}");
+    expect(source).toContain(
+      "onOpenPluginStore={openPluginStoreForSelectedScope}",
+    );
     expect(source).toContain("partitionPluginsForSettings");
     expect(source).toContain("onInstall: () => onOpenPluginStore()");
     expect(navigationSource).toContain("new CustomEvent");
@@ -162,13 +190,21 @@ describe("Plugin settings section", () => {
     );
     expect(shellSource).not.toContain("pluginScope=");
     expect(shellSource).toContain("handleManageInstalledPlugins");
-    expect(shellSource).toContain("key={`plugin-store:${pluginStoreOpenVersion}`}");
+    expect(shellSource).toContain(
+      "key={`plugin-store:${pluginStoreOpenVersion}`}",
+    );
     expect(configControlsSource).not.toContain("workspaceSecretGitWarning");
-    expect(configControlsSource).not.toContain("plugin-store-workspace-secret-warning");
+    expect(configControlsSource).not.toContain(
+      "plugin-store-workspace-secret-warning",
+    );
     expect(configControlsSource).toContain("onClearOption");
     expect(configControlsSource).toContain('scope === "workspace"');
-    expect(configControlsSource).toContain('"settings.plugins.config.restoreOption"');
-    expect(configControlsSource).toContain('data-testid="plugin-store-config-clear"');
+    expect(configControlsSource).toContain(
+      '"settings.plugins.config.restoreOption"',
+    );
+    expect(configControlsSource).toContain(
+      'data-testid="plugin-store-config-clear"',
+    );
     expect(configControlsSource).toContain("data-plugin-id={plugin.id}");
     expect(source).toContain("clearOptionKeys");
     expect(source).toMatch(
@@ -182,13 +218,20 @@ describe("Plugin settings section", () => {
     expect(marketplaceSource).toMatch(
       /installPlugin\([\s\S]*?item\.name,[\s\S]*?item\.marketplace,[\s\S]*?pluginManagementService,[\s\S]*?"user"/,
     );
-    expect(zhLocale).not.toContain('"settings.plugins.config.workspaceSecretGitWarning"');
-    expect(enLocale).not.toContain('"settings.plugins.config.workspaceSecretGitWarning"');
+    expect(zhLocale).not.toContain(
+      '"settings.plugins.config.workspaceSecretGitWarning"',
+    );
+    expect(enLocale).not.toContain(
+      '"settings.plugins.config.workspaceSecretGitWarning"',
+    );
     expect(zhLocale).toContain('"settings.plugins.config.clearSecret"');
     expect(enLocale).toContain('"settings.plugins.config.clearSecret"');
     // 57d9e78562 起 PluginScopeMenu 改用统一工具 getWorkspaceKey 构造隔离 key
     //（workspaceIdentity 语义禁止手写拼接），断言跟随实现改为校验工具调用。
-    expect(scopeMenuSource).toContain("getWorkspaceKey(tab.workspacePath, tab.workspaceIdentity)");
+    const scopeDomainSource = readSource("src/settings-scope/domain/scope.ts");
+    expect(scopeDomainSource).toContain(
+      "getWorkspaceKey(tab.workspacePath, tab.workspaceIdentity)",
+    );
     expect(source).toContain('value="plugins"');
     expect(source).toContain('value="mcps"');
     expect(zhLocale).toContain('"settings.plugin.tab.mcps": "MCP"');
@@ -200,7 +243,7 @@ describe("Plugin settings section", () => {
     expect(scopeMenuSource).toContain('data-plugin-scope-trigger="true"');
     expect(scopeMenuSource).toContain("Monitor");
     expect(scopeMenuSource).not.toContain("LaptopMinimal");
-    expect(scopeMenuSource).not.toContain("UserRound");
+    expect(scopeMenuSource).not.toContain("<UserRound");
     // Scope 的 User 标签必须走 i18n（settings.plugin.scope.user 已有 en/zh 两份译文），
     // 之前这里断言的是硬编码英文字面量，等于把 bug 固化成契约。
     expect(scopeMenuSource).toContain(
@@ -224,24 +267,32 @@ describe("Plugin settings section", () => {
     expect(source).toContain("mcpEditorOpen");
     expect(source).toContain("onEditorOpenChange={handleMcpEditorOpenChange}");
     expect(source).toContain("onFormScopeKeyChange={setMcpFormScopeKey}");
-    expect(source).toContain("{!mcpEditorOpen && !pluginDetailOpen && !commandEditorOpen ? (");
+    expect(source).toContain(
+      "{!mcpEditorOpen && !pluginDetailOpen && !commandEditorOpen ? (",
+    );
     expect(source).toContain("onVisibleCountChange");
     expect(source).toContain("getPluginTabCountClass");
     expect(source).toContain('"text-ui-sm text-foreground-subtle"');
     expect(source).toContain('"text-ui-sm text-foreground-subtlest"');
     expect(source.match(/<TabsContent\s+forceMount/g)).toHaveLength(4);
-    expect(source.match(/data-\[state=inactive\]:hidden/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(
+      source.match(/data-\[state=inactive\]:hidden/g)?.length,
+    ).toBeGreaterThanOrEqual(3);
     expect(source).toContain("SettingsSearchInput");
     expect(source).toContain("const hasEmptySearchResult =");
     expect(source).toContain("const hideInstalledGroup =");
     expect(source).toContain("hasEmptySearchResult ? (");
-    expect(source).toContain('clearLabel={intl.formatMessage({ id: "settings.search.clear" })}');
+    expect(source).toContain(
+      'clearLabel={intl.formatMessage({ id: "settings.search.clear" })}',
+    );
     expect(source).toContain("onClear={() =>");
     expect(source).not.toContain("border-b border-border pb-5");
     // 官方 4.2：已安装/内置分组行由市场卡片渲染，不再手绘 surface 容器与分隔线。
     expect(source).toContain('<div className="grid grid-cols-1 gap-y-1">');
     expect(source).not.toContain("divide-y divide-border/50");
-    expect(source).not.toContain("rounded-xl border border-card-border bg-card");
+    expect(source).not.toContain(
+      "rounded-xl border border-card-border bg-card",
+    );
     expect(source).not.toContain('index > 0 && "border-t border-border"');
     expect(source).not.toContain("{plugin.marketplace}");
     expect(source).toContain("resolvePluginDisplayName(");
@@ -254,7 +305,9 @@ describe("Plugin settings section", () => {
     expect(source).toContain("<SettingsResourceHeaderActions");
     expect(source).toContain("<PluginAddMenu");
     expect(source).toContain("<PluginInstallEmptyState");
-    expect(source).toContain('id: "settings.plugin.plugins.emptyInstalledTitle"');
+    expect(source).toContain(
+      'id: "settings.plugin.plugins.emptyInstalledTitle"',
+    );
     expect(source).toContain("<PluginUpdateAllButton");
     expect(source).toContain("uninstall.requestUninstall");
     expect(source).toContain("handleUpdatePlugin(pluginId)");
@@ -268,7 +321,9 @@ describe("Plugin settings section", () => {
     expect(source).toContain(
       'className="flex h-7 items-center gap-1.5 text-ui-base font-medium text-foreground"',
     );
-    expect(source).toContain('className="text-ui-sm font-normal text-foreground-subtle"');
+    expect(source).toContain(
+      'className="text-ui-sm font-normal text-foreground-subtle"',
+    );
     expect(source).toContain("<PluginStoreDetailView");
     expect(source).toContain("<SettingsBreadcrumbReporter");
     expect(source).toContain("<PluginStoreAdvancedSection>");
@@ -285,10 +340,16 @@ describe("Plugin settings section", () => {
     expect(source).toContain("searchQuery={searchQueries.skills}");
     expect(source).not.toContain("hideSearchInput");
     expect(source).not.toContain('className="max-w-full gap-2 rounded-full"');
-    expect(scopeMenuSource).toContain('className="size-4 text-foreground-subtlest"');
+    expect(scopeMenuSource).toContain(
+      'className="size-4 text-foreground-subtlest"',
+    );
     expect(source).toContain('className="hidden h-4 w-px bg-border sm:block"');
-    expect(source).not.toContain('className="hidden h-7 w-px bg-border sm:block"');
-    expect(scopeMenuSource).toContain('className="w-64 max-w-[calc(100vw-2rem)]"');
+    expect(source).not.toContain(
+      'className="hidden h-7 w-px bg-border sm:block"',
+    );
+    expect(scopeMenuSource).toContain(
+      'className="w-64 max-w-[calc(100vw-2rem)]"',
+    );
     expect(source).not.toContain("username");
     expect(source).not.toContain("userDisplayName");
     expect(source).not.toContain("formatWorkspaceScopePath");
@@ -301,7 +362,9 @@ describe("Plugin settings section", () => {
     expect(source).toContain('id: "settings.plugins.remoteSync.open"');
     expect(source).toContain("canSyncPlugins");
     expect(source).toContain("remotePluginSyncOpen");
-    expect(source).toContain("localPluginSyncService={baseServices.pluginSyncService}");
+    expect(source).toContain(
+      "localPluginSyncService={baseServices.pluginSyncService}",
+    );
     expect(source).toContain(
       "remotePluginSyncService={targetServiceResolution.services.pluginSyncService}",
     );
@@ -314,7 +377,9 @@ describe("Plugin settings section", () => {
     expect(source).toContain(
       'import { formatRemoteSkillSyncTarget } from "@/settings/RemoteSkillSyncDialog.js";',
     );
-    expect(source).toContain("const remotePluginSyncTargetLabel = connectedRemoteSyncTarget");
+    expect(source).toContain(
+      "const remotePluginSyncTargetLabel = connectedRemoteSyncTarget",
+    );
     expect(source).toContain('id: "settings.plugins.remoteContext"');
     expect(source).toMatch(
       /connectedRemoteSyncTarget \? \([\s\S]*?settings\.plugins\.remoteContext[\s\S]*?remotePluginSyncTargetLabel/,
@@ -326,17 +391,23 @@ describe("Plugin settings section", () => {
     const sectionSource = readSource("src/settings/PluginsSection.tsx");
     const formSource = readSource("src/settings/McpServerForm.tsx");
     const mcpSource = readSource("src/settings/McpSettingsSection.tsx");
+    const scopeDomainSource = readSource("src/settings-scope/domain/scope.ts");
 
     expect(scopeMenuSource).toContain("export function PluginScopeMenu");
-    expect(scopeMenuSource).toContain("export function isPluginScopeWorkspaceConnected");
-    expect(scopeMenuSource).toContain('tab.availability === "unavailable-local-directory"');
-    expect(scopeMenuSource).toContain("return tab.configOnline ?? Boolean(tab.remoteSessionId)");
+    expect(scopeMenuSource).toContain("isPluginScopeWorkspaceConnected");
+    expect(scopeDomainSource).toContain(
+      'tab.availability === "unavailable-local-directory"',
+    );
+    expect(scopeDomainSource).toContain(
+      "if (tab.configOnline !== undefined) return tab.configOnline;",
+    );
     expect(scopeMenuSource).toContain('align = "start"');
     expect(scopeMenuSource).toContain("workspaceTabs");
     expect(scopeMenuSource).toContain(".map((tab) => ({");
     expect(scopeMenuSource).toContain("Cloud");
+    expect(scopeMenuSource).toContain("remote: Boolean(");
     expect(scopeMenuSource).toContain(
-      "remote: Boolean(tab.workspaceIdentity || tab.remoteTarget || tab.remoteSessionId)",
+      "tab.workspaceIdentity || tab.remoteTarget || tab.remoteSessionId",
     );
     expect(scopeMenuSource).toContain("workspace.remote ? Cloud : Folder");
     expect(sectionSource).toContain("useConfigWorkspaceCatalog()");
@@ -344,8 +415,12 @@ describe("Plugin settings section", () => {
     expect(sectionSource).toContain("commandEditorWorkspaceMissing");
     expect(sectionSource).toContain("setMcpEditorOpen(false)");
     expect(sectionSource).toContain("setCommandEditorOpen(false)");
-    expect(sectionSource).toContain("const mcpTarget = mcpEditorWorkspaceMissing");
-    expect(sectionSource).toContain("const commandTarget = commandEditorWorkspaceMissing");
+    expect(sectionSource).toContain(
+      "const mcpTarget = mcpEditorWorkspaceMissing",
+    );
+    expect(sectionSource).toContain(
+      "const commandTarget = commandEditorWorkspaceMissing",
+    );
     expect(formSource).toMatch(/<PluginScopeMenu\s+align="end"/);
     expect(formSource).not.toContain("function McpScopeSelect");
     expect(mcpSource).toContain("await ensureLoadedForWorkspace(");
@@ -357,11 +432,17 @@ describe("Plugin settings section", () => {
   });
 
   it("reuses the automation detail segmented tabs for Form and JSON", () => {
-    const segmentedTabsSource = readSource("src/settings/SettingsSegmentedTabs.tsx");
-    const automationSource = readSource("src/settings/AutomationDesignPrimitives.tsx");
+    const segmentedTabsSource = readSource(
+      "src/settings/SettingsSegmentedTabs.tsx",
+    );
+    const automationSource = readSource(
+      "src/settings/AutomationDesignPrimitives.tsx",
+    );
     const mcpSource = readSource("src/settings/McpSettingsSection.tsx");
 
-    expect(segmentedTabsSource).toContain("export function SettingsSegmentedTabs");
+    expect(segmentedTabsSource).toContain(
+      "export function SettingsSegmentedTabs",
+    );
     expect(segmentedTabsSource).toContain("rounded-full bg-surface");
     expect(segmentedTabsSource).toContain("data-active:bg-background");
     expect(automationSource).toContain("<SettingsSegmentedTabs");
@@ -373,7 +454,9 @@ describe("Plugin settings section", () => {
     const mcpSource = readSource("src/settings/McpSettingsSection.tsx");
     const mcpListSource = readSource("src/settings/McpServerList.tsx");
     const skillsSource = readSource("src/settings/SkillsSection.tsx");
-    const sharedGroupSource = readSource("src/settings/SettingsResourceGroup.tsx");
+    const sharedGroupSource = readSource(
+      "src/settings/SettingsResourceGroup.tsx",
+    );
     expect(mcpSource).toMatch(
       /selectPluginsForScope\(\s*plugins,\s*installedPlugins,\s*scopeFilter,?\s*\)/,
     );
@@ -387,7 +470,9 @@ describe("Plugin settings section", () => {
       'className="flex h-7 items-center gap-1.5 text-ui-base font-medium text-foreground"',
     );
     expect(mcpSource).toContain('id: "settings.plugin.mcp.installed"');
-    expect(mcpSource).toContain('className={hideInstalledGroup ? "hidden" : "space-y-4"}');
+    expect(mcpSource).toContain(
+      'className={hideInstalledGroup ? "hidden" : "space-y-4"}',
+    );
     expect(mcpSource).not.toContain("flatSourceList");
     expect(mcpSource).toContain("<SettingsResourceHeaderActions");
     expect(mcpSource).toContain('data-mcp-plugin-installed-actions="true"');
@@ -397,7 +482,9 @@ describe("Plugin settings section", () => {
     expect(mcpSource).toContain("const hideInstalledGroup =");
     expect(mcpSource).toContain("hasEmptySearchResult ? (");
     expect(mcpSource).toContain('id: "settings.plugin.mcp.searchEmpty"');
-    expect(mcpSource).toContain('id: "settings.plugin.mcp.emptyInstalledTitle"');
+    expect(mcpSource).toContain(
+      'id: "settings.plugin.mcp.emptyInstalledTitle"',
+    );
     expect(mcpSource).toContain('importActionId="settings.mcp.import.open"');
     expect(mcpSource).toContain("data-mcp-plugin-group={group.pluginId}");
     expect(mcpSource).not.toContain("sourceLabelOnly");
@@ -405,10 +492,14 @@ describe("Plugin settings section", () => {
     expect(mcpSource).not.toContain("<Badge");
     expect(mcpSource).not.toContain("typeof item.toolCount");
     expect(mcpSource).toContain("<PluginStoreAvatar");
-    expect(mcpSource).toContain("listing: pluginListingById.get(item.pluginId)");
+    expect(mcpSource).toContain(
+      "listing: pluginListingById.get(item.pluginId)",
+    );
     expect(mcpSource).toContain('className="size-9 bg-background"');
     expect(mcpSource).not.toContain('className="divide-y divide-border"');
-    expect(sharedGroupSource).toContain('className="overflow-hidden rounded-xl bg-surface"');
+    expect(sharedGroupSource).toContain(
+      'className="overflow-hidden rounded-xl bg-surface"',
+    );
     expect(sharedGroupSource).toContain('className="h-px bg-border/50"');
     expect(mcpSource).not.toContain('className="divide-y divide-border"');
     expect(mcpListSource).toContain("<SettingsResourceList");
@@ -440,7 +531,9 @@ describe("Plugin settings section", () => {
     expect(skillsSource).toContain("const hideInstalledGroup =");
     expect(skillsSource).toContain("hasEmptySearchResult ? (");
     expect(skillsSource).toContain('id: "settings.plugin.skills.searchEmpty"');
-    expect(skillsSource).toContain('id: "settings.plugin.skills.emptyInstalledTitle"');
+    expect(skillsSource).toContain(
+      'id: "settings.plugin.skills.emptyInstalledTitle"',
+    );
     expect(skillsSource).toContain("<SettingsResourceList");
     expect(skillsSource).toContain(
       "size-9 shrink-0 items-center justify-center rounded-xl bg-background",

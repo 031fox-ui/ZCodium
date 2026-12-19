@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ISubagentsService } from "@zcode/services";
 import type { AgentSummary } from "@zcode/shared";
-import { getSubagentsContextKey, useSubagentsContextStore } from "@/store/subagentsContextStore.js";
+import {
+  getSubagentsContextKey,
+  useSubagentsContextStore,
+} from "@/store/subagentsContextStore.js";
 
 function createAgent(workspacePath: string, suffix = "initial"): AgentSummary {
   return {
@@ -16,7 +19,9 @@ function createAgent(workspacePath: string, suffix = "initial"): AgentSummary {
   };
 }
 
-function createSubagentsService(list: ISubagentsService["list"]): ISubagentsService {
+function createSubagentsService(
+  list: ISubagentsService["list"],
+): ISubagentsService {
   return {
     list,
     getPrimaryUserAgentsDirectory: vi.fn(async () => ({ path: "/tmp/agents" })),
@@ -36,32 +41,48 @@ describe("workspace catalog context stores", () => {
     const workspacePath = "/workspace/shared-path";
     const identityA = "ssh://host-a/workspace/shared-path";
     const identityB = "ssh://host-b/workspace/shared-path";
-    const list = vi.fn<ISubagentsService["list"]>(async ({ workspaceIdentity }) => {
-      const suffix = workspaceIdentity === identityA ? "host-a" : "host-b";
-      const agent = createAgent(workspacePath, suffix);
-      return {
-        agents: [agent],
-        userAgents: [agent],
-        pluginAgents: [],
-        capability: { userScopeAvailable: true },
-        diagnostics: [],
-      };
-    });
+    const list = vi.fn<ISubagentsService["list"]>(
+      async ({ workspaceIdentity }) => {
+        const suffix = workspaceIdentity === identityA ? "host-a" : "host-b";
+        const agent = createAgent(workspacePath, suffix);
+        return {
+          agents: [agent],
+          userAgents: [agent],
+          pluginAgents: [],
+          capability: { userScopeAvailable: true },
+          diagnostics: [],
+        };
+      },
+    );
     const service = createSubagentsService(list);
 
     await Promise.all([
-      useSubagentsContextStore.getState().initialize(workspacePath, "glm", service, identityA),
-      useSubagentsContextStore.getState().initialize(workspacePath, "glm", service, identityB),
+      useSubagentsContextStore
+        .getState()
+        .initialize(workspacePath, "glm", service, identityA),
+      useSubagentsContextStore
+        .getState()
+        .initialize(workspacePath, "glm", service, identityB),
     ]);
 
-    const keyA = getSubagentsContextKey(workspacePath, "glm", identityA);
-    const keyB = getSubagentsContextKey(workspacePath, "glm", identityB);
-    expect(useSubagentsContextStore.getState().contexts[keyA]?.agents[0]?.name).toBe(
-      "agent-shared-path-host-a",
+    const keyA = getSubagentsContextKey(
+      workspacePath,
+      "glm",
+      identityA,
+      service,
     );
-    expect(useSubagentsContextStore.getState().contexts[keyB]?.agents[0]?.name).toBe(
-      "agent-shared-path-host-b",
+    const keyB = getSubagentsContextKey(
+      workspacePath,
+      "glm",
+      identityB,
+      service,
     );
+    expect(
+      useSubagentsContextStore.getState().contexts[keyA]?.agents[0]?.name,
+    ).toBe("agent-shared-path-host-a");
+    expect(
+      useSubagentsContextStore.getState().contexts[keyB]?.agents[0]?.name,
+    ).toBe("agent-shared-path-host-b");
     expect(list).toHaveBeenCalledTimes(2);
   });
 });

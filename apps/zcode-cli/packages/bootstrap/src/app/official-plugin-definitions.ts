@@ -255,10 +255,14 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
       // - 4.2 定向加固：pdf 0.2.3（convert.office 五项加固：覆写守卫/独立临时目录/%PDF 魔数/隔离 profile/取消收敛）、
       //   presentations 0.2.3（LibreOffice 缺失改为“先探测、征得同意后安装”，移除强制镜像）、
       //   spreadsheets 0.2.2（recalc 改用隔离临时 profile + 进程级超时 + 错误归因修正）。
-      ["documents", "docx", "Documents", "Word文档", "0.2.1"],
-      ["pdf", "pdf", "PDF", "PDF", "0.2.3"],
-      ["presentations", "pptx", "Presentations", "演示文档", "0.2.3"],
-      ["spreadsheets", "xlsx", "Spreadsheets", "电子表格", "0.2.2"],
+      // - 对齐官方 4.2 文档插件（0.2.10/0.2.11）：四款插件不再提供 visual-judge 子代理。官方改为
+      //   Agent 把产物渲染成图片后自检一次、不调用外部 VLM；审计版采纳，消除对官方账号模型的依赖。
+      //   删除 agents/visual-judge.md、manifest 不再声明 agents；升本地补丁版刷新已有用户缓存目录。
+      //   （不整包同步官方 0.2.10 的 office invocation 重构，仅采纳 visual-judge 移除这一审计改进。）
+      ["documents", "docx", "Documents", "Word文档", "0.2.2"],
+      ["pdf", "pdf", "PDF", "PDF", "0.2.4"],
+      ["presentations", "pptx", "Presentations", "演示文档", "0.2.4"],
+      ["spreadsheets", "xlsx", "Spreadsheets", "电子表格", "0.2.3"],
     ] as const
   ).map(
     ([name, skill, displayName, chineseName, version]): OfficialPluginDefinition => ({
@@ -277,7 +281,6 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
       // 0.2.0 起文档插件同时提供查看面板：MCP server 与面板资源由 office-runtime 构建进 dist/，
       // 缺任一项都会 seed 出能看到面板入口却无法启动的残缺插件。
       requiredSeedPaths: [
-        "agents/visual-judge.md",
         `skills/${skill}/SKILL.md`,
         `skills/${skill}-viewer/SKILL.md`,
         ...OFFICIAL_OFFICE_VIEWER_RUNTIME_PATHS,
