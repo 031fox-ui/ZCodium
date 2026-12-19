@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { collectSeaOfficialPluginAssets } from "../scripts/sea-official-plugin-assets.mjs";
 
-test("includes the document judge agent in official SEA assets", async () => {
+test("includes the document viewer assets in official SEA assets", async () => {
   const stagingDirectory = await mkdtemp(join(tmpdir(), "zcode-sea-document-agent-"));
   const root = join(import.meta.dirname, "../../..");
 
@@ -26,8 +26,7 @@ test("includes the document judge agent in official SEA assets", async () => {
     ]) {
       const plugin = manifest.plugins.find((plugin) => plugin.name === name);
       assert.ok(plugin, `missing ${name} SEA manifest entry`);
-      assert.equal(plugin.version, "0.1.6");
-      for (const path of ["agents/visual-judge.md", `skills/${skill}/SKILL.md`])
+      for (const path of [`skills/${skill}/SKILL.md`, `skills/${skill}-viewer/SKILL.md`])
         assert.ok(
           plugin.files.some((file) => file.path === path),
           `${name}: ${path}`,
@@ -66,7 +65,7 @@ test("rejects an incomplete documents SEA seed", async () => {
 
     await assert.rejects(
       collectSeaOfficialPluginAssets({ root, stagingDirectory }),
-      /Missing documents required seed asset.*agents[/\\]visual-judge\.md/u,
+      /Missing documents required seed asset/u,
     );
   } finally {
     await rm(directory, { force: true, recursive: true });

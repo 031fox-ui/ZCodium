@@ -1,4 +1,4 @@
-import { access, readdir, readFile } from "node:fs/promises";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { decodeCustomModelValue, encodeCustomModelValue } from "@zcode/shared";
 import {
@@ -82,8 +82,6 @@ const USER_REMOVED_MODEL = {
   thoughtLevel: "high",
 };
 const USER_AGENT_ROOT = join(resolveE2EStorageRoot(), "agents");
-const PLUGIN_JUDGE_AGENT_NAME = "documents:visual-judge";
-const PLUGIN_JUDGE_AGENT_ID = "plugin:documents@zcode-plugins-official:visual-judge";
 const WORKSPACE_AGENT_ROOT = join(DEFAULT_WORKSPACE, ".zcode", "agents");
 const SUBAGENT_FORM_SELECTOR = `form:has(input[type="text"]):has(${sel(
   TID_CHAT_MODEL_SELECT_TRIGGER,
@@ -141,73 +139,6 @@ describe("Settings subagent 创建/编辑文件持久化 E2E", () => {
     );
 
     await createCustomAgent(USER_DEFAULT_UNTOUCHED, USER_AGENT_ROOT);
-  });
-
-  it("SE-04: 内置官方插件 subagent 可见并按 agent id 持久化 model/effort 覆盖", async function () {
-    this.timeout(CASE_TIMEOUT_MS);
-    await selectSubagentScope("user");
-    // 官方插件没有安装记录；真实 CLI seed 后，Settings 也必须发现相同的只读 profile。
-    const judgeRowTestId = testId(TID_SUBAGENT_ROW, PLUGIN_JUDGE_AGENT_NAME);
-    await waitForTestIdByDom(judgeRowTestId, {
-      timeout: 30_000,
-      timeoutMsg: "Settings 未列出 documents:visual-judge",
-    });
-    const cacheRoot = join(
-      resolveE2EStorageRoot(),
-      "cli",
-      "plugins",
-      "cache",
-      "zcode-plugins-official",
-      "documents",
-    );
-    const artifacts = await Promise.all(
-      (await readdir(cacheRoot, { withFileTypes: true }))
-        .filter((entry) => entry.isDirectory())
-        .map(async (entry) => {
-          const path = join(cacheRoot, entry.name, "agents", "visual-judge.md");
-          return (await fileExists(path)) ? { path, content: await readFile(path, "utf8") } : null;
-        }),
-    );
-    expect(artifacts.some(Boolean)).toBe(true);
-    const scope = sel(judgeRowTestId);
-    await selectModelInScope(scope, ALTERNATE_MODEL);
-    const expectedSelection = {
-      providerId: UPSTREAM_ALTERNATE_PROVIDER_ID,
-      modelId: UPSTREAM_ALTERNATE_MODEL,
-      options: { reasoningLevel: "max" },
-    };
-    await waitForAgentsState(
-      (state) =>
-        JSON.stringify(
-          (state.pluginAgentModelSelectionOverrides as Record<string, unknown>)?.[
-            PLUGIN_JUDGE_AGENT_ID
-          ],
-        ) === JSON.stringify(expectedSelection),
-      "插件覆盖未完整保存或未使用新模型最高档",
-    );
-    // 改到非默认 high，避免只重复点击自动保存的 max 而冒充 effort 修改覆盖。
-    await selectThoughtLevelInScope(scope, "high");
-    expectedSelection.options.reasoningLevel = "high";
-    await waitForAgentsState(
-      (state) =>
-        JSON.stringify(
-          (state.pluginAgentModelSelectionOverrides as Record<string, unknown>)?.[
-            PLUGIN_JUDGE_AGENT_ID
-          ],
-        ) === JSON.stringify(expectedSelection),
-      "插件 effort 修改未保存",
-    );
-    const state = await readAgentsState();
-    expect(state.pluginAgentModelOverrides).toBeUndefined();
-    expect(state.pluginAgentThoughtLevelOverrides).toBeUndefined();
-    await browser.execute(
-      (id) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.click(),
-      judgeRowTestId,
-    );
-    expect(await $(SUBAGENT_FORM_SELECTOR).isExisting()).toBe(false);
-    for (const artifact of artifacts) {
-      if (artifact) expect(await readFile(artifact.path, "utf8")).toBe(artifact.content);
-    }
   });
 
   it("SE-03: 删除已选模型后显示选择模型且不恢复候选", async function () {

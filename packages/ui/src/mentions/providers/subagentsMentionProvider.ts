@@ -45,7 +45,7 @@ export function mapSubagentsToMentionItemsForTest(
 
   return [...uniqueAgentsByName.values()].map((agent) => {
     const sourceLabel = resolveSubagentSourceLabel(agent.scope, agent.source, locale);
-    // 内建子智能体（general-purpose / Explore / visual-judge）的描述在服务层或插件
+    // 内建子智能体（general-purpose / Explore）的描述在服务层或插件
     // Markdown frontmatter 中是英文，按名称映射到 i18n 键显示本地化描述；
     // 实际给到模型的 systemPrompt 不受影响。非内建子智能体沿用原始描述。
     const localizedDescription = intl
