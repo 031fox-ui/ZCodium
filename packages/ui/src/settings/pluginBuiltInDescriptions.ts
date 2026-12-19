@@ -35,9 +35,11 @@ export function resolveBuiltInCommandDescription(
 
 /**
  * 按子智能体名称解析内建子智能体的本地化描述。
- * 覆盖 general-purpose / Explore（服务层硬编码英文）与 visual-judge（插件随产品分发，
- * name 格式为“插件名:visual-judge”，按后缀匹配）。非内建子智能体返回 null。
+ * 覆盖 general-purpose / Explore（服务层硬编码英文）。非内建子智能体返回 null。
  * 实际给到模型的 systemPrompt 不受影响。
+ *
+ * 注意：官方 4.2 起文档插件不再提供 visual-judge 子代理，审计版已同步移除，
+ * 因此不再映射 visual-judge 描述。
  */
 export function resolveBuiltInSubagentDescription(
   agentName: string,
@@ -53,11 +55,6 @@ export function resolveBuiltInSubagentDescription(
       id: "settings.subagents.builtIn.explore.description",
     });
   }
-  if (agentName === "visual-judge" || agentName.endsWith(":visual-judge")) {
-    return intl.formatMessage({
-      id: "settings.subagents.builtIn.visualJudge.description",
-    });
-  }
   return null;
 }
 
@@ -67,8 +64,7 @@ export function resolveBuiltInSubagentDescription(
  * 按名称 + 类型映射到 i18n 键显示本地化描述；实际给到模型的提示词不受影响。
  * 非内建组件沿用原始描述，由插件作者维护，不在此翻译。
  *
- * 插件子智能体的 name 格式为“插件名:子智能体名”（如 documents:visual-judge），
- * 因此按后缀匹配 visual-judge。
+ * 插件子智能体的 name 格式为“插件名:子智能体名”，按后缀匹配内建映射。
  */
 export function resolveBuiltInPluginComponentDescription(
   name: string,

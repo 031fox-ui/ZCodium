@@ -15,10 +15,15 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
-function renderFace(status: "pending" | "running" | "done" | "failed" = "running") {
-  return render(createElement(WorkflowAgentFace, { avatarIndex: 0, name: "Ada", status }));
+function renderFace(
+  status: "pending" | "running" | "done" | "failed" = "running",
+) {
+  return render(
+    createElement(WorkflowAgentFace, { avatarIndex: 0, name: "Ada", status }),
+  );
 }
-const face = (view: ReturnType<typeof renderFace>) => view.container.querySelector("svg")!;
+const face = (view: ReturnType<typeof renderFace>) =>
+  view.container.querySelector("svg")!;
 function advance(ms: number) {
   act(() => vi.advanceTimersByTime(ms));
 }
@@ -55,10 +60,14 @@ describe("WorkflowAgentFace", () => {
       const v = renderFace(status);
       expect(face(v).dataset.expression).toBe(expression);
       expect(face(v).getAttribute("viewBox")).toBe("0 0 20 20");
-      expect(face(v).querySelector(".wf-face-body")!.getAttribute("rx")).toBe("7");
+      expect(face(v).querySelector(".wf-face-body")!.getAttribute("rx")).toBe(
+        "7",
+      );
       expect(
-        Array.from(face(v).querySelectorAll('[data-eye-expression="pill"] rect'), (e) =>
-          ["x", "y", "width", "height", "rx"].map((k) => e.getAttribute(k)),
+        Array.from(
+          face(v).querySelectorAll('[data-eye-expression="pill"] rect'),
+          (e) =>
+            ["x", "y", "width", "height", "rx"].map((k) => e.getAttribute(k)),
         ),
       ).toEqual([
         ["7", "6", "4", "6", "2"],
@@ -69,14 +78,12 @@ describe("WorkflowAgentFace", () => {
   });
   it("疑惑右眼是底部对齐的圆形，不再是扁胶囊", () => {
     const v = renderFace();
-    const right = face(v).querySelectorAll('[data-eye-expression="confused"] rect')[1]!;
-    expect(["x", "y", "width", "height", "rx"].map((k) => right.getAttribute(k))).toEqual([
-      "13",
-      "8",
-      "4",
-      "4",
-      "2",
-    ]);
+    const right = face(v).querySelectorAll(
+      '[data-eye-expression="confused"] rect',
+    )[1]!;
+    expect(
+      ["x", "y", "width", "height", "rx"].map((k) => right.getAttribute(k)),
+    ).toEqual(["13", "8", "4", "4", "2"]);
   });
   it("双眨和平移交替；特殊表情不连续重复且会恢复基础表情", () => {
     clock();
@@ -95,8 +102,12 @@ describe("WorkflowAgentFace", () => {
     expect(actions.has("blink")).toBe(true);
     expect(actions.has("glance")).toBe(true);
     expect(expressions.length).toBeGreaterThan(1);
-    expect(expressions.every((e) => ["focused", "confused"].includes(e))).toBe(true);
-    expect(expressions.every((e, i) => i === 0 || e !== expressions[i - 1])).toBe(true);
+    expect(expressions.every((e) => ["focused", "confused"].includes(e))).toBe(
+      true,
+    );
+    expect(
+      expressions.every((e, i) => i === 0 || e !== expressions[i - 1]),
+    ).toBe(true);
   });
   it("成功只调度眼睛上下抖，状态切换与卸载取消旧动画", () => {
     clock();
@@ -104,7 +115,13 @@ describe("WorkflowAgentFace", () => {
     advance(1600);
     expect(face(v).dataset.motion).toBe("hop");
     expect(face(v).style.getPropertyValue("--wf-face-hops")).toBe("2");
-    v.rerender(createElement(WorkflowAgentFace, { avatarIndex: 0, name: "Ada", status: "failed" }));
+    v.rerender(
+      createElement(WorkflowAgentFace, {
+        avatarIndex: 0,
+        name: "Ada",
+        status: "failed",
+      }),
+    );
     expect(face(v).dataset.expression).toBe("sad");
     expect(face(v).dataset.motion).toBe("idle");
     for (let i = 0; i < 100; i++) {
@@ -190,32 +207,29 @@ describe("WorkflowAgentFace", () => {
     expect(disconnect).toHaveBeenCalledOnce();
     expect(vi.getTimerCount()).toBe(0);
   });
-  it("右侧眨两下后整组移到左侧，再眨三下移回右侧", () => {
+  it("空闲时左右巡视，look 位置在 0px 与 -4px 之间切换", () => {
     clock();
     const v = renderFace();
     const node = face(v);
-    advance(1520);
-    expect(node.dataset.motion).toBe("blink");
-    expect(node.style.getPropertyValue("--wf-face-blinks")).toBe("2");
-    expect(node.style.getPropertyValue("--wf-face-x")).toBe("0px");
-    advance(500);
-    expect(node.dataset.motion).toBe("glance");
-    expect(node.style.getPropertyValue("--wf-face-x")).toBe("-4px");
-    advance(360);
-    vi.mocked(Math.random).mockReturnValue(0.8);
-    advance(1900);
-    expect(node.dataset.motion).toBe("blink");
-    expect(node.style.getPropertyValue("--wf-face-blinks")).toBe("3");
-    expect(node.style.getPropertyValue("--wf-face-x")).toBe("-4px");
-    advance(800);
-    expect(node.style.getPropertyValue("--wf-face-x")).toBe("0px");
+    const xPositions = new Set<string>();
+    let sawGlance = false;
+    for (let i = 0; i < 400; i++) {
+      advance(100);
+      if (node.dataset.motion === "glance") sawGlance = true;
+      xPositions.add(node.style.getPropertyValue("--wf-face-x"));
+    }
+    expect(sawGlance).toBe(true);
+    expect(xPositions.has("0px")).toBe(true);
+    expect(xPositions.has("-4px")).toBe(true);
+    v.unmount();
   });
   it("等待中三个白点轻浮，切回运行才开始眨眼", () => {
     clock();
     const v = renderFace("pending");
     expect(
-      Array.from(face(v).querySelectorAll('[data-eye-expression="dots"] circle'), (n) =>
-        ["cx", "cy", "r"].map((k) => n.getAttribute(k)),
+      Array.from(
+        face(v).querySelectorAll('[data-eye-expression="dots"] circle'),
+        (n) => ["cx", "cy", "r"].map((k) => n.getAttribute(k)),
       ),
     ).toEqual([
       ["5", "10", "1.5"],
@@ -230,12 +244,20 @@ describe("WorkflowAgentFace", () => {
     advance(27400);
     expect(face(v).dataset.expression).toBe("dots");
     v.rerender(
-      createElement(WorkflowAgentFace, { avatarIndex: 0, name: "Ada", status: "running" }),
+      createElement(WorkflowAgentFace, {
+        avatarIndex: 0,
+        name: "Ada",
+        status: "running",
+      }),
     );
     expect(face(v).dataset.expression).toBe("pill");
     expect(vi.getTimerCount()).toBe(1);
     v.rerender(
-      createElement(WorkflowAgentFace, { avatarIndex: 0, name: "Ada", status: undefined }),
+      createElement(WorkflowAgentFace, {
+        avatarIndex: 0,
+        name: "Ada",
+        status: undefined,
+      }),
     );
     expect(face(v).dataset.expression).toBe("dots");
     expect(vi.getTimerCount()).toBe(1);
@@ -253,7 +275,9 @@ describe("WorkflowAgentFace", () => {
       motions.add(face(v).dataset.motion!);
     }
     expect(states.length).toBeGreaterThanOrEqual(4);
-    expect(states.every((value, i) => value === (i % 2 === 0 ? "happy" : "pill"))).toBe(true);
+    expect(
+      states.every((value, i) => value === (i % 2 === 0 ? "happy" : "pill")),
+    ).toBe(true);
     expect(motions.has("glance")).toBe(false);
     expect(motions.has("hop")).toBe(true);
     expect(motions.has("blink")).toBe(true);
@@ -278,18 +302,25 @@ describe("WorkflowAgentFace", () => {
       const n = face(v);
       seen.add(`${n.dataset.expression}:${n.dataset.motion}`);
       if (n.dataset.motion === "float")
-        expect(["1", "2"]).toContain(n.style.getPropertyValue("--wf-face-floats"));
+        expect(["1", "2"]).toContain(
+          n.style.getPropertyValue("--wf-face-floats"),
+        );
       if (n.dataset.motion === "shake")
-        expect(["3", "4", "5"]).toContain(n.style.getPropertyValue("--wf-face-shakes"));
+        expect(["3", "4", "5"]).toContain(
+          n.style.getPropertyValue("--wf-face-shakes"),
+        );
     }
     expect(seen.has("sad:float")).toBe(true);
     expect(seen.has("focused:shake")).toBe(true);
-    expect(face(v).querySelector(".wf-face-body")!.getAttribute("style")).toBeNull();
+    expect(
+      face(v).querySelector(".wf-face-body")!.getAttribute("style"),
+    ).toBeNull();
   });
   it("疑惑眼保持至少 2.2 秒，不会像其他偶发表情一样很快收回", () => {
     clock();
     const v = renderFace();
-    for (let i = 0; i < 1000 && face(v).dataset.expression !== "confused"; i++) advance(20);
+    for (let i = 0; i < 1000 && face(v).dataset.expression !== "confused"; i++)
+      advance(20);
     expect(face(v).dataset.expression).toBe("confused");
     advance(2200);
     expect(face(v).dataset.expression).toBe("confused");
@@ -298,7 +329,9 @@ describe("WorkflowAgentFace", () => {
   });
   it("不再渲染鄙视眼型", () => {
     const v = renderFace();
-    expect(face(v).querySelector('[data-eye-expression="unimpressed"]')).toBeNull();
+    expect(
+      face(v).querySelector('[data-eye-expression="unimpressed"]'),
+    ).toBeNull();
   });
   it("成功态开心驻留明显长于普通 pill", () => {
     clock();

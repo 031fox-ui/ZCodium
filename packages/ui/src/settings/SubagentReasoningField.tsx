@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleHelp, Loader2 } from "lucide-react";
+import { CircleHelp, LoaderCircle } from "lucide-react";
 import { ZCODE_AGENT_PROVIDER, type ZCodeConfigOption } from "@zcode/shared";
 import { ThoughtLevelCycleControl } from "@/chat-input-toolbar/ThoughtLevelCycleControl.js";
 import type { useZCodeIntl } from "@/i18n/IntlProvider.js";
@@ -42,7 +42,9 @@ export function SubagentReasoningField({
   if (state.kind === "unknown") {
     const loading = state.status === "loading";
     const placeholderLabel = intl.formatMessage({
-      id: loading ? "common.loading" : "settings.subagents.reasoningUnavailable",
+      id: loading
+        ? "common.loading"
+        : "settings.subagents.reasoningUnavailable",
     });
     return (
       <span
@@ -53,7 +55,7 @@ export function SubagentReasoningField({
         className="inline-flex h-8 items-center gap-1 rounded-lg border border-input-border bg-input px-2 py-1.5 text-ui-base text-foreground-subtle"
       >
         {loading ? (
-          <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+          <LoaderCircle className="size-4 animate-spin" aria-hidden="true" />
         ) : (
           <CircleHelp className="size-4" aria-hidden="true" />
         )}

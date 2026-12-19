@@ -27,20 +27,22 @@ Bootstrap 官方 definition 是内置目录与默认启用的权威来源；Sett
 旧聚合插件缓存和用户配置不删除；重建后的内置分片不再引用旧目录。
 用户另行安装的市场插件仍按既有安装与启用配置处理，不自动改写或卸载。
 
-每个插件提供 `agents/visual-judge.md`，使用 `<插件名>:visual-judge` 限定名。
-原 `judge` 名称不再由内置插件提供。每个插件只携带自己的格式 skill；四个插件本身不再声明
+官方 4.2 起四款文档插件不再提供 `agents/visual-judge.md` 视觉验收子代理：Agent 把产物渲染成
+图片后自己看图检查一次，不调用外部 VLM。审计版同步移除该子代理，manifest 不再声明 `agents`。
+每个插件只携带自己的格式 skill；四个插件本身不再声明
 `image_search` MCP，图片搜索由默认启用的 `image-search` 插件提供，版本为 `0.1.1`，通过既有官方 JWT 认证访问 `${ZCODE_BASE_URL}/api/v1/mcp/server/image_search`；不新增本地 MCP runtime。
 `image-search` 缓存路径为 `~/.zcode/cli/plugins/cache/zcode-plugins-official/image-search/0.1.1/`。
 
 ## 打包与验收
 
 filesystem seed、SEA、Electron Node bundle、remote prebuild、server remote 部署与容器评测
-必须使用五个目录，保留 `agents/`。每个发布单元必须校验自己的 `skills/<格式>/SKILL.md`
-与 `agents/visual-judge.md`；缺少任意必需资产不得标记成完整缓存。
+必须校验自己的 `skills/<格式>/SKILL.md` 与 `skills/<格式>-viewer/SKILL.md`（含查看面板运行时资产），
+不再保留 `agents/` 目录；缺少任意必需资产不得标记成完整缓存。
 所有版本权威（package、manifest、Bootstrap、SEA）与缓存路径必须一致，内容变化必须升版。
 
-验收覆盖：四个插件默认发现且可独立关闭；旧聚合条目不再内置；四类技能与限定 Agent 名称
-分别可发现；filesystem/SEA 完整性拒绝缺失评审 Agent；桌面与远端打包清单不遗漏任何一个插件。
+验收覆盖：四个插件默认发现且可独立关闭；旧聚合条目不再内置；四类技能的 Skill 与查看面板
+分别可发现；不再提供 visual-judge 子代理；filesystem/SEA 完整性拒绝缺失技能或查看面板资产；
+桌面与远端打包清单不遗漏任何一个插件。
 本次只变更插件内容与分发清单，不改动桌面 continuous 或手机 replayable 会话语义。
 
 ## 依赖边界

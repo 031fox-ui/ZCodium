@@ -1,7 +1,14 @@
 import type { StepRunStatus } from "@/components/workflow-graph/types.js";
 
-export type FaceState = "waiting" | "scanning" | "content" | "sad";
-export type EyeExpression = "dots" | "pill" | "happy" | "sleepy" | "focused" | "sad" | "confused";
+export type FaceState = "idle" | "waiting" | "scanning" | "content" | "sad";
+export type EyeExpression =
+  | "dots"
+  | "pill"
+  | "happy"
+  | "sleepy"
+  | "focused"
+  | "sad"
+  | "confused";
 export function faceState(status: StepRunStatus | undefined): FaceState {
   return status === "running"
     ? "scanning"
@@ -12,12 +19,14 @@ export function faceState(status: StepRunStatus | undefined): FaceState {
         : "waiting";
 }
 export const BASE_EXPRESSION: Record<FaceState, EyeExpression> = {
+  idle: "pill",
   waiting: "dots",
   scanning: "pill",
   content: "happy",
   sad: "sad",
 };
 const SPECIAL: Record<FaceState, readonly EyeExpression[]> = {
+  idle: [],
   scanning: ["focused", "confused"],
   waiting: [],
   content: [],
@@ -25,14 +34,18 @@ const SPECIAL: Record<FaceState, readonly EyeExpression[]> = {
 };
 
 /** 一张脸只有一个待执行计时器；DOM 动作不触发整个工作流的 React 重渲染。 */
-export function startFaceMotion(face: SVGSVGElement, state: FaceState): () => void {
+export function startFaceMotion(
+  face: SVGSVGElement,
+  state: FaceState,
+): () => void {
   const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let timer: ReturnType<typeof setTimeout> | undefined;
   let visible = true;
   let rounds = 0;
   let lookingLeft = false;
   let previous: EyeExpression | undefined;
-  const random = (min: number, max: number) => min + Math.random() * (max - min);
+  const random = (min: number, max: number) =>
+    min + Math.random() * (max - min);
   const later = (delay: number, action: () => void) => {
     timer = setTimeout(action, delay);
   };
@@ -51,7 +64,7 @@ export function startFaceMotion(face: SVGSVGElement, state: FaceState): () => vo
       state === "waiting"
         ? random(1500, 3000)
         : state === "scanning"
-          ? random(1500, 3500)
+          ? random(1000, 2000)
           : state === "sad"
             ? random(1800, 4000)
             : random(6000, 10000),
@@ -70,6 +83,11 @@ export function startFaceMotion(face: SVGSVGElement, state: FaceState): () => vo
     });
   };
   const maybeExpression = () => {
+    // 设置页的空闲头像只眨眼和巡视，不借用执行状态或随机切换任务表情。
+    if (state === "idle") {
+      pause();
+      return;
+    }
     rounds++;
     const probability = state === "scanning" ? 0.45 : 0.25;
     if (rounds < 2 || Math.random() >= probability) {
@@ -82,8 +100,11 @@ export function startFaceMotion(face: SVGSVGElement, state: FaceState): () => vo
     const expression = pool[Math.floor(Math.random() * pool.length)]!;
     previous = expression;
     rounds = 0;
-    const hold = expression === "confused" ? random(2200, 3800) : random(800, 1800);
-    morph(expression, () => later(hold, () => morph(BASE_EXPRESSION[state], pause)));
+    const hold =
+      expression === "confused" ? random(2200, 3800) : random(800, 1800);
+    morph(expression, () =>
+      later(hold, () => morph(BASE_EXPRESSION[state], pause)),
+    );
   };
   const glance = () => {
     motion("glance");
@@ -139,7 +160,8 @@ export function startFaceMotion(face: SVGSVGElement, state: FaceState): () => vo
       });
     } else {
       const blinks = Math.random() < 0.5 ? 2 : 3;
-      const duration = state === "scanning" ? random(200, 260) : random(260, 320);
+      const duration =
+        state === "scanning" ? random(200, 260) : random(260, 320);
       face.style.setProperty("--wf-face-blinks", String(blinks));
       face.style.setProperty("--wf-face-blink-time", `${duration}ms`);
       motion("blink");
@@ -152,7 +174,8 @@ export function startFaceMotion(face: SVGSVGElement, state: FaceState): () => vo
     rounds = 0;
     lookingLeft = false;
     base();
-    if (!document.hidden && !media?.matches && visible) later(random(1200, 2800), cycle);
+    if (!document.hidden && !media?.matches && visible)
+      later(random(1200, 2800), cycle);
   };
   const observer =
     typeof IntersectionObserver === "undefined"
