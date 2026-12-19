@@ -576,6 +576,10 @@ const appSettingsObjectSchema = z.object({
   nativeSearchEnhancementsEnabled: z.boolean().default(true),
   /** Agent 是否总在后台运行；新建或冷恢复时读取，已有 Runtime 保持原值。默认开启。 */
   agentAlwaysBackgroundEnabled: z.boolean().default(true),
+  /** 任务过程（每轮结束自动折叠的那段）展开时头部吸顶；默认开启。 */
+  stickyWorkProcessHeaderEnabled: z.boolean().default(true),
+  /** 思考 / 工具调用等可折叠块展开时头部吸顶；默认开启。 */
+  stickyExpandableBlockHeaderEnabled: z.boolean().default(true),
   toolSearchMode: appToolSearchModeSchema.default("off"),
   onboardingOccupation: appSettingsOccupationSchema.nullish(),
   proactiveSuggestionsEnabled: z.boolean().optional(),
@@ -682,6 +686,8 @@ export const appSettingsPatchSchema = z.object({
   retiredProviderFamilySettingsPurged: z.boolean().optional(),
   nativeSearchEnhancementsEnabled: z.boolean().optional(),
   agentAlwaysBackgroundEnabled: z.boolean().optional(),
+  stickyWorkProcessHeaderEnabled: z.boolean().optional(),
+  stickyExpandableBlockHeaderEnabled: z.boolean().optional(),
   toolSearchMode: appToolSearchModeSchema.optional(),
   onboardingOccupation: z
     .enum([

@@ -23,6 +23,7 @@ import {
   ThumbsUpIcon,
   TrendingUpDownIcon,
   XIcon,
+  ZapIcon,
 } from "lucide-react";
 import {
   TID_V4_EDIT,
@@ -1495,7 +1496,7 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
   });
   const producingRound = debug.rounds.find((round) => round.recordedAt >= createdAt);
   const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const { decodeLabel, prefillLabel } = formatSpeedLabels(producingRound, numberFormat);
+  const { decodeLabel } = formatSpeedLabels(producingRound, numberFormat);
   const [localFeedback, setLocalFeedback] = useState<AssistantMessageFeedback | null>(feedback);
   const copyLabel = intl.formatMessage({ id: "chat.message.copy" });
   const likeLabel = intl.formatMessage({
@@ -1613,14 +1614,15 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
       {timeLabel ? (
         <span className="select-none text-ui-sm text-foreground-subtlest">{timeLabel}</span>
       ) : null}
-      {prefillLabel ? (
-        <span className="select-none text-ui-sm text-foreground-subtlest">
-          ↑{prefillLabel} tok/s
-        </span>
-      ) : null}
       {decodeLabel ? (
-        <span className="select-none text-ui-sm text-foreground-subtlest">
-          ↓{decodeLabel} tok/s
+        <span className="inline-flex select-none items-center gap-0.5 text-ui-sm text-foreground-subtlest">
+          <ZapIcon
+            aria-hidden
+            className="size-3.5 shrink-0"
+            style={{ fill: "currentColor" }}
+            strokeWidth={0}
+          />
+          {decodeLabel} tok/s
         </span>
       ) : null}
       {turnId ? (

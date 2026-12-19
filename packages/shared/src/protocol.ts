@@ -372,6 +372,10 @@ export interface AppSettings {
   nativeSearchEnhancementsEnabled?: boolean;
   /** Agent 是否总在后台运行；新建或冷恢复时读取，已有 Runtime 保持原值。默认开启。 */
   agentAlwaysBackgroundEnabled?: boolean;
+  /** 任务过程（每轮结束自动折叠的那段）展开时头部吸顶；默认开启。 */
+  stickyWorkProcessHeaderEnabled?: boolean;
+  /** 思考 / 工具调用等可折叠块展开时头部吸顶；默认开启。 */
+  stickyExpandableBlockHeaderEnabled?: boolean;
   /** 新建或冷恢复时读取；已有 Runtime 保持原策略。 */
   toolSearchMode?: AppToolSearchMode;
   /** 新建或冷恢复 Session 是否启用 Memory；默认关闭。 */

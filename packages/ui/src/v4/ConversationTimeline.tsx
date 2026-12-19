@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { logger } from "@/logger.js";
 import { ConversationTurnGroup } from "@/v4/ConversationTurnGroup.js";
+import { StickyExpandedHeaderProvider } from "@/components/ui/collapsible.js";
 import {
   deriveLogicalUiInstances,
   getPluginUiDisclosureVersion,
@@ -2029,6 +2030,11 @@ function ConversationTimelineImpl({
               data-sandbox-page-container="true"
               className="relative w-full flex-1 [mask-repeat:no-repeat] [-webkit-mask-repeat:no-repeat]"
             >
+              <StickyExpandedHeaderProvider
+                scrollRef={scrollRef}
+                taskProcessEnabled={rowContext.stickyWorkProcessHeaderEnabled !== false}
+                blockEnabled={rowContext.stickyExpandableBlockHeaderEnabled !== false}
+              >
               {/*
                * headerSlot 必须落在被 mask 的消息层内、并套用与实时消息列相同的宽度类：
                * 放在消息层之外会既比正文宽、又从 sticky composer 下方透出来。
@@ -2141,6 +2147,7 @@ function ConversationTimelineImpl({
                   />
                 </div>
               ) : null}
+              </StickyExpandedHeaderProvider>
             </div>
           )}
           {bottomDock ? (

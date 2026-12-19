@@ -73,7 +73,10 @@ import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
 import { MemorySettingsSection } from "@/settings/MemorySettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
-import { AgentBehaviorSection } from "@/settings/AgentBehaviorSection.js";
+import {
+  AgentBehaviorSection,
+  CustomModificationsSection,
+} from "@/settings/AgentBehaviorSection.js";
 import { OfficialServicesSettingsSection } from "@/settings/OfficialServicesSection.js";
 import { BrowserSettingsSection } from "@/settings/BrowserSettingsSection.js";
 import { ComputerUseSection } from "@/settings/ComputerUseSection.js";
@@ -665,6 +668,9 @@ export function SettingsPage({
   const memoryEnabled = sharedSettings?.memoryEnabled === true;
   const nativeSearchEnhancementsEnabled = sharedSettings?.nativeSearchEnhancementsEnabled !== false;
   const agentAlwaysBackgroundEnabled = sharedSettings?.agentAlwaysBackgroundEnabled !== false;
+  const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
+  const stickyExpandableBlockHeaderEnabled =
+    sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
@@ -869,6 +875,18 @@ export function SettingsPage({
   const handleAgentAlwaysBackgroundEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ agentAlwaysBackgroundEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleStickyWorkProcessHeaderEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ stickyWorkProcessHeaderEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleStickyExpandableBlockHeaderEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ stickyExpandableBlockHeaderEnabled: enabled });
     },
     [updateSharedSettings],
   );
@@ -1495,6 +1513,17 @@ export function SettingsPage({
                             }
                             onToolGroupingChangesEnabledChange={
                               handleToolGroupingChangesEnabledChange
+                            }
+                          />
+                        ) : activeSection === "customModifications" ? (
+                          <CustomModificationsSection
+                            stickyWorkProcessHeaderEnabled={stickyWorkProcessHeaderEnabled}
+                            onStickyWorkProcessHeaderEnabledChange={
+                              handleStickyWorkProcessHeaderEnabledChange
+                            }
+                            stickyExpandableBlockHeaderEnabled={stickyExpandableBlockHeaderEnabled}
+                            onStickyExpandableBlockHeaderEnabledChange={
+                              handleStickyExpandableBlockHeaderEnabledChange
                             }
                           />
                         ) : activeSection === "personalization" ? (
