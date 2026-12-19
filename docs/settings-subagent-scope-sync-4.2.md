@@ -57,6 +57,16 @@
   `packages/desktop/test/e2e/settings/settings-subagent-create-edit-persistence.test.ts`，
   并新增 `packages/ui/test/pluginScopeMenuDispatch.test.ts` 覆盖作用域菜单三态分派。
 
+## 打包清单清理（补丁）
+
+阶段A 移除 `agents/visual-judge.md` 时，以下打包/发布链路仍把它当必需资产，导致 `pnpm bundle:desktop` 失败；本补丁一并清理：
+
+- `packages/desktop/scripts/prepare-agent-node-bundle.mjs`：四款文档插件 `requiredSeedPaths` 去掉 `agents/visual-judge.md`。
+- `apps/zcode-cli/packages/cli/scripts/sea-official-plugin-assets.mjs`：同上，并把 documents/pdf/presentations/spreadsheets 版本对齐本地补丁版（0.2.2 / 0.2.4 / 0.2.4 / 0.2.3）。
+- `packages/server/src/remote/zcodeAgentOfficialPluginAssets.ts`：远端部署资产清单去掉四个 `*-plugin/agents/visual-judge.md`。
+- `presentations` 的 `description_i18n` 去掉“视觉验收评审 Agent”表述；`subagentsMentionProvider` 注释同步。
+- 测试：`build-sea.test.mjs`、`sea-official-plugin-assets.test.mjs`、`core/subagent-effective-selection.test.ts` 去掉 visual-judge 断言/读取；E2E `SE-04`（依赖 `documents:visual-judge`）退役。
+
 ## 验证
 
 - `pnpm typecheck`：通过。
