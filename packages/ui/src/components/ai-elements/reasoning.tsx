@@ -7,7 +7,7 @@
 "use client";
 
 import { useControllableState } from "@radix-ui/react-use-controllable-state";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/collapsible.js";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger, useStickyExpandedHeader } from "../ui/collapsible.js";
 import { cn } from "../lib/utils.js";
 import { TID_CHAT_REASONING_CONTENT, TID_CHAT_REASONING_TRIGGER } from "@zcode/shared";
 import { BrainIcon, ChevronRightIcon } from "lucide-react";
@@ -222,6 +222,7 @@ export const Reasoning = memo(
     return (
       <ReasoningContext.Provider value={contextValue}>
         <Collapsible
+          data-sticky-block=""
           // 分组预览把思考块放进 flex 摘要，默认 min-width:auto 会撑开视口，令溢出测量失效。
           className={cn("not-prose min-w-0 flex flex-col", className)}
           onOpenChange={handleOpenChange}
@@ -292,6 +293,10 @@ export const ReasoningTrigger = memo(
     ...props
   }: ReasoningTriggerProps) => {
     const { isStreaming, isOpen, duration } = useReasoning();
+    const { setHeaderRef, stickyActive } = useStickyExpandedHeader({
+      kind: "block",
+      expanded: isOpen,
+    });
     const { intl } = useZCodeIntl();
     const streamingSummary =
       isStreaming && !isOpen ? resolveReasoningStreamingSummary(streamingText) : null;
@@ -365,10 +370,13 @@ export const ReasoningTrigger = memo(
 
     return (
       <CollapsibleTrigger
+        ref={setHeaderRef}
         data-testid={TID_CHAT_REASONING_TRIGGER}
+        data-sticky-active={stickyActive ? "true" : undefined}
         className={cn(
           "group/reasoning inline-flex max-w-full min-w-0 items-center gap-2 self-start text-ui-base transition-colors",
           className,
+          stickyActive && "relative z-20 bg-background px-1",
         )}
         {...props}
       >

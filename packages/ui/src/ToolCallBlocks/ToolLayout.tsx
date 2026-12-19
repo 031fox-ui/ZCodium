@@ -303,6 +303,7 @@ function ToolLayoutComponent({
 
   return (
     <Collapsible
+      data-sticky-block=""
       open={!hasSummaryAction && (forceOpen || (canToggle && isOpen))}
       onOpenChange={(open) => {
         if (hasSummaryAction || forceOpen) {

@@ -3,6 +3,7 @@ import { useBotTopicInterruption } from "@/v4/botGroupDeliveryContext.js";
 import { ConnectedBotGroupDeliveryAction } from "@/v4/BotGroupDeliveryAction.js";
 /* eslint-disable max-lines -- turn group 需要在同一处维护普通 assistant 与后台结果的严格行序，拆分会重复 actions/preview/tail 协议。 */
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
+import { useStickyExpandedHeader } from "@/components/ui/collapsible.js";
 import {
   Fragment,
   memo,
@@ -651,6 +652,10 @@ function AssistantHistoryStatus({
   sourceCommandIds: readonly string[];
 }) {
   const { intl, locale } = useZCodeIntl();
+  const { setHeaderRef, stickyActive } = useStickyExpandedHeader({
+    kind: "taskProcess",
+    expanded: open,
+  });
   const topicInterrupted = useBotTopicInterruption(sourceCommandIds);
   const durationLabel = formatConversationWorkDuration(
     segment.workStatus?.durationMs,
@@ -678,9 +683,12 @@ function AssistantHistoryStatus({
 
   return (
     <div
+      ref={setHeaderRef}
+      data-sticky-active={stickyActive ? "true" : undefined}
       className={cn(
         "flex w-full flex-wrap items-center justify-between gap-2 border-b",
         highspeed ? "border-icon-purple/30 pb-3 pl-1" : "border-[var(--color-border)]/50 pb-2",
+        stickyActive && "relative z-20 bg-background",
       )}
     >
       <CollapsibleTrigger asChild>
@@ -782,6 +790,7 @@ function ConversationWorkSegmentFlow({
 
   return (
     <Collapsible
+      data-sticky-block=""
       open={open}
       onOpenChange={segment.assistantHistoryDefaultOpen ? undefined : setHistoryOpen}
       // 外层 flex gap 不属于 Radix 测量的 content 高度，收起到 0 后会在
@@ -1258,6 +1267,7 @@ function ConversationBackgroundResultWork({
       )}
       {hasHistory ? (
         <Collapsible
+          data-sticky-block=""
           open={backgroundHistoryExpanded}
           onOpenChange={unit.assistantHistoryDefaultOpen ? undefined : setBackgroundHistoryOpen}
           className="history-message flex flex-col [&>*+*:not([data-slot='collapsible-content'])]:mt-5"

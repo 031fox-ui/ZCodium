@@ -1419,6 +1419,9 @@ export function SessionPane({
   const toolGroupingExploreEnabled = sharedSettings?.toolGroupingExploreEnabled ?? false;
   const toolGroupingTerminalEnabled = sharedSettings?.toolGroupingTerminalEnabled ?? false;
   const toolGroupingChangesEnabled = sharedSettings?.toolGroupingChangesEnabled ?? false;
+  const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
+  const stickyExpandableBlockHeaderEnabled =
+    sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
   const snapshotSessionId = snapshot?.sessionId ?? null;
   const snapshotFollowupMode = snapshot?.config.followupMode ?? null;
   const snapshotRevision = snapshot?.revision ?? null;
@@ -2226,6 +2229,8 @@ export function SessionPane({
       toolGroupingExploreEnabled,
       toolGroupingTerminalEnabled,
       toolGroupingChangesEnabled,
+      stickyWorkProcessHeaderEnabled,
+      stickyExpandableBlockHeaderEnabled,
       onNavigateToRow: handleNavigateToRow,
       onOpenBrowserUrl,
       onOpenAutomationsMain,
@@ -2284,6 +2289,8 @@ export function SessionPane({
       toolGroupingExploreEnabled,
       toolGroupingTerminalEnabled,
       toolGroupingChangesEnabled,
+      stickyWorkProcessHeaderEnabled,
+      stickyExpandableBlockHeaderEnabled,
       handleNavigateToRow,
       onOpenBrowserUrl,
       onOpenAutomationsMain,

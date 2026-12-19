@@ -360,6 +360,11 @@ export const TID_SETTINGS_SECTION_NAV = "settings-section-nav";
 export const TID_SETTINGS_NATIVE_SEARCH_SWITCH = "settings-native-search-switch";
 /** 行为与工具中“子智能体总在后台运行”开关 */
 export const TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH = "settings-agent-always-background-switch";
+/** 自定义修改中“任务过程展开时头部吸顶”开关 */
+export const TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH = "settings-sticky-work-process-switch";
+/** 自定义修改中“思考与工具块展开时头部吸顶”开关 */
+export const TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH =
+  "settings-sticky-expandable-block-switch";
 /** 常规设置中的数据存储路径只读输入框 */
 export const TID_SETTINGS_DATA_BASE_DIR_INPUT = "settings-data-base-dir-input";
 /** 常规设置中的数据存储路径目录选择按钮 */

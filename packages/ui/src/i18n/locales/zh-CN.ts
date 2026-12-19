@@ -2757,6 +2757,14 @@ const zhCN: Record<string, string> = {
   "settings.agentAlwaysBackground": "子智能体总在后台运行",
   "settings.agentAlwaysBackgroundDescription":
     "子智能体总在后台启动，结果在之后的回合送回，运行期间可以继续交代其他工作。关闭后由模型选择：默认在前台运行，模型要求时才在后台运行。在新建会话或应用重启后恢复的会话中生效；当前会话保持现有设置。",
+  "settings.customModifications.title": "自定义修改",
+  "settings.customModifications.description": "本仓库自研的界面增强开关。",
+  "settings.stickyWorkProcessHeader": "任务过程展开时头部吸顶",
+  "settings.stickyWorkProcessHeaderDescription":
+    "展开每轮的任务过程后，折叠条会固定在顶部，向下翻看长内容时也能随时点它收起，不必再滚回顶部。",
+  "settings.stickyExpandableBlockHeader": "思考与工具块展开时头部吸顶",
+  "settings.stickyExpandableBlockHeaderDescription":
+    "展开思考、工具调用等可折叠块后，标题栏会固定在顶部，向下翻看时也能随时收起。",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription":
     "Agent 用这个语言回复。留空时跟随对话语言。",

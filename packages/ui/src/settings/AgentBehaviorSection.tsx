@@ -4,6 +4,8 @@ import {
   TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH,
   TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
+  TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
+  TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH,
   type ZCodeInteractionBehavior,
 } from "@zcode/shared";
 import { TID_SETTINGS_REPLY_LANGUAGE_INPUT } from "@zcode/shared/test-ids";
@@ -104,6 +106,20 @@ export function AgentBehaviorSection({
             />
           }
         />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.agentAlwaysBackground" })}
+          description={intl.formatMessage({ id: "settings.agentAlwaysBackgroundDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.agentAlwaysBackground" })}
+              checked={agentAlwaysBackgroundEnabled}
+              data-testid={TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH}
+              onCheckedChange={(checked) => {
+                void onAgentAlwaysBackgroundEnabledChange(checked);
+              }}
+            />
+          }
+        />
       </SettingsGroupCard>
 
       <SettingsGroupCard>
@@ -186,20 +202,6 @@ export function AgentBehaviorSection({
               checked={messageStreamShowTodos}
               onCheckedChange={(checked) => {
                 void onMessageStreamShowTodosChange(checked);
-              }}
-            />
-          }
-        />
-        <SettingsRow
-          label={intl.formatMessage({ id: "settings.agentAlwaysBackground" })}
-          description={intl.formatMessage({ id: "settings.agentAlwaysBackgroundDescription" })}
-          control={
-            <Switch
-              aria-label={intl.formatMessage({ id: "settings.agentAlwaysBackground" })}
-              checked={agentAlwaysBackgroundEnabled}
-              data-testid={TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH}
-              onCheckedChange={(checked) => {
-                void onAgentAlwaysBackgroundEnabledChange(checked);
               }}
             />
           }
@@ -346,5 +348,64 @@ function ReplyLanguageRow({ replyLanguage }: { replyLanguage: string | undefined
         )
       }
     />
+  );
+}
+
+/**
+ * 自定义修改分区（spec：docs/specs/settings-custom-modifications-sticky-tokps.md）。
+ * Agent 能力组的第一项：收纳本仓库自研的界面增强开关，目前是两处「展开时头部吸顶」。
+ * 纯 UI 展示偏好，默认开启；唯一 schema 默认值见 packages/shared/src/validationAppSettings.ts。
+ */
+export function CustomModificationsSection({
+  stickyWorkProcessHeaderEnabled,
+  onStickyWorkProcessHeaderEnabledChange,
+  stickyExpandableBlockHeaderEnabled,
+  onStickyExpandableBlockHeaderEnabledChange,
+}: {
+  stickyWorkProcessHeaderEnabled: boolean;
+  onStickyWorkProcessHeaderEnabledChange: (enabled: boolean) => Promise<void>;
+  stickyExpandableBlockHeaderEnabled: boolean;
+  onStickyExpandableBlockHeaderEnabledChange: (enabled: boolean) => Promise<void>;
+}) {
+  const { intl } = useZCodeIntl();
+
+  return (
+    <div className="space-y-4">
+      <p className="text-ui-base leading-6 text-foreground-subtle">
+        {intl.formatMessage({ id: "settings.customModifications.description" })}
+      </p>
+      <SettingsGroupCard>
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.stickyWorkProcessHeader" })}
+          description={intl.formatMessage({ id: "settings.stickyWorkProcessHeaderDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.stickyWorkProcessHeader" })}
+              checked={stickyWorkProcessHeaderEnabled}
+              data-testid={TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH}
+              onCheckedChange={(checked) => {
+                void onStickyWorkProcessHeaderEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.stickyExpandableBlockHeader" })}
+          description={intl.formatMessage({
+            id: "settings.stickyExpandableBlockHeaderDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.stickyExpandableBlockHeader" })}
+              checked={stickyExpandableBlockHeaderEnabled}
+              data-testid={TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH}
+              onCheckedChange={(checked) => {
+                void onStickyExpandableBlockHeaderEnabledChange(checked);
+              }}
+            />
+          }
+        />
+      </SettingsGroupCard>
+    </div>
   );
 }

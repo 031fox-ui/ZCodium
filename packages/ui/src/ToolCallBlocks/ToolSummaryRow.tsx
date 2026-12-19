@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from "react";
 import { ChevronRightIcon } from "lucide-react";
 import { testId, TID_TOOL_SUMMARY_TRIGGER } from "@zcode/shared";
 import { cn } from "@/components/lib/utils.js";
-import { CollapsibleTrigger } from "@/components/ui/collapsible.js";
+import { CollapsibleTrigger, useStickyExpandedHeader } from "@/components/ui/collapsible.js";
 import { QueuedSummaryContent } from "@/ToolCallBlocks/QueuedSummaryContent.js";
 
 export interface ToolSummaryAction {
@@ -163,6 +163,10 @@ function SummaryContent({
 
 export function ToolSummaryRow(props: ToolSummaryRowProps) {
   const { action, canToggle, forceOpen, isExpanded, title, toggleAriaLabel, toolId } = props;
+  const { setHeaderRef, stickyActive } = useStickyExpandedHeader({
+    kind: "block",
+    expanded: canToggle && isExpanded,
+  });
   const sharedContent = (
     <>
       <SummaryLeadingContent {...props} />
@@ -191,7 +195,9 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
     return (
       <CollapsibleTrigger asChild>
         <div
+          ref={setHeaderRef}
           data-testid={testId(TID_TOOL_SUMMARY_TRIGGER, toolId)}
+          data-sticky-active={stickyActive ? "true" : undefined}
           role="button"
           tabIndex={0}
           aria-expanded={isExpanded}
@@ -206,7 +212,10 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
             event.preventDefault();
             event.currentTarget.click();
           }}
-          className="group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
+          className={cn(
+            "group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
+            stickyActive && "relative z-20 bg-background px-1",
+          )}
           title={title}
         >
           {sharedContent}

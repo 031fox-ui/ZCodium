@@ -2924,6 +2924,15 @@ const enUS: Record<string, string> = {
   "settings.agentAlwaysBackground": "Always run subagents in the background",
   "settings.agentAlwaysBackgroundDescription":
     "Subagents always start in the background and their results arrive in a later turn, so you can keep working while they run. Turn this off to let the model choose: subagents then run in the foreground unless it asks for the background. Applies to new sessions and sessions restored after an app restart; active sessions keep their current setting.",
+  "settings.customModifications.title": "Custom modifications",
+  "settings.customModifications.description":
+    "Interface enhancements built into this fork.",
+  "settings.stickyWorkProcessHeader": "Pin task-process header when expanded",
+  "settings.stickyWorkProcessHeaderDescription":
+    "When a round's task process is expanded, its collapse bar stays pinned to the top, so you can collapse it anytime while scrolling through long content without scrolling back up.",
+  "settings.stickyExpandableBlockHeader": "Pin thinking & tool block headers when expanded",
+  "settings.stickyExpandableBlockHeaderDescription":
+    "When thinking or tool-call blocks are expanded, their title bars stay pinned to the top, so you can collapse them anytime while scrolling.",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The Agent replies in this language. Leave blank to follow the conversation language.",
