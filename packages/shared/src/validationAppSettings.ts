@@ -555,8 +555,8 @@ const appSettingsObjectSchema = z.object({
   messageStreamShowReasoning: z.boolean().default(true),
   messageStreamShowReasoningMigrationInitialized: z.boolean().default(true),
   messageStreamShowTodos: z.boolean().default(false),
-  toolGroupingExploreEnabled: z.boolean().default(true),
-  toolGroupingTerminalEnabled: z.boolean().default(true),
+  toolGroupingExploreEnabled: z.boolean().default(false),
+  toolGroupingTerminalEnabled: z.boolean().default(false),
   toolGroupingChangesEnabled: z.boolean().default(false),
   zcodeInteractionBehavior: zcodeInteractionBehaviorSchema.default("queue"),
   askUserQuestionAutoResolutionEnabled: z.boolean().default(true),
@@ -574,6 +574,8 @@ const appSettingsObjectSchema = z.object({
   // 独立于 providerFamilyDomainMigrated：老用户恰恰已经迁移过，靠那个守卫会跳过清理。
   retiredProviderFamilySettingsPurged: z.boolean().default(false),
   nativeSearchEnhancementsEnabled: z.boolean().default(true),
+  /** Agent 是否总在后台运行；新建或冷恢复时读取，已有 Runtime 保持原值。默认开启。 */
+  agentAlwaysBackgroundEnabled: z.boolean().default(true),
   toolSearchMode: appToolSearchModeSchema.default("off"),
   onboardingOccupation: appSettingsOccupationSchema.nullish(),
   proactiveSuggestionsEnabled: z.boolean().optional(),
@@ -679,6 +681,7 @@ export const appSettingsPatchSchema = z.object({
   providerFamilyDomainMigrated: z.boolean().optional(),
   retiredProviderFamilySettingsPurged: z.boolean().optional(),
   nativeSearchEnhancementsEnabled: z.boolean().optional(),
+  agentAlwaysBackgroundEnabled: z.boolean().optional(),
   toolSearchMode: appToolSearchModeSchema.optional(),
   onboardingOccupation: z
     .enum([

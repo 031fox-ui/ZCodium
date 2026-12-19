@@ -2754,6 +2754,9 @@ const zhCN: Record<string, string> = {
     "在新建会话或应用重启后恢复的会话中使用增强 Find 和 Grep。当前会话保持现有设置；Windows 的 Find 保持不变。",
   "settings.agentBehavior.title": "行为与工具",
   "settings.agentBehavior.description": "配置 Agent 运行时的行为。",
+  "settings.agentAlwaysBackground": "子智能体总在后台运行",
+  "settings.agentAlwaysBackgroundDescription":
+    "子智能体总在后台启动，结果在之后的回合送回，运行期间可以继续交代其他工作。关闭后由模型选择：默认在前台运行，模型要求时才在后台运行。在新建会话或应用重启后恢复的会话中生效；当前会话保持现有设置。",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription":
     "Agent 用这个语言回复。留空时跟随对话语言。",
@@ -4912,7 +4915,6 @@ const zhCN: Record<string, string> = {
   "settings.plugin.plugins.emptyInstalledTitle": "尚未安装插件",
   "settings.plugin.plugins.emptyInstalledDescription":
     "浏览并安装插件，以添加 MCP、技能及更多能力。",
-  "settings.plugin.plugins.browse": "浏览插件",
   "settings.plugin.mcp.emptyInstalledTitle": "尚未安装 MCP 服务器",
   "settings.plugin.mcp.emptyInstalledDescription":
     "手动新建服务器，或导入已有配置。",

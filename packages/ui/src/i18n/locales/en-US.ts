@@ -2921,6 +2921,9 @@ const enUS: Record<string, string> = {
   "settings.agentBehavior.title": "Agent behavior",
   "settings.agentBehavior.description":
     "Configure how the Agent behaves when it runs.",
+  "settings.agentAlwaysBackground": "Always run subagents in the background",
+  "settings.agentAlwaysBackgroundDescription":
+    "Subagents always start in the background and their results arrive in a later turn, so you can keep working while they run. Turn this off to let the model choose: subagents then run in the foreground unless it asks for the background. Applies to new sessions and sessions restored after an app restart; active sessions keep their current setting.",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The Agent replies in this language. Leave blank to follow the conversation language.",
@@ -5200,7 +5203,6 @@ const enUS: Record<string, string> = {
   "settings.plugin.plugins.emptyInstalledTitle": "No plugins installed",
   "settings.plugin.plugins.emptyInstalledDescription":
     "Discover and install plugins to add MCPs, skills, and more.",
-  "settings.plugin.plugins.browse": "Browse plugins",
   "settings.plugin.mcp.emptyInstalledTitle": "No MCP servers installed",
   "settings.plugin.mcp.emptyInstalledDescription":
     "Add a server manually or import an existing configuration.",

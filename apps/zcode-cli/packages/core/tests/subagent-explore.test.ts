@@ -419,6 +419,7 @@ describe("Explore subagent", () => {
     const runtime = createTestAgentRuntime(
       sessionId,
       {
+        subagents: { alwaysBackground: false },
         mode: "build",
         modelSelection: createTestModelSelection(modelSelection),
         bashShellSelection: {
@@ -671,6 +672,7 @@ describe("Explore subagent", () => {
     const runtime = createTestAgentRuntime(
       sessionId,
       {
+        subagents: { alwaysBackground: false },
         mode: "build",
         workingDirectory: "/workspace/project",
       },
@@ -1267,6 +1269,7 @@ describe("Explore subagent", () => {
     const runtime = createTestAgentRuntime(
       sessionId,
       {
+        subagents: { alwaysBackground: false },
         // 本例只验证 HTTP client 透传。Explore 现在继承父会话模式，build 下非预批 URL 会请求审批，
         // 所以父会话用 yolo 让 WebFetch 直接执行。
         mode: "yolo",
@@ -2193,6 +2196,7 @@ describe("Explore subagent", () => {
         mode: "build",
         workingDirectory: "/workspace/project",
         subagents: {
+          alwaysBackground: false,
           profiles: [
             {
               name: "skill-agent",
@@ -2979,6 +2983,7 @@ describe("Explore subagent", () => {
     const runtime = createTestAgentRuntime(
       sessionId,
       {
+        subagents: { alwaysBackground: false },
         mode: "build",
         workingDirectory: "/workspace/project",
       },
@@ -3228,6 +3233,7 @@ describe("Explore subagent", () => {
     const runtime = createTestAgentRuntime(
       sessionId,
       {
+        subagents: { alwaysBackground: false },
         mode: "build",
         workingDirectory: "/workspace/project",
       },

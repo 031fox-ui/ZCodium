@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   REPLY_LANGUAGE_MAX_LENGTH,
+  TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH,
   TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   type ZCodeInteractionBehavior,
@@ -47,6 +48,14 @@ export function AgentBehaviorSection({
   onMessageStreamShowReasoningChange,
   messageStreamShowTodos,
   onMessageStreamShowTodosChange,
+  toolGroupingExploreEnabled,
+  toolGroupingTerminalEnabled,
+  toolGroupingChangesEnabled,
+  onToolGroupingExploreEnabledChange,
+  onToolGroupingTerminalEnabledChange,
+  onToolGroupingChangesEnabledChange,
+  agentAlwaysBackgroundEnabled,
+  onAgentAlwaysBackgroundEnabledChange,
 }: {
   /** 设置快照里的已保存回复语言；未设置时为 undefined。 */
   replyLanguage: string | undefined;
@@ -62,6 +71,14 @@ export function AgentBehaviorSection({
   onMessageStreamShowReasoningChange: (enabled: boolean) => Promise<void>;
   messageStreamShowTodos: boolean;
   onMessageStreamShowTodosChange: (enabled: boolean) => Promise<void>;
+  toolGroupingExploreEnabled: boolean;
+  toolGroupingTerminalEnabled: boolean;
+  toolGroupingChangesEnabled: boolean;
+  onToolGroupingExploreEnabledChange: (enabled: boolean) => Promise<void>;
+  onToolGroupingTerminalEnabledChange: (enabled: boolean) => Promise<void>;
+  onToolGroupingChangesEnabledChange: (enabled: boolean) => Promise<void>;
+  agentAlwaysBackgroundEnabled: boolean;
+  onAgentAlwaysBackgroundEnabledChange: (enabled: boolean) => Promise<void>;
 }) {
   const { intl } = useZCodeIntl();
   const hasServices = Boolean(useOptionalServices());
@@ -169,6 +186,68 @@ export function AgentBehaviorSection({
               checked={messageStreamShowTodos}
               onCheckedChange={(checked) => {
                 void onMessageStreamShowTodosChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.agentAlwaysBackground" })}
+          description={intl.formatMessage({ id: "settings.agentAlwaysBackgroundDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.agentAlwaysBackground" })}
+              checked={agentAlwaysBackgroundEnabled}
+              data-testid={TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH}
+              onCheckedChange={(checked) => {
+                void onAgentAlwaysBackgroundEnabledChange(checked);
+              }}
+            />
+          }
+        />
+      </SettingsGroupCard>
+
+      <SettingsGroupCard>
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.toolGroupingExplore" })}
+          description={intl.formatMessage({
+            id: "settings.toolGroupingExploreDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.toolGroupingExplore" })}
+              checked={toolGroupingExploreEnabled}
+              onCheckedChange={(checked) => {
+                void onToolGroupingExploreEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.toolGroupingTerminal" })}
+          description={intl.formatMessage({
+            id: "settings.toolGroupingTerminalDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.toolGroupingTerminal" })}
+              checked={toolGroupingTerminalEnabled}
+              onCheckedChange={(checked) => {
+                void onToolGroupingTerminalEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.toolGroupingChanges" })}
+          description={intl.formatMessage({
+            id: "settings.toolGroupingChangesDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.toolGroupingChanges" })}
+              checked={toolGroupingChangesEnabled}
+              onCheckedChange={(checked) => {
+                void onToolGroupingChangesEnabledChange(checked);
               }}
             />
           }

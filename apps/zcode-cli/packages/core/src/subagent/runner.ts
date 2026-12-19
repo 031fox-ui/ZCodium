@@ -147,6 +147,19 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
     ): Promise<AgentOutput> {
       const { profile, request } = resolveAgentProfileForRequest(getProfiles(), rawRequest);
       const executionRequest = toSubagentExecutionRequest(request);
+      // Agent 总在后台运行（开关打开）：本次执行禁止后台时改为前台运行，不报错（07-subagent.md「ZCode 当前实现」）。
+      // 不能沿用下面的报错分支：总在后台时每个 Agent 调用都“请求后台”，禁止后台的执行里会全部失败。
+      if (rawRequest.alwaysBackground === true) {
+        return launchOptions?.modelOverride?.background === "deny"
+          ? port.run(executionRequest, launchOptions)
+          : port.start(executionRequest, {
+              signal: launchOptions?.signal,
+              ...(launchOptions?.model ? { model: launchOptions.model } : {}),
+              ...(launchOptions?.modelOverride
+                ? { modelOverride: launchOptions.modelOverride }
+                : {}),
+            });
+      }
       const backgroundRequested =
         rawRequest.runInBackground === true || profile.background === true;
       if (backgroundRequested) {

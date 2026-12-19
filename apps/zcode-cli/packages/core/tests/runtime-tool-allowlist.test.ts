@@ -19,6 +19,7 @@ import { createTestSessionEventStore } from "./test-event-store.js";
 import { EXPLORE_AGENT_ALLOWED_TOOLS } from "../src/subagent/explore-tools.js";
 import {
   resolveBuiltInToolAllowlist,
+  resolveRuntimeAgentAlwaysBackground,
   resolveRuntimeDisallowedTools,
 } from "../src/runtime/helpers/tool-allowlist.js";
 import { registerBuiltInTools } from "../src/tool/handlers/index.js";
@@ -338,5 +339,26 @@ describe("Agent / Task 描述随灰度门增删工作流那一行", () => {
     const { agent, task } = descriptionsOf(options);
     expect(agent).toContain("CreateWorkflow");
     expect(task).toContain("CreateWorkflow");
+  });
+});
+
+describe("resolveRuntimeAgentAlwaysBackground", () => {
+  it("缺省开启：缺席或空 subagents 都视为 true（07-subagent.md「ZCode 当前实现」）", () => {
+    expect(resolveRuntimeAgentAlwaysBackground(config({}))).toBe(true);
+    expect(resolveRuntimeAgentAlwaysBackground(config({ subagents: {} }))).toBe(true);
+  });
+
+  it("显式 false 回到旧形态（可选 run_in_background）", () => {
+    expect(
+      resolveRuntimeAgentAlwaysBackground(config({ subagents: { alwaysBackground: false } })),
+    ).toBe(false);
+  });
+
+  it("workflow_child 结构性禁用，无视开关", () => {
+    expect(
+      resolveRuntimeAgentAlwaysBackground(
+        config({ taskType: "workflow_child", subagents: { alwaysBackground: true } }),
+      ),
+    ).toBe(false);
   });
 });
