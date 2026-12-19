@@ -133,7 +133,6 @@ export function PluginStorePage({
   const loadedWorkspacePath = usePluginManagementStore((state) => state.workspacePath);
   const loadedWorkspaceIdentity = usePluginManagementStore((state) => state.workspaceIdentity);
   const error = usePluginManagementStore((state) => state.error);
-  const operationId = usePluginManagementStore((state) => state.operationId);
   const activeOperations = usePluginManagementStore((state) => state.activeOperations);
   const describeCache = usePluginManagementStore((state) => state.describeCache);
   const initialize = usePluginManagementStore((state) => state.initialize);
@@ -389,7 +388,6 @@ export function PluginStorePage({
     pluginService: pluginManagementService,
     installedPlugins,
     plugins,
-    operationId,
     activeOperations,
     onAfterUninstall: async () => {
       await refreshAfterPluginChange();
@@ -829,14 +827,14 @@ export function PluginStorePage({
         onRemoveMarketplace={(marketplace) =>
           void removeMarketplace(marketplace, pluginManagementService)
         }
-        operationId={operationId}
+        activeOperations={activeOperations}
         onOpenOfficialServicesSettings={openOfficialServicesSettings}
       />
       <AddMarketplaceSourceDialog
         open={addSourceOpen}
         onOpenChange={setAddSourceOpen}
         onAddMarketplace={handleAddMarketplace}
-        operationId={operationId}
+        activeOperations={activeOperations}
         error={addMarketplaceError}
       />
     </div>

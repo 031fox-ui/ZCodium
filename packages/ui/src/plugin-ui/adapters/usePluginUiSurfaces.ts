@@ -30,6 +30,8 @@ export function usePluginUiSurfaces(input: UsePluginUiSurfacesInput): PluginUiSu
           {
             workspacePath: input.workspacePath,
             workspaceIdentity: input.workspaceIdentity?.trim() || null,
+            authorityKey: null,
+            configScope: null,
           },
           change,
         )

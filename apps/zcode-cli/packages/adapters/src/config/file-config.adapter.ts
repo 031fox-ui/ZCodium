@@ -61,6 +61,9 @@ export interface PluginRemovePatchResult {
 const DEFAULT_CONFIG_FILE = "config.json";
 const DEFAULT_BASE_DIR = "~/.zcodium/cli";
 
+export const VISUALIZE_PLUGIN_ID = "visualize@zcode-plugins-official";
+const VISUALIZE_MIGRATION_KEY = "visualizeDefaultOffMigrated";
+
 /**
  * Resolve path with ~ expansion
  */
@@ -93,11 +96,16 @@ export function loadFileConfig(filePath?: string, options: FileConfigOptions = {
 
   try {
     const content = readFileSync(resolvedPath, "utf-8");
-    const parsed = JSON.parse(content);
-    const migrated = migratePluginConfigInFile(parsed);
-    if (migrated) {
+    let parsed = JSON.parse(content);
+    // CUA 身份重命名与 visualize 默认关闭是两个独立的一次性迁移，按序各自判定。
+    const cuaMigrated = migratePluginConfigInFile(parsed);
+    if (cuaMigrated) parsed = cuaMigrated;
+    const visualizeMigrated = migrateVisualizeDefaultOff(parsed);
+    if (visualizeMigrated) parsed = visualizeMigrated;
+    if (cuaMigrated || visualizeMigrated) {
       // 仅装载态归一化会让旧 key 永久留在磁盘，后续版本无法安全删除迁移逻辑。
-      persistPluginConfigMigration(resolvedPath, migrated);
+      persistPluginConfigMigration(resolvedPath, parsed);
+      // 迁移后的值必须反映到本次装载结果，否则本会话仍沿用迁移前的旧开关。
     }
     const result = parseConfigFileToRuntimePatchWithDiagnostics(parsed);
 
@@ -160,6 +168,25 @@ function migratePluginConfigInFile(value: unknown): Record<string, unknown> | un
   }
 
   return changed ? { ...value, plugins: nextPlugins } : undefined;
+}
+
+function needsVisualizeMigration(parsed: unknown): boolean {
+  if (!isRecord(parsed) || !isRecord(parsed.plugins)) return false;
+  const plugins = parsed.plugins;
+  const enabled = isRecord(plugins.enabledPlugins) ? plugins.enabledPlugins : {};
+  return (
+    plugins[VISUALIZE_MIGRATION_KEY] !== true && typeof enabled[VISUALIZE_PLUGIN_ID] === "boolean"
+  );
+}
+
+/**
+ * 交互视图由默认开启改为默认关闭后，对已显式写开关的旧配置做一次关闭迁移。
+ * 只在装载时发现待迁移文件时写回，未显式配置的用户不受影响（沿用默认关闭）。
+ * 与 migratePluginConfigInFile 同属同步装载态迁移，沿用本地既有迁移写回通道。
+ */
+function migrateVisualizeDefaultOff(value: unknown): Record<string, unknown> | undefined {
+  if (!needsVisualizeMigration(value)) return undefined;
+  return patchPluginEnabled(value, VISUALIZE_PLUGIN_ID, false);
 }
 
 function persistPluginConfigMigration(
@@ -512,6 +539,7 @@ function patchPluginEnabled(
     ...parsed,
     plugins: {
       ...plugins,
+      ...(canonicalPluginId === VISUALIZE_PLUGIN_ID ? { [VISUALIZE_MIGRATION_KEY]: true } : {}),
       enabledPlugins: {
         ...nextEnabledPlugins,
         [canonicalPluginId]: enabled,

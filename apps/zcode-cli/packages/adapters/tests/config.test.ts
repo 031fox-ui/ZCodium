@@ -85,6 +85,55 @@ describe("config adapters", () => {
     await rm(dir, { recursive: true, force: true });
   });
 
+  it("disables an explicitly enabled visualize plugin once during loading", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "zcode-config-visualize-migration-"));
+    const path = join(dir, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        plugins: {
+          enabledPlugins: { "visualize@zcode-plugins-official": true },
+        },
+      }),
+    );
+
+    const loaded = loadFileConfig(path);
+
+    // 装载结果与写回磁盘都必须反映迁移后的关闭值，并打上一次性迁移标记。
+    expect(loaded.config.plugins?.enabledPlugins).toEqual({
+      "visualize@zcode-plugins-official": false,
+    });
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+      plugins: {
+        enabledPlugins: { "visualize@zcode-plugins-official": false },
+        visualizeDefaultOffMigrated: true,
+      },
+    });
+    await rm(dir, { recursive: true, force: true });
+  });
+
+  it("does not touch config without an explicit visualize switch", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "zcode-config-visualize-noop-"));
+    const path = join(dir, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        plugins: {
+          enabledPlugins: { "computer-use@zcode-plugins-official": true },
+        },
+      }),
+    );
+
+    loadFileConfig(path);
+
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({
+      plugins: {
+        enabledPlugins: { "computer-use@zcode-plugins-official": true },
+      },
+    });
+    await rm(dir, { recursive: true, force: true });
+  });
+
   it("writes canonical CUA ids when removing legacy config entries", async () => {
     const dir = await mkdtemp(join(tmpdir(), "zcode-config-cua-write-migration-"));
     const configPath = join(dir, "config.json");

@@ -56,7 +56,7 @@ export function PluginStoreSourcesDialog({
   marketplaces,
   onUpdateMarketplace,
   onRemoveMarketplace,
-  operationId,
+  activeOperations,
   onOpenOfficialServicesSettings,
 }: {
   open: boolean;
@@ -64,7 +64,7 @@ export function PluginStoreSourcesDialog({
   marketplaces: ZCodePluginMarketplaceSummary[];
   onUpdateMarketplace: (marketplace: string) => void;
   onRemoveMarketplace: (marketplace: string) => void;
-  operationId: string | null;
+  activeOperations: ReadonlyArray<{ id: string }>;
   /** 刷新失败文案里“Z.AI 服务”的跳转入口。 */
   onOpenOfficialServicesSettings?: () => void;
 }) {
@@ -89,8 +89,12 @@ export function PluginStoreSourcesDialog({
             </p>
           ) : (
             sortedMarketplaces.map((marketplace) => {
-              const updating = operationId === `marketplace:update:${marketplace.id}`;
-              const removing = operationId === `marketplace:remove:${marketplace.id}`;
+              const updating = activeOperations.some(
+                (operation) => operation.id === `marketplace:update:${marketplace.id}`,
+              );
+              const removing = activeOperations.some(
+                (operation) => operation.id === `marketplace:remove:${marketplace.id}`,
+              );
               return (
                 <div
                   key={marketplace.id}

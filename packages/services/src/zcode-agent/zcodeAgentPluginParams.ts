@@ -111,6 +111,13 @@ export interface ZCodeAgentSetPluginEnabledParams extends ZCodeAgentPluginMutati
   scope?: "user" | "workspace";
 }
 
+/** 信任或撤销一个项目目录插件；只写目标 Host 的用户域记录，对新会话生效。 */
+export interface ZCodeAgentSetWorkspacePluginTrustParams extends ZCodeAgentWorkspaceTarget {
+  pluginRoot: string;
+  declarationDigest: string;
+  trusted: boolean;
+}
+
 // Plugin 对话引用 catalog：
 // 带 sessionId → session-owned 冻结 catalog（必须路由到持有该 session 的 workspace client）；
 // 不带 → workspace 当前 catalog（新建草稿 Picker）。
