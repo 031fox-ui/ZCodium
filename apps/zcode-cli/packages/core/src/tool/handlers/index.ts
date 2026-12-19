@@ -178,6 +178,8 @@ interface RegisterBuiltInToolsOptions {
   bashTimeoutPolicy?: BashTimeoutPolicy;
   includeSkill?: boolean;
   includeAgent?: boolean;
+  /** Agent 是否总在后台运行；缺省 true。取值来自 resolveRuntimeAgentAlwaysBackground。 */
+  agentAlwaysBackground?: boolean;
   includeSendMessage?: boolean;
   includeRespondToCoordinator?: boolean;
   includeSubmitResult?: boolean;
@@ -303,11 +305,13 @@ function resolveBuiltInToolEntryForBranch(
   // options.includeDynamicWorkflow，所以首次装配与分支刷新产出的描述必然一致。
   if (entry.metadata.name === "Agent") {
     return createAgentToolEntry({
+      alwaysBackground: options.agentAlwaysBackground !== false,
       dynamicWorkflowEnabled: options.includeDynamicWorkflow !== false,
     });
   }
   if (entry.metadata.name === "Task") {
     return createTaskToolEntry({
+      alwaysBackground: options.agentAlwaysBackground !== false,
       dynamicWorkflowEnabled: options.includeDynamicWorkflow !== false,
     });
   }

@@ -147,6 +147,8 @@ export interface AgentRuntimeConfig {
     // foreground subagent 没有任何 child 事件的最大静默时间；默认对齐模型流 idle timeout。
     inactivityTimeoutMs?: number;
     autoBackgroundMs?: number;
+    /** Agent 是否总在后台运行；缺省 true，只有显式 false 回到旧形态（可选 run_in_background）。 */
+    alwaysBackground?: boolean;
     backgroundBashMaxMs?: number;
     maxTurns?: number;
     outputRootDir?: string;

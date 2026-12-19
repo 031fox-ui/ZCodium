@@ -24,6 +24,11 @@ export const AgentInputSchema = z.object({
     .describe("The type of specialized agent to use for this task"),
   // subagent 模型由 Settings / Markdown profile 统一决定；若把调用级
   // model 暴露给父模型，历史 tool call 会持续生成旧 override 并覆盖当前配置。
+});
+
+// Agent 总在后台运行时（开关打开，缺省）的输入，没有 run_in_background。
+// 不能改成 strict：模型和插件指令仍会传这个字段，非 strict 的解析把它丢掉，不报参数错误。
+export const AgentInputWithBackgroundSchema = AgentInputSchema.extend({
   run_in_background: z
     .boolean()
     .optional()
@@ -32,9 +37,10 @@ export const AgentInputSchema = z.object({
     ),
 });
 
-export type AgentInput = z.infer<typeof AgentInputSchema>;
+export type AgentInput = z.infer<typeof AgentInputWithBackgroundSchema>;
 
 export const AgentInputJsonSchema = toToolJsonSchema(AgentInputSchema);
+export const AgentInputWithBackgroundJsonSchema = toToolJsonSchema(AgentInputWithBackgroundSchema);
 
 export interface AgentTextContentBlock {
   type: "text";

@@ -341,7 +341,7 @@ describe("tool contract declarations", () => {
     expect(byName.get("Agent")?.outputSchema).toBeDefined();
     expect(byName.get("Agent")?.inputSchema).not.toHaveProperty("properties.subagent_type.enum");
     expect(byName.get("Agent")?.inputSchema).not.toHaveProperty("properties.model");
-    expect(byName.get("Agent")?.inputSchema).toHaveProperty("properties.run_in_background.type");
+    expect(byName.get("Agent")?.inputSchema).not.toHaveProperty("properties.run_in_background");
     expect(byName.get("Agent")?.permission?.sideEffectScope).toBe("session");
 
     const agentDescription = byName.get("Agent")?.description ?? "";
@@ -954,7 +954,7 @@ describe("tool contract declarations", () => {
     expect(agentRegistry.get("Agent")?.timeout).toEqual({ kind: "none" });
     expect(agentRegistry.get("Task")?.timeout).toEqual({ kind: "none" });
     expect(agentRegistry.get("Agent")?.metadata.description).toContain(
-      "`run_in_background: true` runs the agent asynchronously",
+      "- Subagents run in the background; you'll be notified when one completes.",
     );
     expect(agentRegistry.get("Agent")?.metadata.description).not.toContain("currently runs inline");
   });
@@ -1102,7 +1102,7 @@ describe("tool contract declarations", () => {
 
   it("keeps the supported Agent and Bash provider-visible input schema descriptions", () => {
     const registry = createToolRegistry();
-    registerBuiltInTools(registry, { includeAgent: true });
+    registerBuiltInTools(registry, { includeAgent: true, agentAlwaysBackground: false });
 
     const byName = new Map(registry.toContracts().map((contract) => [contract.name, contract]));
     const agentInput = byName.get("Agent")?.inputSchema as any;

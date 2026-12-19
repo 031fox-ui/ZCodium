@@ -84,6 +84,17 @@ export function resolveRuntimeDynamicWorkflowToolsIncluded(runtime: {
   return runtime.config.dynamicWorkflowEnabled !== false && runtime.dynamicWorkflowToolsActivated;
 }
 
+/**
+ * Agent 是否总在后台运行（07-subagent.md「ZCode 当前实现」）。缺席即开启，只有显式 false 回到旧形态。
+ * 与上面的灰度门同理收在这里：两个注册入口必须用同一规则，否则分支刷新会把 Agent 换成另一种形态。
+ */
+export function resolveRuntimeAgentAlwaysBackground(config: AgentRuntimeConfig): boolean {
+  // workflow 子会话（/expert 节点）展开父配置，继承了缺省开启；它只读一次回合的回复，
+  // 后台子代理之后的完成通知没有读取方，结果会丢。与结构性禁用同理按 taskType 定，不看开关。
+  if (config.taskType === "workflow_child") return false;
+  return config.subagents?.alwaysBackground !== false;
+}
+
 export function resolveBuiltInToolAllowlist(
   config: AgentRuntimeConfig,
 ): readonly string[] | undefined {

@@ -664,6 +664,7 @@ export function SettingsPage({
   }, [sharedSettings?.recentProjects, workspaceTabs]);
   const memoryEnabled = sharedSettings?.memoryEnabled === true;
   const nativeSearchEnhancementsEnabled = sharedSettings?.nativeSearchEnhancementsEnabled !== false;
+  const agentAlwaysBackgroundEnabled = sharedSettings?.agentAlwaysBackgroundEnabled !== false;
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
@@ -692,8 +693,8 @@ export function SettingsPage({
   const [manualUpdateInstall, setManualUpdateInstall] = useState(false);
   const [messageStreamShowReasoning, setMessageStreamShowReasoning] = useState(true);
   const [messageStreamShowTodos, setMessageStreamShowTodos] = useState(false);
-  const [toolGroupingExploreEnabled, setToolGroupingExploreEnabled] = useState(true);
-  const [toolGroupingTerminalEnabled, setToolGroupingTerminalEnabled] = useState(true);
+  const [toolGroupingExploreEnabled, setToolGroupingExploreEnabled] = useState(false);
+  const [toolGroupingTerminalEnabled, setToolGroupingTerminalEnabled] = useState(false);
   const [toolGroupingChangesEnabled, setToolGroupingChangesEnabled] = useState(false);
   const [zcodeInteractionBehavior, setZCodeInteractionBehavior] =
     useState<ZCodeInteractionBehavior>("queue");
@@ -776,8 +777,8 @@ export function SettingsPage({
         setAutoDownloadAndInstallUpdates(settings.autoDownloadAndInstallUpdates ?? false);
         setMessageStreamShowReasoning(settings.messageStreamShowReasoning ?? true);
         setMessageStreamShowTodos(settings.messageStreamShowTodos ?? false);
-        setToolGroupingExploreEnabled(settings.toolGroupingExploreEnabled ?? true);
-        setToolGroupingTerminalEnabled(settings.toolGroupingTerminalEnabled ?? true);
+        setToolGroupingExploreEnabled(settings.toolGroupingExploreEnabled ?? false);
+        setToolGroupingTerminalEnabled(settings.toolGroupingTerminalEnabled ?? false);
         setToolGroupingChangesEnabled(settings.toolGroupingChangesEnabled ?? false);
         setZCodeInteractionBehavior(settings.zcodeInteractionBehavior ?? "queue");
       })
@@ -830,8 +831,8 @@ export function SettingsPage({
     }
     setMessageStreamShowReasoning(sharedSettings.messageStreamShowReasoning ?? true);
     setMessageStreamShowTodos(sharedSettings.messageStreamShowTodos ?? false);
-    setToolGroupingExploreEnabled(sharedSettings.toolGroupingExploreEnabled ?? true);
-    setToolGroupingTerminalEnabled(sharedSettings.toolGroupingTerminalEnabled ?? true);
+    setToolGroupingExploreEnabled(sharedSettings.toolGroupingExploreEnabled ?? false);
+    setToolGroupingTerminalEnabled(sharedSettings.toolGroupingTerminalEnabled ?? false);
     setToolGroupingChangesEnabled(sharedSettings.toolGroupingChangesEnabled ?? false);
     setZCodeInteractionBehavior(sharedSettings.zcodeInteractionBehavior ?? "queue");
     setReceivePreviewUpdates(sharedSettings.receivePreviewUpdates ?? false);
@@ -862,6 +863,12 @@ export function SettingsPage({
   const handleNativeSearchEnhancementsEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ nativeSearchEnhancementsEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleAgentAlwaysBackgroundEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ agentAlwaysBackgroundEnabled: enabled });
     },
     [updateSharedSettings],
   );
@@ -1400,9 +1407,6 @@ export function SettingsPage({
                             setNotificationSoundEnabled={(enabled) =>
                               setNotificationSoundEnabled(enabled)
                             }
-                            toolGroupingExploreEnabled={toolGroupingExploreEnabled}
-                            toolGroupingTerminalEnabled={toolGroupingTerminalEnabled}
-                            toolGroupingChangesEnabled={toolGroupingChangesEnabled}
                             onDataBaseDirChange={handleDataBaseDirChange}
                             onSelectDataBaseDir={selectDirectory}
                             onOpenDataRootImport={() => openDataRootImport()}
@@ -1422,15 +1426,6 @@ export function SettingsPage({
                             onReceivePreviewUpdatesChange={handleReceivePreviewUpdatesChange}
                             onAutoDownloadAndInstallUpdatesChange={
                               handleAutoDownloadAndInstallUpdatesChange
-                            }
-                            onToolGroupingExploreEnabledChange={
-                              handleToolGroupingExploreEnabledChange
-                            }
-                            onToolGroupingTerminalEnabledChange={
-                              handleToolGroupingTerminalEnabledChange
-                            }
-                            onToolGroupingChangesEnabledChange={
-                              handleToolGroupingChangesEnabledChange
                             }
                             onOpenOnboardingDialog={() => requestOnboardingDialog()}
                           />
@@ -1485,6 +1480,22 @@ export function SettingsPage({
                             }
                             messageStreamShowTodos={messageStreamShowTodos}
                             onMessageStreamShowTodosChange={handleMessageStreamShowTodosChange}
+                            agentAlwaysBackgroundEnabled={agentAlwaysBackgroundEnabled}
+                            onAgentAlwaysBackgroundEnabledChange={
+                              handleAgentAlwaysBackgroundEnabledChange
+                            }
+                            toolGroupingExploreEnabled={toolGroupingExploreEnabled}
+                            toolGroupingTerminalEnabled={toolGroupingTerminalEnabled}
+                            toolGroupingChangesEnabled={toolGroupingChangesEnabled}
+                            onToolGroupingExploreEnabledChange={
+                              handleToolGroupingExploreEnabledChange
+                            }
+                            onToolGroupingTerminalEnabledChange={
+                              handleToolGroupingTerminalEnabledChange
+                            }
+                            onToolGroupingChangesEnabledChange={
+                              handleToolGroupingChangesEnabledChange
+                            }
                           />
                         ) : activeSection === "personalization" ? (
                           <ServiceProvider services={localHostServices}>

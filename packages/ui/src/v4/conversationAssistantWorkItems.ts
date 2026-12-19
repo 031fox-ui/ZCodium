@@ -53,9 +53,9 @@ export type ConversationAssistantWorkRenderItem =
       subagentRow: SubagentRow;
     };
 
-export const ENABLE_EXPLORE_TOOL_CALL_GROUPING = true;
+export const ENABLE_EXPLORE_TOOL_CALL_GROUPING = false;
 export { ENABLE_CUA_TOOL_CALL_GROUPING } from "@/v4/conversationCuaGroups.js";
-export const ENABLE_TERMINAL_TOOL_CALL_GROUPING = true;
+export const ENABLE_TERMINAL_TOOL_CALL_GROUPING = false;
 export const ENABLE_CHANGES_TOOL_CALL_GROUPING = false;
 
 export interface ConversationAssistantWorkRenderOptions {

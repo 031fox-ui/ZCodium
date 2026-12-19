@@ -35,6 +35,8 @@ export interface SubagentRunOptions {
 
 export interface SubagentLaunchRequest extends SubagentRunRequest {
   runInBackground?: boolean;
+  /** Agent 总在后台运行（开关打开）时由 handler 传入；runner 据此直接后台启动。 */
+  alwaysBackground?: boolean;
 }
 
 export type SubagentLaunchOptions = SubagentRunOptions;
