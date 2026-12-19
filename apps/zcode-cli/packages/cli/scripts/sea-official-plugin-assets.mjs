@@ -128,7 +128,7 @@ export const officialSeaPlugins = [
     ],
     rootPath: join("packages", "presentations-plugin"),
     // 修复原因：SEA manifest 必须与 package、plugin manifest 和官方 definition 同步，避免发布产物嵌入旧版本。
-    version: "0.2.4",
+    version: "0.2.5",
   },
   {
     marketplace: "zcode-plugins-official",

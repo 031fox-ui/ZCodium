@@ -261,7 +261,7 @@ export const OFFICIAL_PLUGIN_DEFINITIONS: readonly OfficialPluginDefinition[] = 
       //   （不整包同步官方 0.2.10 的 office invocation 重构，仅采纳 visual-judge 移除这一审计改进。）
       ["documents", "docx", "Documents", "Word文档", "0.2.2"],
       ["pdf", "pdf", "PDF", "PDF", "0.2.4"],
-      ["presentations", "pptx", "Presentations", "演示文档", "0.2.4"],
+      ["presentations", "pptx", "Presentations", "演示文档", "0.2.5"],
       ["spreadsheets", "xlsx", "Spreadsheets", "电子表格", "0.2.3"],
     ] as const
   ).map(
