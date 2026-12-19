@@ -7,7 +7,8 @@ interface UsePluginUninstallInput {
   pluginService: IPluginManagementService;
   installedPlugins: ZCodeInstalledPluginSummary[];
   plugins: ZCodePluginInfo[];
-  operationId: string | null;
+  /** 旧版单一操作 id，仅保留给尚未迁移到 activeOperations 的调用方回退。 */
+  operationId?: string | null;
   activeOperations?: ReadonlyArray<{ id: string }>;
   // 卸载会让插件提供的技能/命令失效，调用方传入统一的「能力变更后刷新」收尾逻辑。
   onAfterUninstall: () => Promise<void>;

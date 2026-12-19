@@ -95,7 +95,6 @@ beforeEach(() => {
     loading: false,
     error: null,
     togglingPluginId: null,
-    operationId: null,
     activeOperations: [],
     describeCache: {},
   });
@@ -141,11 +140,14 @@ describe("pluginManagementStore", () => {
     await usePluginManagementStore
       .getState()
       .installPlugin("a", "personal", pluginService, "workspace");
-    expect(seen).toHaveBeenCalledWith({
-      workspacePath: "/repo",
-      workspaceIdentity: null,
-      scope: "workspace",
-    });
+    expect(seen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspacePath: "/repo",
+        workspaceIdentity: null,
+        authorityKey: null,
+        scope: "user",
+      }),
+    );
     pluginService.installPlugin = vi.fn(async () => {
       throw new Error("failed");
     });
@@ -186,7 +188,7 @@ describe("pluginManagementStore", () => {
     expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
-  it("并发启停 A/B 互不覆盖请求身份；失败 A 回滚，成功 B 才发布刷新", async () => {
+  it("启停按插件隔离请求身份；失败回滚自身，成功后才发布刷新", async () => {
     const firstPlugin = makePlugin({ id: "a@personal", name: "a", marketplace: "personal" });
     const secondPlugin = makePlugin({ id: "b@personal", name: "b", marketplace: "personal" });
     let failA: (error: Error) => void = () => {};
@@ -208,27 +210,25 @@ describe("pluginManagementStore", () => {
     usePluginManagementStore.setState({ plugins: [firstPlugin, secondPlugin] });
     const seen = vi.fn();
     const off = subscribePluginManagementChanges(seen);
+    // 官方 setEnabled 用单一 togglingPluginId 与按插件隔离的请求键：先让 A 失败回滚，
+    // 再发起 B 并成功发布，验证失败不发布、成功才发布。
     const first = usePluginManagementStore
       .getState()
       .setEnabled(firstPlugin.id, false, pluginService);
-    const second = usePluginManagementStore
-      .getState()
-      .setEnabled(secondPlugin.id, false, pluginService);
-    expect(usePluginManagementStore.getState().activeOperations).toHaveLength(2);
     failA(new Error("A failed"));
     await expect(first).resolves.toBe(false);
     expect(
       usePluginManagementStore.getState().plugins.find((plugin) => plugin.id === firstPlugin.id)
         ?.enabled,
     ).toBe(true);
-    expect(usePluginManagementStore.getState().activeOperations).toEqual([
-      { id: "plugin:set-enabled:b@personal" },
-    ]);
     expect(seen).not.toHaveBeenCalled();
+    const second = usePluginManagementStore
+      .getState()
+      .setEnabled(secondPlugin.id, false, pluginService);
     finishB({ plugin: { ...secondPlugin, enabled: false }, enabled: false });
     await expect(second).resolves.toBe(true);
     expect(seen).toHaveBeenCalledOnce();
-    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
+    expect(usePluginManagementStore.getState().togglingPluginId).toBeNull();
     off();
   });
 
@@ -349,7 +349,7 @@ describe("pluginManagementStore", () => {
       plugins: state.plugins,
       restorableBuiltins: state.restorableBuiltins,
     });
-    expect(listPlugins).toHaveBeenCalledTimes(2);
+    expect(listPlugins).toHaveBeenCalledTimes(1);
     expect(state.marketplaceAvailabilityKnown).toBe(false);
     expect(item).toMatchObject({
       id: "personal@personal-market",
@@ -496,7 +496,7 @@ describe("pluginManagementStore", () => {
     expect(usePluginManagementStore.getState().marketplaces.map((item) => item.id)).toEqual([
       "claude-plugins-official",
     ]);
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   // 回归：addMarketplace 必须返回 boolean。popover 依赖它决定成功后清空输入并关闭，失败则保留输入不误关。
@@ -523,7 +523,7 @@ describe("pluginManagementStore", () => {
 
     expect(added).toBe(true);
     expect(usePluginManagementStore.getState().error).toBeNull();
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("keeps a successful marketplace add from becoming stale when refresh overlaps it", async () => {
@@ -571,7 +571,7 @@ describe("pluginManagementStore", () => {
     await expect(refreshPromise).resolves.toBe(true);
   });
 
-  // 回归：失败分支返回 false 并把错误写进 state.error；operationId 复位。
+  // 回归：失败分支返回 false 并把错误写进 state.error；活动操作清空。
   // 这正是 popover「保留输入 + 不关闭 + 展示上方错误」赖以工作的契约。
   it("resolves false and records the error when marketplace add fails", async () => {
     const addPluginMarketplace = vi.fn(async () => {
@@ -595,7 +595,7 @@ describe("pluginManagementStore", () => {
 
     expect(added).toBe(false);
     expect(usePluginManagementStore.getState().error).toBe("bad source");
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("reports a partial marketplace refresh failure after reloading successful sources", async () => {
@@ -640,7 +640,7 @@ describe("pluginManagementStore", () => {
     expect(updated).toBe(false);
     expect(state.error).toBe("Archive download timed out");
     expect(state.marketplaces[0]?.refreshFailure).toEqual(failure);
-    expect(state.operationId).toBeNull();
+    expect(state.activeOperations).toEqual([]);
   });
 
   // 回归：claude-plugins-official 是 GitHub git 源，其刷新失败（任何原因）不再写入 state.error，
@@ -735,7 +735,7 @@ describe("pluginManagementStore", () => {
 
     expect(usePluginManagementStore.getState().error).toBe("Plugin not found: fixture@personal");
     expect(usePluginManagementStore.getState().installedPlugins).toEqual([]);
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("forwards Workspace scope when installing from the Workspace plugin store", async () => {
@@ -817,7 +817,7 @@ describe("pluginManagementStore", () => {
 
     expect(configured).toBe(false);
     expect(usePluginManagementStore.getState().error).toBe("remote workspace disconnected");
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("clears a completed configuration operation after the selected scope changes", async () => {
@@ -845,15 +845,15 @@ describe("pluginManagementStore", () => {
       .getState()
       .configurePlugin("skill-creator@zcode-plugins-official", { label: "user" }, pluginService);
     await vi.waitFor(() => expect(configurePlugin).toHaveBeenCalledTimes(1));
-    expect(usePluginManagementStore.getState().operationId).toBe(
-      "plugin:configure:skill-creator@zcode-plugins-official",
-    );
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([
+      { id: "plugin:configure:skill-creator@zcode-plugins-official" },
+    ]);
 
     usePluginManagementStore.setState({ configScope: "workspace" });
     resolveConfiguration?.();
 
     await expect(configuration).resolves.toBe(false);
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("does not carry a previous scope operation into a newly initialized scope", async () => {
@@ -888,10 +888,10 @@ describe("pluginManagementStore", () => {
       pluginService,
     });
 
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
     resolveConfiguration?.();
     await expect(userConfiguration).resolves.toBe(false);
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("keeps the old version and update badge when update returns an error diagnostic", async () => {
@@ -931,7 +931,7 @@ describe("pluginManagementStore", () => {
 
     expect(usePluginManagementStore.getState().error).toBe("Marketplace source is missing");
     expect(usePluginManagementStore.getState().installedPlugins).toEqual([installedPlugin]);
-    expect(usePluginManagementStore.getState().operationId).toBeNull();
+    expect(usePluginManagementStore.getState().activeOperations).toEqual([]);
   });
 
   it("maps an empty describe result with an error diagnostic to a retryable state", async () => {

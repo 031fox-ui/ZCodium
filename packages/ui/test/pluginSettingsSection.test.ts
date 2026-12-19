@@ -166,12 +166,12 @@ describe("Plugin settings section", () => {
     expect(source).toContain(
       'type PluginTabTarget = "plugins" | "mcps" | "skills" | "commands"',
     );
-    expect(source).toContain("const selectedScopeKey = pickedScopeKey;");
+    expect(source).toContain("useSettingsScope(");
     expect(source).toContain("configScope");
-    expect(source).toContain('if (selectedScope.kind !== "user") return');
+    expect(source).toContain("if (!marketplaceAvailable) return");
     expect(source).toContain('onOpenPluginStore("user", intent)');
     expect(source).toContain(
-      'onAdd={selectedScope.kind === "user" ? openPluginStoreForSelectedScope : undefined}',
+      'onAdd={marketplaceAvailable ? openPluginStoreForSelectedScope : undefined}',
     );
     expect(source).toContain(
       "onOpenPluginStore={openPluginStoreForSelectedScope}",
@@ -410,7 +410,7 @@ describe("Plugin settings section", () => {
       "tab.workspaceIdentity || tab.remoteTarget || tab.remoteSessionId",
     );
     expect(scopeMenuSource).toContain("workspace.remote ? Cloud : Folder");
-    expect(sectionSource).toContain("useConfigWorkspaceCatalog()");
+    expect(sectionSource).toContain("useSettingsScope(");
     expect(sectionSource).toContain("mcpEditorWorkspaceMissing");
     expect(sectionSource).toContain("commandEditorWorkspaceMissing");
     expect(sectionSource).toContain("setMcpEditorOpen(false)");

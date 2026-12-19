@@ -1,3 +1,4 @@
+import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import type {
   ZCodeAvailablePluginSummary,
@@ -13,8 +14,11 @@ import type { IPluginManagementService } from "@zcode/services";
 import { logger } from "@/logger.js";
 import {
   beginPluginOperation,
+  isPluginManagementChangeRelevant,
   loadInto,
+  notifyPluginManagementChange,
   runWorkspaceOperation,
+  subscribePluginManagementChanges,
 } from "@/store/pluginManagementStoreLoading.js";
 import { setPluginEnabledOptimistically } from "@/store/pluginManagementStoreEnabled.js";
 
@@ -31,6 +35,8 @@ export interface PluginDescribeEntry {
 export interface PluginManagementState {
   workspacePath: string | null;
   workspaceIdentity: string | null;
+  /** Source 缓存权威：同一 home 路径下不同 Source 的投影不能互相复用。 */
+  authorityKey: string | null;
   configScope: ZCodePluginScope | null;
   plugins: ZCodePluginInfo[];
   marketplaces: ZCodePluginMarketplaceSummary[];
@@ -50,7 +56,6 @@ export interface PluginManagementState {
    */
   lastFailedPluginId: string | null;
   togglingPluginId: string | null;
-  operationId: string | null;
   activeOperations: ReadonlyArray<{ id: string }>;
   operationVersion: number;
   describeCache: Record<string, PluginDescribeEntry>;
@@ -62,7 +67,10 @@ export interface PluginManagementState {
     configScope?: ZCodePluginScope;
     pluginService: IPluginManagementService;
   }) => Promise<void>;
-  refresh: (pluginService: IPluginManagementService) => Promise<void>;
+  refresh: (
+    pluginService?: IPluginManagementService,
+    options?: { background?: boolean },
+  ) => Promise<void>;
   addMarketplace: (
     source: string,
     pluginService: IPluginManagementService,
@@ -80,7 +88,7 @@ export interface PluginManagementState {
     marketplace: string,
     pluginService: IPluginManagementService,
     scope?: ZCodePluginScope,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   uninstallPlugin: (
     pluginId: string,
     pluginService: IPluginManagementService,
@@ -89,11 +97,11 @@ export interface PluginManagementState {
   updatePlugin: (
     pluginId: string,
     pluginService: IPluginManagementService,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   restoreBuiltin: (
     pluginId: string,
     pluginService: IPluginManagementService,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   configurePlugin: (
     pluginId: string,
     options: Record<string, string | number | boolean>,
@@ -116,6 +124,14 @@ export interface PluginManagementState {
     pluginService: IPluginManagementService,
     scope?: ZCodePluginScope,
   ) => Promise<boolean>;
+  /**
+   * 信任项目 `plugins.dirs` 声明的目录插件（docs/plugins/workspace-plugin-dir-trust.md）。
+   * 写入目标 Host 的用户域记录后重新拉取列表；声明在审核后又变了时返回 declaration_changed。
+   */
+  trustWorkspacePlugin: (
+    pluginId: string,
+    pluginService: IPluginManagementService,
+  ) => Promise<"accepted" | "declaration_changed" | "failed">;
   // 按需拉取插件组件清单（名称+描述）；force 跳过缓存重试。
   describePlugin: (
     pluginId: string,
@@ -139,10 +155,12 @@ function throwForErrorDiagnostic(diagnostics: ZCodePluginDiagnostic[]): void {
   }
 }
 
-export const usePluginManagementStore = create<PluginManagementState>(
-  (set, get) => ({
+export const createPluginManagementStore = (initialService?: IPluginManagementService) => {
+  let lastService = initialService;
+  return create<PluginManagementState>((set, get) => ({
     workspacePath: null,
     workspaceIdentity: null,
+    authorityKey: null,
     configScope: null,
     plugins: [],
     marketplaces: [],
@@ -155,7 +173,6 @@ export const usePluginManagementStore = create<PluginManagementState>(
     error: null,
     lastFailedPluginId: null,
     togglingPluginId: null,
-    operationId: null,
     activeOperations: [],
     operationVersion: 0,
     describeCache: {},
@@ -163,24 +180,30 @@ export const usePluginManagementStore = create<PluginManagementState>(
     async initialize({
       workspacePath,
       workspaceIdentity,
+      authorityKey,
       configScope,
       pluginService,
     }) {
+      lastService = pluginService;
       const normalizedIdentity = workspaceIdentity?.trim() || null;
+      const normalizedAuthorityKey = authorityKey?.trim() || null;
       const normalizedConfigScope = configScope ?? null;
       const current = get();
       const contextChanged =
         current.workspacePath !== workspacePath ||
         current.workspaceIdentity !== normalizedIdentity ||
+        current.authorityKey !== normalizedAuthorityKey ||
         current.configScope !== normalizedConfigScope;
       const hasCache =
         current.plugins.length > 0 &&
         current.workspacePath === workspacePath &&
         current.workspaceIdentity === normalizedIdentity &&
+        current.authorityKey === normalizedAuthorityKey &&
         current.configScope === normalizedConfigScope;
       set({
         workspacePath,
         workspaceIdentity: normalizedIdentity,
+        authorityKey: normalizedAuthorityKey,
         configScope: normalizedConfigScope,
         // 有缓存时后台刷新、保留列表, 避免切换 workspace 时闪烁; 无缓存才显示阻塞 loading。
         loading: !hasCache,
@@ -190,32 +213,55 @@ export const usePluginManagementStore = create<PluginManagementState>(
         error: null,
         lastFailedPluginId: null,
         // 配置保存后的 overview 刷新可能还没结束，用户已切到另一层配置视图；
-        // 旧层的 operationId 不能继续把新层的输入控件置灰。旧操作结束时由版本号防止
+        // 旧层的 activeOperations 不能继续把新层的输入控件置灰。旧操作结束时由独立条目防止
         // 它误清理新层后来启动的同名操作。
+        // 先清空旧目标的投影，避免新项目加载期间仍能操作旧项目卡片或复用 describe 缓存。
         ...(contextChanged
-          ? { operationId: null, activeOperations: [], togglingPluginId: null }
+          ? {
+              activeOperations: [],
+              operationVersion: current.operationVersion + 1,
+              togglingPluginId: null,
+              plugins: [],
+              marketplaces: [],
+              availablePlugins: [],
+              installedPlugins: [],
+              restorableBuiltins: [],
+              diagnostics: [],
+              describeCache: {},
+            }
           : {}),
       });
       await loadInto(set, get, {
         workspacePath,
         workspaceIdentity: normalizedIdentity,
+        authorityKey: normalizedAuthorityKey,
         configScope: normalizedConfigScope,
         pluginService,
       });
     },
 
-    async refresh(pluginService) {
-      const { workspacePath, workspaceIdentity, configScope } = get();
-      if (!workspacePath) {
-        return;
-      }
-      set({ error: null, lastFailedPluginId: null });
+    async refresh(pluginService = lastService, options = {}) {
+      const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
+      if (!workspacePath || !pluginService) return;
+      lastService = pluginService;
+      if (!options.background) set({ error: null, lastFailedPluginId: null });
       await loadInto(set, get, {
         workspacePath,
         workspaceIdentity,
+        authorityKey,
         configScope,
         pluginService,
+        fresh: !options.background,
+        background: options.background,
       });
+      if (!options.background)
+        notifyPluginManagementChange({
+          owner: get,
+          workspacePath,
+          workspaceIdentity,
+          authorityKey,
+          scope: "user",
+        });
     },
 
     async addMarketplace(source, pluginService) {
@@ -284,13 +330,8 @@ export const usePluginManagementStore = create<PluginManagementState>(
       );
     },
 
-    async installPlugin(
-      pluginName,
-      marketplace,
-      pluginService,
-      scope = "user",
-    ) {
-      await runWorkspaceOperation(
+    async installPlugin(pluginName, marketplace, pluginService, scope = "user") {
+      return runWorkspaceOperation(
         set,
         get,
         pluginService,
@@ -307,7 +348,6 @@ export const usePluginManagementStore = create<PluginManagementState>(
           // 也没有错误和重试入口；这里将 error diagnostic 收敛到既有 operation 错误态。
           throwForErrorDiagnostic(result.diagnostics);
         },
-        scope,
       );
     },
 
@@ -328,16 +368,13 @@ export const usePluginManagementStore = create<PluginManagementState>(
     },
 
     async updatePlugin(pluginId, pluginService) {
-      await runWorkspaceOperation(
+      return runWorkspaceOperation(
         set,
         get,
         pluginService,
         `plugin:update:${pluginId}`,
         async (workspace) => {
-          const result = await pluginService.updatePlugin({
-            ...workspace,
-            pluginId,
-          });
+          const result = await pluginService.updatePlugin({ ...workspace, pluginId });
           // update 与 install 共享同一诊断式失败契约。抛入 runWorkspaceOperation 后不会
           // 覆盖当前 overview，因此旧版本和 update badge 会一直保留到用户重试成功。
           throwForErrorDiagnostic(result.diagnostics);
@@ -346,13 +383,14 @@ export const usePluginManagementStore = create<PluginManagementState>(
     },
 
     async restoreBuiltin(pluginId, pluginService) {
-      await runWorkspaceOperation(
+      return runWorkspaceOperation(
         set,
         get,
         pluginService,
         `plugin:restore:${pluginId}`,
         async (workspace) => {
-          await pluginService.restoreBuiltinPlugin({ ...workspace, pluginId });
+          const result = await pluginService.restoreBuiltinPlugin({ ...workspace, pluginId });
+          throwForErrorDiagnostic(result.diagnostics);
         },
       );
     },
@@ -402,24 +440,20 @@ export const usePluginManagementStore = create<PluginManagementState>(
     async validateSource(source, pluginService) {
       const { workspacePath, workspaceIdentity } = get();
       if (!workspacePath) return;
-      const finish = beginPluginOperation(
-        set,
-        get,
-        `marketplace:validate:${source}`,
-      );
+      const finish = beginPluginOperation(set, get, `marketplace:validate:${source}`);
+      const version = get().operationVersion;
       try {
         const result = await pluginService.validatePlugin({
           workspacePath,
           ...(workspaceIdentity ? { workspaceIdentity } : {}),
           source,
         });
-        set({ diagnostics: result.diagnostics });
+        if (get().operationVersion === version) set({ diagnostics: result.diagnostics });
       } catch (error) {
-        logger.error("[plugins] validate source failed", {
-          source,
-          error: toMessage(error),
-        });
-        set({ error: toMessage(error), lastFailedPluginId: null });
+        logger.error("[plugins] validate source failed", { source, error: toMessage(error) });
+        if (get().operationVersion === version) {
+          set({ error: toMessage(error), lastFailedPluginId: null });
+        }
       } finally {
         finish();
       }
@@ -436,6 +470,58 @@ export const usePluginManagementStore = create<PluginManagementState>(
       );
     },
 
+    async trustWorkspacePlugin(pluginId, pluginService) {
+      const { workspacePath, workspaceIdentity, authorityKey, configScope } = get();
+      const trust = get().plugins.find((plugin) => plugin.id === pluginId)?.workspaceTrust;
+      if (!workspacePath || !trust) return "failed";
+      set({ togglingPluginId: pluginId, error: null, lastFailedPluginId: null });
+      try {
+        const result = await pluginService.setWorkspacePluginTrust({
+          workspacePath,
+          ...(workspaceIdentity ? { workspaceIdentity } : {}),
+          pluginRoot: trust.pluginRoot,
+          declarationDigest: trust.declarationDigest,
+          trusted: true,
+        });
+        logger.info("[plugins] workspace plugin trust", {
+          pluginId,
+          accepted: result.accepted,
+          reasonCode: result.reasonCode,
+        });
+        // 无论成败都重新拉取：声明变了时要展示新的待信任摘要，成功时展示已信任状态。
+        await loadInto(set, get, {
+          workspacePath,
+          workspaceIdentity,
+          authorityKey,
+          configScope,
+          pluginService,
+          fresh: true,
+        });
+        if (!result.accepted) {
+          return result.reasonCode === "workspace_plugin_declaration_changed"
+            ? "declaration_changed"
+            : "failed";
+        }
+        notifyPluginManagementChange({
+          owner: get,
+          workspacePath,
+          workspaceIdentity,
+          authorityKey,
+          scope: "workspace",
+        });
+        return "accepted";
+      } catch (error) {
+        logger.error("[plugins] workspace plugin trust failed", {
+          pluginId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+        set({ lastFailedPluginId: pluginId });
+        return "failed";
+      } finally {
+        if (get().togglingPluginId === pluginId) set({ togglingPluginId: null });
+      }
+    },
+
     async describePlugin(
       pluginId,
       pluginName,
@@ -448,12 +534,8 @@ export const usePluginManagementStore = create<PluginManagementState>(
       const cached = describeCache[pluginId];
       // 已加载或正在加载时命中缓存，不重复请求；force 时强制重试。
       if (!force && cached && cached.status !== "error") return;
-      set({
-        describeCache: {
-          ...get().describeCache,
-          [pluginId]: { status: "loading" },
-        },
-      });
+      const request: PluginDescribeEntry = { status: "loading" };
+      set({ describeCache: { ...get().describeCache, [pluginId]: request } });
       try {
         const data = await pluginService.describePlugin({
           workspacePath,
@@ -461,6 +543,8 @@ export const usePluginManagementStore = create<PluginManagementState>(
           marketplace,
           pluginName,
         });
+        // 旧项目或已被重试替代的 describe 响应不能回填当前详情缓存。
+        if (get().describeCache[pluginId] !== request) return;
         const blockingDiagnostic = data.diagnostics?.find(
           (diagnostic) => diagnostic.severity === "error",
         );
@@ -486,6 +570,7 @@ export const usePluginManagementStore = create<PluginManagementState>(
           },
         });
       } catch (error) {
+        if (get().describeCache[pluginId] !== request) return;
         logger.error("[plugins] describe failed", {
           pluginId,
           marketplace,
@@ -499,5 +584,28 @@ export const usePluginManagementStore = create<PluginManagementState>(
         });
       }
     },
-  }),
-);
+  }));
+};
+
+export const usePluginManagementStore = createPluginManagementStore();
+
+// 全局设置消费者与市场投影使用相同的失效通道，避免只更新其中一类视图。
+function subscribeStore(store: ReturnType<typeof createPluginManagementStore>) {
+  return subscribePluginManagementChanges((change) => {
+    if (
+      change.owner !== store.getState &&
+      isPluginManagementChangeRelevant(store.getState(), change)
+    ) {
+      return store.getState().refresh(undefined, { background: true });
+    }
+  });
+}
+subscribeStore(usePluginManagementStore);
+
+/** 每个市场/管理视图持有独立查询投影，写入仍由同一个 CLI 插件服务负责。 */
+export function useScopedPluginManagementStore(pluginService: IPluginManagementService) {
+  // 服务切换后不能复用旧主机的目录和在途写入状态。
+  const store = useMemo(() => createPluginManagementStore(pluginService), [pluginService]);
+  useEffect(() => subscribeStore(store), [store]);
+  return store;
+}
