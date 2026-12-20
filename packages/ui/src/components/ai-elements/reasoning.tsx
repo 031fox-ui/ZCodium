@@ -436,7 +436,7 @@ export const ReasoningTrigger = memo(
             {streamingSummary ? (
               <span
                 ref={streamingSummaryRef}
-                className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-foreground-subtle"
+                className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-foreground-subtlest"
                 data-reasoning-streaming-mask={isStreamingSummaryOverflowing ? "both" : "none"}
                 data-reasoning-streaming-line="true"
                 data-reasoning-streaming-roll="true"

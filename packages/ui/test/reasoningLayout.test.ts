@@ -193,7 +193,7 @@ describe("Reasoning layout", () => {
     expect(html).toContain('data-reasoning-streaming-text="true"');
     expect(html).toContain('data-reasoning-streaming-roll="true"');
     expect(html).toMatch(
-      /class="[^"]*\btext-foreground-subtle\b[^>]*data-reasoning-streaming-mask=/,
+      /class="[^"]*\btext-foreground-subtlest\b[^>]*data-reasoning-streaming-mask=/,
     );
     // 与官方 4.2 一致：思考标签与流式内容之间不再有「·」分隔。
     const labelHtml = html.slice(
