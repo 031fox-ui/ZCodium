@@ -19,6 +19,7 @@ import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
   createApproximateTokenCounter,
+  estimateApproximateTokenCount,
   type ApproximateTokenCounter,
 } from "@/lib/tokenNumberFormat.js";
 import { QueuedSummaryContent } from "@/ToolCallBlocks/QueuedSummaryContent.js";
@@ -66,6 +67,11 @@ export type ReasoningProps = ComponentProps<typeof Collapsible> & {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   duration?: number;
+  /**
+   * 流式块的权威起点（行创建时间）。组件卸载后重新挂载（切会话、虚拟列表回收）时，
+   * 从这里续算而不是从 0 重新计时。
+   */
+  startedAt?: number;
 };
 
 const MS_IN_S = 1000;
@@ -105,6 +111,7 @@ export const Reasoning = memo(
     defaultOpen = false,
     onOpenChange,
     duration: durationProp,
+    startedAt,
     children,
     ...props
   }: ReasoningProps) => {
@@ -145,7 +152,8 @@ export const Reasoning = memo(
       }
 
       if (startTimeRef.current === null) {
-        startTimeRef.current = Date.now();
+        // 行创建时间是权威起点：重新挂载后仍从真实开始时刻续算，不从 0 重来。
+        startTimeRef.current = startedAt ?? Date.now();
       }
 
       // 头部标签在流式期间实时显示“正在思考 N秒”，收起态也要每秒刷新耗时；
@@ -160,7 +168,7 @@ export const Reasoning = memo(
       updateDuration();
       const durationTimer = window.setInterval(updateDuration, MS_IN_S);
       return () => window.clearInterval(durationTimer);
-    }, [isStreaming, setDuration]);
+    }, [isStreaming, setDuration, startedAt]);
 
     useEffect(() => {
       const previousAutoCollapseKey = previousAutoCollapseKeyRef.current;
@@ -307,15 +315,19 @@ export const ReasoningTrigger = memo(
     });
     const { intl } = useZCodeIntl();
     // 与读取工具的 token 概算同一口径；流式文本走增量计数器，只扫描新追加的后缀，
-    // 避免超长思考在每个 chunk 都对累计全文重扫（O(n²)）。
+    // 避免超长思考在当前 chunk 对累计全文重扫（O(n²)）。完成后改用一次性估算，
+    // 以便识别流式路径无法处理的长 base64/hex 串。
     const tokenCounterRef = useRef<ApproximateTokenCounter | null>(null);
     const approxTokens = useMemo(() => {
       if (!showTokenCount) {
         return 0;
       }
+      if (!isStreaming) {
+        return estimateApproximateTokenCount(streamingText);
+      }
       tokenCounterRef.current ??= createApproximateTokenCounter();
       return tokenCounterRef.current.count(streamingText);
-    }, [showTokenCount, streamingText]);
+    }, [showTokenCount, streamingText, isStreaming]);
     const streamingSummary =
       isStreaming && !isOpen ? resolveReasoningStreamingSummary(streamingText) : null;
     const streamingSummaryRef = useRef<HTMLSpanElement | null>(null);
@@ -357,10 +369,7 @@ export const ReasoningTrigger = memo(
     const streamingSeconds = Math.max(1, duration ?? 0);
     const tokenSuffix =
       approxTokens > 0 ? (
-        <>
-          <span className="font-normal text-foreground-subtlest">·</span>
-          <span className="font-normal text-foreground-subtlest">≈ {approxTokens} tok</span>
-        </>
+        <span className="font-normal text-foreground-subtle">≈ {approxTokens} tok</span>
       ) : null;
 
     const thinkingMessage =

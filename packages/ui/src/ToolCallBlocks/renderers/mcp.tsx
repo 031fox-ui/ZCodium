@@ -1,5 +1,6 @@
 import { ChevronRightIcon, PlugIcon } from "lucide-react";
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
+import { estimateApproximateTokenCount } from "@/lib/tokenNumberFormat.js";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -177,6 +178,11 @@ export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
   const parametersLabel = intl.formatMessage({ id: "chat.toolCall.mcp.parameters" });
   const hasCallDetails = Boolean(presentation?.description || toolCall.input !== undefined);
   const resultText = stringifyMcpResult(toolCall.output);
+  // 结果整段发给模型：用与读取工具同一口径估算 ≈ token；设置关闭时不计算。
+  const approxTokens = useMemo(
+    () => (context.showApproxTokenCount === false ? 0 : estimateApproximateTokenCount(resultText)),
+    [context.showApproxTokenCount, resultText],
+  );
   const visibleError =
     toolCall.status === "failed" ? (toolCall.error ?? context.errorText) : undefined;
   const hasPrimaryResult = Boolean(resultText || visibleError);
@@ -353,6 +359,13 @@ export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
       // Pending/Running/Completed 都是正常生命周期，不在摘要重复状态；Stopped 是异常终态，
       // 用显式分隔节点避免非动画摘要的两个文本节点粘连。Failed 使用专用错误状态槽位。
       secondaryText={stoppedSummaryStatus}
+      summaryTrailing={
+        approxTokens > 0 ? (
+          <span className="shrink-0 whitespace-nowrap text-foreground-subtle">
+            ≈ {approxTokens} tok
+          </span>
+        ) : undefined
+      }
       statusLabel={failedSummaryStatus}
       statusTooltip={toolCall.status === "failed" ? context.errorText : undefined}
       showFailureStatus={toolCall.status === "failed"}

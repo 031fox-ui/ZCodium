@@ -5018,6 +5018,53 @@ describe("结构性4：两 profile 终态一致", () => {
     assertProfileConvergence(log.events);
   });
 
+  it("reasoning 收口把事件起止时间差固化为 durationMs", () => {
+    const turnId = "turn-1";
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 1000 });
+    const startedMs = 1_700_000_500_000;
+    log.push(
+      SessionEventType.TurnStarted,
+      { turnNumber: 1, input: "think" },
+      { turnId, timestampMs: startedMs - 100 },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "reasoning_start", delta: "", done: false },
+      { turnId, timestampMs: startedMs },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "reasoning_delta", delta: "hmm...", done: false },
+      { turnId, timestampMs: startedMs + 2000 },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "reasoning_end", delta: "", done: false },
+      { turnId, timestampMs: startedMs + 4200 },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "text_start", delta: "", done: false },
+      { turnId, timestampMs: startedMs + 4300 },
+    );
+    log.push(
+      SessionEventType.ModelStreaming,
+      { kind: "text_delta", delta: "done", done: false },
+      { turnId, timestampMs: startedMs + 4400 },
+    );
+    log.push(
+      SessionEventType.TurnComplete,
+      { response: "done", tokenCount: 1, toolCallCount: 0, duration: 10, resultType: "success" },
+      { turnId, timestampMs: startedMs + 5000 },
+    );
+
+    const { projection } = runAll(log.events);
+    expect(
+      projection.getSnapshot().rows.window.find((row) => row.kind === "reasoning"),
+    ).toMatchObject({ state: "complete", durationMs: 4200 });
+  });
+
   it("compact 生命周期（marker + usage 回落）", () => {
     const log = new EventLog();
     basicTurnEvents(log);
@@ -5144,6 +5191,65 @@ describe("compact marker（10 §4.4.7 / §6.4）", () => {
     });
     // compact 成功 → context 水位立即回落（§6.4）。
     expect(snapshot.usage.contextWindow?.usedTokens).toBe(20_000);
+  });
+
+  it("G13：压缩进度事件 upsert 同一 marker，终态保留进度并写入吞吐", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(SessionEventType.CompactStarted, {
+      operationId: "op-progress",
+      messageId: "msg-progress",
+      status: "started",
+      trigger: "manual",
+      display: "separator",
+      streamedOutputTokens: 120,
+    });
+    log.push(SessionEventType.CompactStarted, {
+      operationId: "op-progress",
+      messageId: "msg-progress",
+      status: "started",
+      trigger: "manual",
+      display: "separator",
+      streamedOutputTokens: 480,
+    });
+    const { projection } = runAll(log.events);
+    const runningMarkers = projection
+      .getSnapshot()
+      .rows.window.filter((row) => row.kind === "timelineMarker");
+    expect(runningMarkers).toHaveLength(1);
+    expect(runningMarkers[0]).toMatchObject({
+      marker: { type: "compact", status: "running", streamedTokens: 480 },
+    });
+
+    projection.applyEvent(
+      new EventLog().push(SessionEventType.CompactCompleted, {
+        operationId: "op-progress",
+        messageId: "msg-progress",
+        status: "completed",
+        trigger: "manual",
+        display: "separator",
+        preCompactTokenCount: 100_000,
+        postCompactTokenCount: 30_000,
+        truePostCompactTokenCount: 20_000,
+        summaryMessageId: "msg-summary",
+        outputTokens: 900,
+        generationDurationMs: 30_000,
+        tokensPerSecond: 30,
+      }),
+    );
+    const markers = projection
+      .getSnapshot()
+      .rows.window.filter((row) => row.kind === "timelineMarker");
+    expect(markers).toHaveLength(1);
+    expect(markers[0]).toMatchObject({
+      marker: {
+        type: "compact",
+        status: "success",
+        streamedTokens: 480,
+        outputTokens: 900,
+        tokensPerSecond: 30,
+      },
+    });
   });
 
   it("G12：auto compact 被 stop —— marker=cancelled，usage 不动", () => {

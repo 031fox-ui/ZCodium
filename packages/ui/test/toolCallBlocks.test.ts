@@ -157,6 +157,47 @@ describe("ToolCallBlock agent routing", () => {
     expect(html).not.toContain("已执行");
   });
 
+  it("MCP 摘要追加结果发给模型的约数 token，关闭设置后不显示", () => {
+    const row: ToolCallRow = {
+      rowId: 31,
+      turnId: "turn-mcp-tokens",
+      createdAt: 1_700_000_000_031,
+      createdAtSeq: 31,
+      kind: "toolCall",
+      toolCallId: "call-mcp-tokens",
+      toolName: "mcp__plugin_documents_documents__read_document",
+      status: "success",
+      inputText: "{}",
+      input: {},
+      output: { text: "document body text" },
+      display: {
+        kind: "mcp_tool",
+        serverName: "plugin:documents:documents",
+        toolName: "read_document",
+      },
+    };
+    const renderMcp = (showApproxTokenCount?: boolean) =>
+      renderToStaticMarkup(
+        createElement(
+          ZCodeIntlProvider,
+          { initialLocale: "zh-CN" },
+          createElement(
+            TooltipProvider,
+            null,
+            createElement(ToolCallBlock, {
+              toolCallNode: toolCallRowToLegacyNode(row),
+              workspacePath: "/workspace",
+              ...(showApproxTokenCount === undefined ? {} : { showApproxTokenCount }),
+            }),
+          ),
+        ),
+      );
+
+    expect(renderMcp()).toMatch(/≈ \d+ tok/u);
+    expect(renderMcp()).toContain("Documents");
+    expect(renderMcp(false)).not.toContain("≈");
+  });
+
   it("renders historical MCP rows without display through the MCP summary and detail", () => {
     const syntheticName = "mcp__plugin_firebase_firebase__firebase_get_environment";
     const row: ToolCallRow = {

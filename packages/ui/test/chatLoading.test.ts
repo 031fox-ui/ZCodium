@@ -9,26 +9,33 @@ import {
   hasChatLoadingBlockingInteraction,
 } from "@/v4/chatLoadingVisibility.js";
 
-function renderChatLoading() {
+function renderChatLoading(props: { initialElapsedMs?: number } = {}) {
   return renderToStaticMarkup(
     createElement(
       ZCodeIntlProvider,
       { initialLocale: "zh-CN" },
-      createElement(ChatLoading, { loading: true }),
+      createElement(ChatLoading, { loading: true, ...props }),
     ),
   );
 }
 
 describe("ChatLoading", () => {
-  it("只展示旋转 loading 图标，不渲染可见文案", () => {
+  it("底部显示「工作中 + 计时」，不再只有旋转图标", () => {
     const html = renderChatLoading();
 
-    expect(html).toContain("animate-spin");
+    expect(html).toContain("工作中");
+    expect(html).toContain("0 秒");
+    expect(html).toContain('data-chat-loading-icon="true"');
     expect(html).toContain('data-zcode-chat-loading-animate="true"');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-label="加载中..."');
-    expect(html).not.toContain('data-testid="chat-loading-text"');
-    expect(html).not.toContain("正在思考");
+    expect(html).not.toContain("animate-spin");
+  });
+
+  it("从投影工时续算计时，不把已工作的时间清零", () => {
+    const html = renderChatLoading({ initialElapsedMs: 65_000 });
+
+    expect(html).toContain("1 分 5 秒");
   });
 
   it.each([

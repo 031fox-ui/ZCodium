@@ -1234,8 +1234,13 @@ describe("ConversationTurnGroup assistant history status", () => {
 
     expect(tailHtml).toContain('data-tool-call-id="tool-10"');
     expect(tailHtml).not.toContain('data-tool-call-id="explore:tool-10"');
-    expect(tailHtml).not.toContain("animated-gradient-text");
-    expect(boundedHtml).not.toContain("animated-gradient-text");
+    // 4.2 起 ChatLoading 自身带「工作中」流光；分组判定只看 loading slot 之前的内容。
+    expect(tailHtml.split("data-zcode-chat-loading-slot")[0]).not.toContain(
+      "animated-gradient-text",
+    );
+    expect(boundedHtml.split("data-zcode-chat-loading-slot")[0]).not.toContain(
+      "animated-gradient-text",
+    );
   });
 
   it("labels a completed turn as worked with the final duration", () => {

@@ -60,3 +60,14 @@ export function resolveSubagentColorFromName(name: string): AgentColor {
   }
   return SUBAGENT_COLORS[hash % SUBAGENT_COLORS.length] ?? "blue";
 }
+
+/**
+ * 头像机身色：显式配置优先，缺席时按代理名散列。
+ * 选择器、头像和名称必须共用同一份配置色，不能各自取色。
+ */
+export function resolveSubagentWorkflowColor(
+  name: string,
+  configuredColor?: AgentColor,
+): string {
+  return SUBAGENT_WORKFLOW_COLOR[configuredColor ?? resolveSubagentColorFromName(name)];
+}

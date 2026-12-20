@@ -2777,7 +2777,7 @@ const zhCN: Record<string, string> = {
   "settings.toolCallSummaryMode.both": "描述 + 指令",
   "settings.showApproxTokenCount": "显示约计 token 数",
   "settings.showApproxTokenCountDescription":
-    "在思考过程和读取工具结果后显示 ≈ token 数（本地粗略估算，不是服务端计数）。",
+    "在思考过程、读取工具与 MCP 工具结果后显示 ≈ token 数（本地粗略估算，不是服务端计数）。",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription":
     "Agent 用这个语言回复。留空时跟随对话语言。",
@@ -5669,6 +5669,12 @@ const zhCN: Record<string, string> = {
   "chat.message.time.yesterday": "昨天 {time}",
   "chat.message.retry": "重试",
   "chat.history.workingFor": "工作中 {duration}",
+  "chat.loading.working": "工作中",
+  "chat.capsule.activity.running": "活跃中",
+  "chat.capsule.activity.finished": "已结束",
+  "chat.capsule.activity.failed": "失败",
+  "chat.capsule.activity.history": "活动历史",
+  "chat.capsule.activityLabel": "活跃",
   "chat.history.workedFor": "已工作 {duration}",
   "chat.history.worked": "已处理",
   "chat.topicPreparation.preparing": "正在准备材料",

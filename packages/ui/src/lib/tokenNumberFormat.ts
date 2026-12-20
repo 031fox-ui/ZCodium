@@ -24,23 +24,138 @@ export function formatModelContextWindowLabel(contextWindow: number, _locale = "
   return formatCompactTokenNumber("en-US", contextWindow);
 }
 
-const CJK_CHAR_PATTERN = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/gu;
+// 字符类权重按现代中文优化词表（GLM/Qwen）与现代 OpenAI 词表的实测比例校准：
+// CJK 约 0.5–0.7 token/字，取 0.65；拉丁 ≈ 4.3 字符/token；空白段压缩；
+// 数字按三位分组；标点/符号独立成 token 的比例高；emoji/星界符号约 1 token；
+// 非拉丁文字（西里尔、阿拉伯等）按 0.5。只用于「≈ xx tok」，不代表服务商 usage。
+// 以 0.01 token 为单位的整数累计：流式跨 chunk 求和不会因浮点顺序产生取整漂移。
+const TOKEN_UNITS_PER_TOKEN = 100;
+const TOKEN_UNITS = {
+  base64: 75,
+  cjk: 65,
+  digit: 35,
+  emoji: 100,
+  hex: 50,
+  latin: 23,
+  otherLetter: 50,
+  punctuation: 50,
+  whitespace: 15,
+} as const;
 
-function countTokenChars(text: string): { cjk: number; other: number } {
-  const cjk = text.match(CJK_CHAR_PATTERN)?.length ?? 0;
-  return { cjk, other: Math.max(0, text.length - cjk) };
+const OTHER_LETTER_PATTERN = /\p{L}/u;
+// 长 base64/hex 串（哈希、图片、编码数据）按字符类累计会严重低估，一次性估算时整体识别。
+const SPECIAL_RUN_PATTERN = /[A-Za-z0-9+/=]{24,}/g;
+
+function isCjkCodePoint(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x1100 && codePoint <= 0x11ff) || // Hangul Jamo
+    (codePoint >= 0x2e80 && codePoint <= 0x2eff) || // CJK Radicals
+    (codePoint >= 0x3000 && codePoint <= 0x303f) || // CJK 标点
+    (codePoint >= 0x3040 && codePoint <= 0x30ff) || // 假名
+    (codePoint >= 0x3130 && codePoint <= 0x318f) || // Hangul Compatibility Jamo
+    (codePoint >= 0x31f0 && codePoint <= 0x31ff) || // Katakana Extensions
+    (codePoint >= 0x3400 && codePoint <= 0x4dbf) || // CJK Extension A
+    (codePoint >= 0x4e00 && codePoint <= 0x9fff) || // CJK Unified Ideographs
+    (codePoint >= 0xac00 && codePoint <= 0xd7af) || // Hangul Syllables
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) || // CJK Compatibility Ideographs
+    (codePoint >= 0xfe30 && codePoint <= 0xfe4f) || // CJK Compatibility Forms
+    (codePoint >= 0xff01 && codePoint <= 0xff60) || // Fullwidth Forms
+    (codePoint >= 0xff61 && codePoint <= 0xff9f) || // Halfwidth Katakana
+    (codePoint >= 0xffe0 && codePoint <= 0xffe6) || // Fullwidth Signs
+    (codePoint >= 0x20000 && codePoint <= 0x2fa1f) // CJK Extension B+
+  );
+}
+
+function isWhitespaceCodePoint(codePoint: number): boolean {
+  return (
+    codePoint === 0x20 ||
+    (codePoint >= 0x09 && codePoint <= 0x0d) ||
+    codePoint === 0x00a0 ||
+    codePoint === 0x1680 ||
+    (codePoint >= 0x2000 && codePoint <= 0x200a) ||
+    codePoint === 0x3000
+  );
+}
+
+function isZeroWidthCodePoint(codePoint: number): boolean {
+  return (
+    codePoint === 0x180e ||
+    (codePoint >= 0x200b && codePoint <= 0x200f) ||
+    codePoint === 0x2060 ||
+    codePoint === 0xfe0e ||
+    codePoint === 0xfe0f
+  );
+}
+
+function tokenUnitsForCodePoint(codePoint: number): number {
+  // 空白与零宽字符先判：U+3000 同时落在 CJK 标点区间。
+  if (isWhitespaceCodePoint(codePoint)) return TOKEN_UNITS.whitespace;
+  if (isZeroWidthCodePoint(codePoint)) return 0;
+  if (isCjkCodePoint(codePoint)) return TOKEN_UNITS.cjk;
+  if (codePoint > 0xffff) return TOKEN_UNITS.emoji;
+  if (codePoint < 0x20 || codePoint === 0x7f) return 0;
+  if (codePoint >= 0x30 && codePoint <= 0x39) return TOKEN_UNITS.digit;
+  if ((codePoint >= 0x41 && codePoint <= 0x5a) || (codePoint >= 0x61 && codePoint <= 0x7a)) {
+    return TOKEN_UNITS.latin;
+  }
+  if (codePoint < 0x7f) return TOKEN_UNITS.punctuation;
+  if (OTHER_LETTER_PATTERN.test(String.fromCodePoint(codePoint))) {
+    return TOKEN_UNITS.otherLetter;
+  }
+  return TOKEN_UNITS.punctuation;
+}
+
+function specialRunTokenUnits(run: string): number | null {
+  // 纯 hex（长哈希）约 2 字符/token；优先于 base64，避免被 base64 规则吃掉。
+  if (/^[0-9A-Fa-f]+$/.test(run)) return TOKEN_UNITS.hex;
+  // base64 常见约 1.3 字符/token；要求 +/= 或大小写+数字混合，避免误判长标识符。
+  if (/[+/=]/.test(run)) return TOKEN_UNITS.base64;
+  if (run.length >= 32 && /[A-Z]/.test(run) && /[a-z]/.test(run) && /[0-9]/.test(run)) {
+    return TOKEN_UNITS.base64;
+  }
+  return null;
+}
+
+function countSegmentUnits(segment: string): number {
+  let units = 0;
+  for (const char of segment) {
+    units += tokenUnitsForCodePoint(char.codePointAt(0) ?? 0);
+  }
+  return units;
 }
 
 /**
- * 约计 token 数（不引入 tokenizer）：CJK 字符按 1 字 ≈ 1 token，其余按 4 字符 ≈ 1 token。
- * 只用于「≈ xx tok」这类粗略展示，不代表服务端 usage。
+ * 约计 token 数（不引入 tokenizer）。一次性文本会额外识别长 base64/hex 串；
+ * 这是本地概算，只用于「≈ xx tok」展示，不代表服务端 usage。
  */
 export function estimateApproximateTokenCount(text: string | null | undefined): number {
   if (!text) {
     return 0;
   }
-  const { cjk, other } = countTokenChars(text);
-  return Math.round(cjk + other / 4);
+  const specialRuns: Array<{ end: number; start: number; weight: number }> = [];
+  for (const match of text.matchAll(SPECIAL_RUN_PATTERN)) {
+    const start = match.index ?? 0;
+    const weight = specialRunTokenUnits(match[0]);
+    if (weight !== null) {
+      specialRuns.push({ end: start + match[0].length, start, weight });
+    }
+  }
+  let units = 0;
+  let runIndex = 0;
+  let index = 0;
+  while (index < text.length) {
+    const run = specialRuns[runIndex];
+    if (run && index >= run.start) {
+      units += (run.end - run.start) * run.weight;
+      index = run.end;
+      runIndex += 1;
+      continue;
+    }
+    const codePoint = text.codePointAt(index) ?? 0;
+    units += tokenUnitsForCodePoint(codePoint);
+    index += codePoint > 0xffff ? 2 : 1;
+  }
+  return Math.round(units / TOKEN_UNITS_PER_TOKEN);
 }
 
 export interface ApproximateTokenCounter {
@@ -48,21 +163,20 @@ export interface ApproximateTokenCounter {
 }
 
 /**
- * 增量估算器：流式文本只统计新追加的后缀，避免超长思考每个 chunk 都对累计全文重扫（O(n²)）。
- * 结果与 estimateApproximateTokenCount 一致；文本变短或尾部窗口对不上（替换/重试）时全量重算。
+ * 增量估算器：流式文本只累计新追加字符的类权重，避免每个 chunk 重扫全文（O(n²)）。
+ * 流式路径不做长 base64/hex 识别（跨 chunk 需要额外状态）；这类内容主要出现在
+ * 工具结果，由一次性估算处理。普通文本与 estimateApproximateTokenCount 结果一致；
+ * 文本变短或尾部窗口对不上（替换/重试）时全量重算。
  */
 export function createApproximateTokenCounter(): ApproximateTokenCounter {
   let lastText = "";
-  let cjkCount = 0;
-  let otherCount = 0;
-
-  const total = () => Math.round(cjkCount + otherCount / 4);
+  let units = 0;
 
   return {
     count(text) {
       const next = text ?? "";
       if (next === lastText) {
-        return total();
+        return Math.round(units / TOKEN_UNITS_PER_TOKEN);
       }
 
       // 追加判断只比较尾部小窗口，避免为了验证前缀再做一次 O(n) 比较。
@@ -72,17 +186,14 @@ export function createApproximateTokenCounter(): ApproximateTokenCounter {
         next.slice(windowStart, lastText.length) === lastText.slice(windowStart);
 
       if (appendOnly) {
-        const appended = countTokenChars(next.slice(lastText.length));
-        cjkCount += appended.cjk;
-        otherCount += appended.other;
+        // 代理对可能跨 chunk：孤立代理项按 other 权重各算 0.5，合计与 emoji 的 1 一致。
+        units += countSegmentUnits(next.slice(lastText.length));
       } else {
-        const full = countTokenChars(next);
-        cjkCount = full.cjk;
-        otherCount = full.other;
+        units = countSegmentUnits(next);
       }
 
       lastText = next;
-      return total();
+      return Math.round(units / TOKEN_UNITS_PER_TOKEN);
     },
   };
 }

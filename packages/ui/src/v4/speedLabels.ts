@@ -7,6 +7,39 @@ type ProducingRound = Pick<
   "tokensPerSecond" | "prefillTokensPerSecond"
 >;
 
+// 归因只读取请求完成时刻与请求总耗时（prefill + generation）。
+type AttributableRound = Pick<
+  SessionDebugSnapshot["rounds"][number],
+  "recordedAt" | "prefillDurationMs" | "generationDurationMs"
+>;
+
+/**
+ * 归因守卫：行创建时间必须落在该模型请求的运行窗口内。
+ * round 的 prefillDurationMs（TTFT）加 generationDurationMs 正好等于请求总耗时，
+ * 由完成时刻倒推请求开始；窗口外的 round 属于更晚的轮次，不能再被旧行命中。
+ * 历史上 `recordedAt >= createdAt` 没有上界：回填只覆盖最近 200 轮/30 天时，
+ * 窗口外的旧行会错误显示最老一轮的速度。窗口未知的 round 不参与归因（无速度可展示）。
+ */
+export function findProducingRound<T extends AttributableRound>(
+  rounds: readonly T[],
+  createdAt: number,
+): T | undefined {
+  return rounds.find((round) => {
+    if (round.recordedAt < createdAt) return false;
+    const prefillDurationMs = round.prefillDurationMs;
+    const generationDurationMs = round.generationDurationMs;
+    if (
+      prefillDurationMs === null ||
+      prefillDurationMs === undefined ||
+      generationDurationMs === null ||
+      generationDurationMs === undefined
+    ) {
+      return false;
+    }
+    return createdAt >= round.recordedAt - (prefillDurationMs + generationDurationMs);
+  });
+}
+
 export interface SpeedLabels {
   /** decode 吞吐（tokens/s）；无数据时 null（不渲染节点）。 */
   decodeLabel: string | null;

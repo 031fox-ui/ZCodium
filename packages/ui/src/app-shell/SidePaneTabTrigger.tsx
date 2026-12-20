@@ -23,6 +23,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { cn } from "@/components/lib/utils.js";
+import { WorkflowAgentFace } from "@/components/workflow-timeline/WorkflowAgentFace.js";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -30,12 +31,15 @@ import {
   ContextMenuTrigger,
 } from "@/components/ui/context-menu.js";
 import { TabsTrigger } from "@/components/ui/tabs.js";
+import { useSubagents } from "@/hooks/useSubagents.js";
 import { FileDisplayIcon, resolveFileDisplayDescriptor } from "@/lib/fileDisplay.js";
+import { resolveSubagentWorkflowColor } from "@/lib/subagentColors.js";
 import type { WorkspaceSidePaneTab } from "@/lib/workspaceSidePane.js";
 import { Button } from "@/components/ui/button.js";
 import { BrowserUseTabIcon } from "@/app-shell/BrowserUseTabIcon.js";
 import { BrowserTabFavicon } from "@/app-shell/BrowserTabFavicon.js";
 import { SidePaneTabTitleTooltip } from "@/app-shell/SidePaneTabTitleTooltip.js";
+import { ZCODE_AGENT_PROVIDER } from "@zcode/shared";
 
 // tab 默认按 156px 等宽排列；空间不足时以相同 grow/shrink 参数平均收缩到 60px，
 // 之后由外层滚动容器承接溢出，避免标题长度改变每个 tab 的宽度。
@@ -265,6 +269,30 @@ function isDiffPreviewTab(tab: WorkspaceSidePaneTab): boolean {
   );
 }
 
+function SubagentSessionTabFace({
+  tab,
+}: {
+  tab: Extract<WorkspaceSidePaneTab, { type: "subagent-session" }>;
+}) {
+  // 与子代理目录/状态面板共用同一身份色来源：显式配置优先，缺席按名字散列。
+  const { agents } = useSubagents(tab.workspacePath, ZCODE_AGENT_PROVIDER, tab.workspaceIdentity);
+  const key = tab.subagentType.trim().toLowerCase();
+  const configuredColor = agents.find(
+    (agent) => agent.name.trim().toLowerCase() === key || agent.id.trim().toLowerCase() === key,
+  )?.color;
+  return (
+    <WorkflowAgentFace
+      avatarIndex={undefined}
+      name={tab.subagentType}
+      color={resolveSubagentWorkflowColor(tab.subagentType, configuredColor)}
+      status={undefined}
+      idle
+      // 头像默认最小尺寸为 20px；紧凑标签必须同时覆盖，否则 size 不生效。
+      className="size-4 min-h-4! min-w-4!"
+    />
+  );
+}
+
 export function SidePaneTabIcon({ tab }: { tab: WorkspaceSidePaneTab }) {
   // plan-detail tab 由 switch-mode（ExitPlanMode）工具调用卡片打开，来源卡片
   // 用 NotepadTextIcon；tab 必须与来源一致，避免点击后图标跳变。不用 ListChecksIcon：
@@ -302,7 +330,7 @@ export function SidePaneTabIcon({ tab }: { tab: WorkspaceSidePaneTab }) {
     return <MessageSquareTextIcon className="size-3.5" />;
   }
   if (tab.type === "subagent-session") {
-    return <BotIcon className="size-3.5" />;
+    return <SubagentSessionTabFace tab={tab} />;
   }
 
   if (tab.type === "subagent-directory") {

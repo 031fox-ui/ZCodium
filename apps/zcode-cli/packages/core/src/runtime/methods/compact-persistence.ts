@@ -46,6 +46,10 @@ export function buildCompactTimelinePayload(
     summaryMessageId?: MessageId;
     tailStartMessageId?: MessageId;
     truePostCompactTokenCount?: number;
+    streamedOutputTokens?: number;
+    outputTokens?: number;
+    generationDurationMs?: number;
+    tokensPerSecond?: number;
   },
 ): CompactTimelinePayload {
   const payload: CompactTimelinePayload = {
@@ -77,6 +81,14 @@ export function buildCompactTimelinePayload(
     payload.truePostCompactTokenCount = update.truePostCompactTokenCount;
   }
   if (update.endedAt !== undefined) payload.endedAt = update.endedAt;
+  if (update.streamedOutputTokens !== undefined) {
+    payload.streamedOutputTokens = update.streamedOutputTokens;
+  }
+  if (update.outputTokens !== undefined) payload.outputTokens = update.outputTokens;
+  if (update.generationDurationMs !== undefined) {
+    payload.generationDurationMs = update.generationDurationMs;
+  }
+  if (update.tokensPerSecond !== undefined) payload.tokensPerSecond = update.tokensPerSecond;
   return payload;
 }
 
@@ -112,6 +124,10 @@ export async function persistCompactTimeline(
       attempt: payload.attempt,
       maxAttempts: payload.maxAttempts,
       reason: payload.reason,
+      streamedOutputTokens: payload.streamedOutputTokens,
+      outputTokens: payload.outputTokens,
+      generationDurationMs: payload.generationDurationMs,
+      tokensPerSecond: payload.tokensPerSecond,
       time: {
         start: payload.startedAt,
         end: payload.endedAt,
@@ -142,6 +158,10 @@ export async function persistCompactTimeline(
       preCompactTokenCount: payload.preCompactTokenCount,
       postCompactTokenCount: payload.postCompactTokenCount,
       truePostCompactTokenCount: payload.truePostCompactTokenCount,
+      streamedOutputTokens: payload.streamedOutputTokens,
+      outputTokens: payload.outputTokens,
+      generationDurationMs: payload.generationDurationMs,
+      tokensPerSecond: payload.tokensPerSecond,
       time: {
         start: payload.startedAt,
         end: payload.endedAt,

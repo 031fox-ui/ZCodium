@@ -1,14 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import type { ZCodeSessionEndedSubagent } from "@zcode/shared";
 import type { RunningSubagentSummary } from "@zcode/shared/zcode-protocol-v4";
-import {
-  BanIcon,
-  CheckCircle2Icon,
-  CircleAlertIcon,
-  CircleDashedIcon,
-  LoaderCircleIcon,
-  PauseCircleIcon,
-} from "lucide-react";
+import { WorkflowAgentFace } from "@/components/workflow-timeline/WorkflowAgentFace.js";
 import { Button } from "@/components/ui/button.js";
 import { useSessionSubagents } from "@/hooks/useSessionSubagents.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
@@ -17,6 +10,7 @@ import type {
   SubagentDirectorySidePaneTab,
 } from "@/lib/workspaceSidePane.js";
 import { formatTaskRelativeTime } from "@/lib/taskListItemPresentation.js";
+import { resolveSubagentWorkflowColor } from "@/lib/subagentColors.js";
 import type { PaneWorkspaceScope } from "@/v4/paneLayoutStore.js";
 import type { SessionLease } from "@/v4/sessionDataLayer.js";
 import { V4PaneConversationProvider, useV4Conversation } from "@/v4/V4ConversationContext.js";
@@ -42,23 +36,28 @@ export function buildSubagentDirectoryOpenRequest(
   };
 }
 
-function StatusIcon({ status }: { status: DirectoryItem["status"] }) {
-  const className = "size-4 shrink-0";
-  switch (status) {
-    case "running":
-      return <LoaderCircleIcon aria-hidden className={`${className} animate-spin`} />;
-    case "waiting":
-    case "blocked":
-      return <PauseCircleIcon aria-hidden className={className} />;
-    case "success":
-      return <CheckCircle2Icon aria-hidden className={className} />;
-    case "failed":
-      return <CircleAlertIcon aria-hidden className={className} />;
-    case "cancelled":
-      return <BanIcon aria-hidden className={className} />;
-    case "lost":
-      return <CircleDashedIcon aria-hidden className={className} />;
-  }
+function DirectoryFace({ item }: { item: DirectoryItem }) {
+  // 头像状态与目录行的状态词同源：成功给完成徽标，失败给沮丧脸，
+  // 取消/丢失保持中性等待，运行、等待、阻塞分别对应运行与等待表情。
+  const faceStatus =
+    item.status === "success"
+      ? "done"
+      : item.status === "running"
+        ? "running"
+        : item.status === "failed"
+          ? "failed"
+          : undefined;
+  return (
+    <WorkflowAgentFace
+      avatarIndex={undefined}
+      name={item.subagentType}
+      status={faceStatus}
+      idle={item.status === "cancelled" || item.status === "lost"}
+      showCompletionMark={item.status === "success"}
+      color={resolveSubagentWorkflowColor(item.subagentType)}
+      className="size-5"
+    />
+  );
 }
 
 const DirectoryRow = memo(function DirectoryRow({
@@ -76,8 +75,9 @@ const DirectoryRow = memo(function DirectoryRow({
       className="flex w-full min-w-0 items-start gap-3 rounded-lg px-3 py-2.5 text-start text-ui-base transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
       onClick={() => onOpen(item)}
     >
-      <span className="mt-0.5 text-foreground-subtle">
-        <StatusIcon status={item.status} />
+      {/* 按首行行高居中，避免固定顶部偏移导致头像随字号变化错位。 */}
+      <span className="flex h-[1lh] w-5 shrink-0 items-center justify-center">
+        <DirectoryFace item={item} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">

@@ -60,6 +60,11 @@ interface RunCompactSummaryModelRequestInput {
   logger?: Logger;
   model: Model;
   request: CompactSummaryModelRequest;
+  /**
+   * 压缩摘要的流式 chunk 不进入会话正文；把增量文本交给调用方做
+   * 「≈ token」进度估算，UI 才能在 marker 上显示实时进度。
+   */
+  onStreamDelta?: (delta: string) => void;
 }
 
 const COMPACT_SUMMARY_SETUP_ERROR_CODES = new Set<string>([
@@ -134,6 +139,7 @@ function applyCompactSummaryStreamEvent(
 
     case "text_delta": {
       state.sawDelta = true;
+      input.onStreamDelta?.(event.text);
       const textBlockId = event.id ?? state.currentTextBlockId;
       state.pendingTextById.set(
         textBlockId,
@@ -155,6 +161,7 @@ function applyCompactSummaryStreamEvent(
 
     case "reasoning_delta":
       state.sawDelta = true;
+      input.onStreamDelta?.(event.text);
       return;
 
     case "reasoning_end":
@@ -340,7 +347,6 @@ function isCompactSummarySetupFailure(error: unknown): boolean {
   }
 
   if (streamFailurePhase === "request_setup") {
-
     // 其他同步 setup 或明确 HTTP 拒绝属于原请求错误，不能用第二种 transport 掩盖。
     return context?.httpResponseStatus !== 404;
   }

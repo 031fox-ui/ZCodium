@@ -233,7 +233,8 @@ describe("Reasoning layout", () => {
       { showTokenCount: true },
     );
     expect(streamingHtml).toContain("正在思考 3秒");
-    expect(streamingHtml).toContain("≈ 100 tok");
+    // 400 个拉丁字符 × 0.23 ≈ 92：流式走校准后的增量计数。
+    expect(streamingHtml).toContain("≈ 92 tok");
 
     const completedHtml = renderReasoningContent(
       "中文".repeat(50),
@@ -243,7 +244,8 @@ describe("Reasoning layout", () => {
       { showTokenCount: true },
     );
     expect(completedHtml).toContain("持续了 5 秒");
-    expect(completedHtml).toContain("≈ 100 tok");
+    // 100 个 CJK 字符 × 0.65 = 65：完成后改用一次性校准估算。
+    expect(completedHtml).toContain("≈ 65 tok");
   });
 
   it("omits the approximate token suffix when the setting is off", () => {

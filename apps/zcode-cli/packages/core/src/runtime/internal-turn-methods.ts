@@ -337,6 +337,10 @@ export interface AgentRuntimeTurnMethods {
       summaryMessageId?: MessageId;
       tailStartMessageId?: MessageId;
       truePostCompactTokenCount?: number;
+      streamedOutputTokens?: number;
+      outputTokens?: number;
+      generationDurationMs?: number;
+      tokensPerSecond?: number;
     },
   ): CompactTimelinePayload;
   persistCompactTimeline(

@@ -333,6 +333,14 @@ function compactPayloadFromTimelinePart(part: Extract<MessagePart, { type: "time
       ...(part.truePostCompactTokenCount !== undefined
         ? { truePostCompactTokenCount: part.truePostCompactTokenCount }
         : {}),
+      ...(part.streamedOutputTokens !== undefined
+        ? { streamedOutputTokens: part.streamedOutputTokens }
+        : {}),
+      ...(part.outputTokens !== undefined ? { outputTokens: part.outputTokens } : {}),
+      ...(part.generationDurationMs !== undefined
+        ? { generationDurationMs: part.generationDurationMs }
+        : {}),
+      ...(part.tokensPerSecond !== undefined ? { tokensPerSecond: part.tokensPerSecond } : {}),
       ...(part.attempt !== undefined ? { attempt: part.attempt } : {}),
       ...(part.maxAttempts !== undefined ? { maxAttempts: part.maxAttempts } : {}),
       ...(part.time?.start !== undefined ? { startedAt: part.time.start } : {}),
@@ -370,6 +378,14 @@ function compactPayloadFromLegacyCompactionPart(
       ...(part.truePostCompactTokenCount !== undefined
         ? { truePostCompactTokenCount: part.truePostCompactTokenCount }
         : {}),
+      ...(part.streamedOutputTokens !== undefined
+        ? { streamedOutputTokens: part.streamedOutputTokens }
+        : {}),
+      ...(part.outputTokens !== undefined ? { outputTokens: part.outputTokens } : {}),
+      ...(part.generationDurationMs !== undefined
+        ? { generationDurationMs: part.generationDurationMs }
+        : {}),
+      ...(part.tokensPerSecond !== undefined ? { tokensPerSecond: part.tokensPerSecond } : {}),
       ...(part.attempt !== undefined ? { attempt: part.attempt } : {}),
       ...(part.maxAttempts !== undefined ? { maxAttempts: part.maxAttempts } : {}),
       ...(part.time?.start !== undefined ? { startedAt: part.time.start } : {}),
@@ -699,6 +715,9 @@ function synthesizeReasoningPart(
       partId: part.id,
     },
     turnId,
+    // 思考时长是行的事实：冷恢复用 part 持久化的起止时间，投影收口时固化成 durationMs。
+    // 不能用合成时刻，否则重新打开会话会得到 0 秒或「持续了几秒」兜底。
+    part.time.start,
   );
   push(
     SessionEventType.ModelStreaming,
@@ -714,6 +733,7 @@ function synthesizeReasoningPart(
     SessionEventType.ModelStreaming,
     { kind: "reasoning_end", delta: "", done: false, partId: part.id },
     turnId,
+    part.time.end ?? part.time.start,
   );
 }
 

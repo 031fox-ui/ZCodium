@@ -141,6 +141,12 @@ const compactTimelinePayloadInputSchema = z
     maxAttempts: z.number().int().positive().optional(),
     startedAt: z.number().int().nonnegative().optional(),
     endedAt: z.number().int().nonnegative().optional(),
+    // 压缩摘要请求的进度与吞吐：进度来自流式 chunk 的字符数估算（≈），
+    // 终态字段来自 provider usage；仅用于会话 marker 展示，不参与压缩判定。
+    streamedOutputTokens: z.number().int().nonnegative().optional(),
+    outputTokens: z.number().int().nonnegative().optional(),
+    generationDurationMs: z.number().nonnegative().optional(),
+    tokensPerSecond: z.number().nonnegative().optional(),
   })
   .strict();
 

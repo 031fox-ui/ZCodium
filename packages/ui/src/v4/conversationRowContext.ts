@@ -77,7 +77,7 @@ export interface ConversationRowRenderContext {
   stickyExpandableBlockHeaderEnabled?: boolean;
   /** 自定义修改：工具调用摘要显示模式；缺省按 description 处理。 */
   toolCallSummaryMode?: ToolCallSummaryMode;
-  /** 自定义修改：在思考过程与读取工具结果上显示约计 token 数（默认开启）。 */
+  /** 自定义修改：在思考过程、读取与 MCP 工具结果上显示约计 token 数（默认开启）。 */
   showApproxTokenCount?: boolean;
   /**
    * Tier 1 fork 跳转：把当前 pane 切到目标会话（forkNotice → 父会话，复用 onSessionCreated

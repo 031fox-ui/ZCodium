@@ -602,7 +602,7 @@ describe("ConversationStatusPanel", () => {
       summaryPanelVariantOverride: "mini",
       runningSubagents: [runningSubagent()],
     });
-    expect(subagentOnly).toContain("chat.statusPanel.runningAgentsValue 1");
+    expect(subagentOnly).toContain("chat.capsule.activity.running");
     expect(subagentOnly).not.toContain("chat.summaryPanel.runningBackgroundTasksMiniValue 1");
     expect(subagentOnly).not.toMatch(/\d+秒/u);
     expect(subagentOnly).toContain("lucide-bot");
@@ -615,7 +615,7 @@ describe("ConversationStatusPanel", () => {
       summaryPanelVariantOverride: "mini",
       backgroundWorks: [backgroundWork({ kind: "bash" })],
     });
-    expect(bashOnly).toContain("chat.summaryPanel.runningBackgroundTasksMiniValue 1");
+    expect(bashOnly).toContain("chat.capsule.activity.running");
     expect(bashOnly).not.toContain("chat.statusPanel.runningAgentsValue 1");
     expect(bashOnly).toContain("lucide-square-terminal");
     expect(bashOnly).not.toContain("lucide-bot");
@@ -628,7 +628,7 @@ describe("ConversationStatusPanel", () => {
       backgroundWorks: [backgroundWork({ workId: "bash-1", kind: "bash" })],
       runningSubagents: [runningSubagent()],
     });
-    expect(mixed).toContain("chat.statusPanel.runningAgentsValuePlural 2");
+    expect(mixed).toContain("chat.capsule.activity.running");
     expect(mixed).not.toContain("chat.summaryPanel.runningBackgroundTasksMiniValuePlural 2");
     expect(mixed).toContain("lucide-activity");
     expect(mixed).not.toContain("lucide-bot");
@@ -1251,7 +1251,7 @@ describe("ConversationStatusPanel", () => {
     });
 
     expect(html).toContain('data-state="collapsed"');
-    expect(html).toContain("chat.statusPanel.endedWorkflows");
+    expect(html).toContain("chat.capsule.activity.finished");
     expect(html).toContain("3");
   });
 
@@ -1465,7 +1465,9 @@ describe("ConversationStatusPanel", () => {
     expect(html).toContain("shrink-0 text-ui-base text-[var(--color-foreground-subtle)]");
     expect(html).toContain("gap-1.5 text-ui-sm text-[var(--color-foreground-subtlest)]");
     expect(html).toContain("line-clamp-2 text-ui-base leading-5");
-    expect(html).toContain("pl-2 pr-3 text-ui-base text-[var(--color-foreground)]");
+    expect(html).toContain(
+      "border-[0.5px] border-[var(--color-input-border)] bg-[var(--color-input)]",
+    );
   });
 
   it("uses the conversation container query for automatic responsive mode", async () => {
@@ -1477,8 +1479,7 @@ describe("ConversationStatusPanel", () => {
     expect(html).toContain('data-display-mode="auto"');
     expect(html).toContain("@min-[1280px]/conversation:flex");
     expect(html).toContain("@min-[1280px]/conversation:hidden");
-    expect(html).toContain("@min-[1280px]/conversation:right-4");
-    expect(html).toContain("inset-x-0 flex justify-end px-4");
+    expect(html).toContain("relative flex w-full min-w-0 justify-center px-3 pb-4");
   });
 
   it("controls the Agent section open state and forwards manual collapse", async () => {
@@ -1520,6 +1521,7 @@ describe("ConversationStatusPanel", () => {
 
     expect(agentSection).toContain("chat.statusPanel.runningAgentsValuePlural 2");
     expect(agentSection).not.toContain("chat.summaryPanel.runningBackgroundTasksMiniValuePlural 2");
+    expect(agentSection).toContain("data-subagent-avatar");
     expect(zhCN["chat.statusPanel.runningAgentsValuePlural"]).toBe("{count} 运行");
     expect(enUS["chat.statusPanel.runningAgentsValuePlural"]).toBe("{count} running");
   });
@@ -1672,7 +1674,7 @@ describe("ConversationStatusPanel", () => {
     expect(html).toContain('data-status-section="agent"');
     expect(html).toContain("chat.statusPanel.terminals");
     expect(html).toContain("chat.statusPanel.agents");
-    expect(html).toContain("lucide-bot");
+    expect(html).toContain("data-subagent-avatar");
     expect(html).toContain("lucide-square-terminal");
     expect(html).not.toContain("subagent · packages结构分析");
     expect(html).not.toContain("bash · 启动开发服务器");
@@ -1825,15 +1827,17 @@ describe("ConversationStatusPanel", () => {
     expect(html).toContain("max-h-48 min-h-0 overflow-x-hidden overflow-y-auto pr-1");
   });
 
-  it("pins the expanded shell to the right edge when inline with the conversation", async () => {
+  it("pins the expanded shell above the composer with the capsule row", async () => {
     const html = await renderStatusPanel({
       layoutMode: "inline",
       summaryPanelVariantOverride: "panel",
       goal: goalState(),
     });
 
-    expect(html).toMatch(/^<div class="pointer-events-none absolute top-0 z-20 pt-4 right-4"/);
-    expect(html).not.toMatch(/^<div class="[^"]*inset-x-0[^"]*justify-end/);
+    expect(html).toMatch(
+      /^<div class="pointer-events-none relative flex w-full min-w-0 justify-center px-3 pb-4"/,
+    );
+    expect(html).toContain("absolute bottom-full start-1/2 z-30");
   });
 
   it("maps the display mode menu back to nullable shell override", async () => {

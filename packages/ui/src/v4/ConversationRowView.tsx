@@ -132,7 +132,11 @@ import { ConnectedBotGroupDeliveryAction } from "@/v4/BotGroupDeliveryAction.js"
 import { formatModelChangeLabel } from "@/v4/composer/modelTriggerDisplay.js";
 import { formatMessageTimeLabel } from "@/v4/messageTimeLabel.js";
 import { useSessionDebug } from "@/hooks/useSessionDebug.js";
-import { formatSpeedLabels, shouldStartSessionDebugPolling } from "@/v4/speedLabels.js";
+import {
+  findProducingRound,
+  formatSpeedLabels,
+  shouldStartSessionDebugPolling,
+} from "@/v4/speedLabels.js";
 import { parseConversationShareContext } from "@/lib/conversationShareContext.js";
 
 function RowShell({
@@ -1486,15 +1490,16 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
 }) {
   const { intl, locale } = useZCodeIntl();
   const platform = useOptionalPlatform();
-  // 本条回复的模型速度（prefill/decode）：轮询 session-debug 快照，取
-  // 「row 创建之后首个完成的模型轮」——即产出这条回复的那一轮请求。
+  // 本条回复的模型速度（prefill/decode）：轮询 session-debug 快照，取请求窗口
+  // 覆盖 row 创建时间的那一轮——即产出这条回复的模型请求。窗口守卫避免回填
+  // 只覆盖最近 200 轮/30 天时，保留窗口外的旧行错配到最老一轮。
   const debug = useSessionDebug({
     workspacePath,
     workspaceIdentity,
     taskId: sessionId ?? null,
     enabled: shouldStartSessionDebugPolling({ sessionId, workspacePath }),
   });
-  const producingRound = debug.rounds.find((round) => round.recordedAt >= createdAt);
+  const producingRound = findProducingRound(debug.rounds, createdAt);
   const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   const { decodeLabel } = formatSpeedLabels(producingRound, numberFormat);
   const [localFeedback, setLocalFeedback] = useState<AssistantMessageFeedback | null>(feedback);
@@ -1779,6 +1784,8 @@ const ReasoningRowView = memo(function ReasoningRowView({
         className="w-full"
         isStreaming={streaming}
         autoCollapseKey={streaming ? null : row.state}
+        // 实时秒数从行创建时间续算：切会话/虚拟列表重挂载不再把「持续了 N 秒」重置。
+        startedAt={row.createdAt}
         {...(durationSeconds !== undefined ? { duration: durationSeconds } : {})}
       >
         {/* 附件重构合并时误丢了 streamingText 接线，导致摘要组件仍在但永远收到空文本。 */}
@@ -1841,6 +1848,7 @@ function MarkerDividerRow({
   markerSourceCommandId,
   icon,
   label,
+  detail,
   running = false,
   onClick,
 }: {
@@ -1851,6 +1859,8 @@ function MarkerDividerRow({
   markerSourceCommandId?: string;
   icon: React.ReactNode;
   label: React.ReactNode;
+  /** 标签后的附加信息（如压缩进度 ≈ tok / 平均 tok/s）。 */
+  detail?: React.ReactNode;
   running?: boolean;
   /** 传入即整行可点（fork→跳父会话）；不传为静态分隔线。 */
   onClick?: () => void;
@@ -1868,6 +1878,7 @@ function MarkerDividerRow({
         >
           {label}
         </span>
+        {detail}
       </span>
       <div aria-hidden="true" className="h-px min-w-8 flex-1 bg-border/50" />
     </>
@@ -1920,13 +1931,14 @@ const TimelineMarkerRowView = memo(function TimelineMarkerRowView({
   row: TimelineMarkerRow;
   context: ConversationRowRenderContext;
 }) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const isOfficeMode = useIsOfficeMode();
   const marker = row.marker;
   const modelSelectionView = context.modelSelectionView ?? null;
   const view = useMemo((): {
     icon: React.ReactNode;
     label: React.ReactNode;
+    detail?: React.ReactNode;
     running: boolean;
   } | null => {
     switch (marker.type) {
@@ -1946,9 +1958,32 @@ const TimelineMarkerRowView = memo(function TimelineMarkerRowView({
                   : marker.origin === "auto" && !automaticOptimization
                     ? "completedAuto"
                     : "completed";
+        const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+        // 压缩摘要不进入会话正文：运行中展示流式 ≈ token，完成后展示本次压缩的平均 tok/s，
+        // 与主回复的闪电指示器同款。字段来自 CLI marker 投影，旧快照缺省时不渲染。
+        const detail = running ? (
+          marker.streamedTokens !== undefined && marker.streamedTokens > 0 ? (
+            <span className="font-normal text-foreground-subtle">
+              ≈ {numberFormat.format(marker.streamedTokens)} tok
+            </span>
+          ) : undefined
+        ) : marker.status === "success" &&
+          marker.tokensPerSecond !== undefined &&
+          marker.tokensPerSecond > 0 ? (
+          <span className="inline-flex select-none items-center gap-0.5 text-ui-sm text-foreground-subtlest">
+            <ZapIcon
+              aria-hidden
+              className="size-3.5 shrink-0 [--lucide-filter:none]"
+              style={{ fill: "currentColor" }}
+              strokeWidth={0}
+            />
+            {numberFormat.format(marker.tokensPerSecond)} tok/s
+          </span>
+        ) : undefined;
         return {
           icon: MARKER_ARCHIVE_ICON,
           label: intl.formatMessage({ id: `${scope}.${statusMessage}` }),
+          detail,
           running,
         };
       }
@@ -2020,7 +2055,7 @@ const TimelineMarkerRowView = memo(function TimelineMarkerRowView({
       default:
         return null;
     }
-  }, [intl, isOfficeMode, marker, modelSelectionView]);
+  }, [intl, locale, isOfficeMode, marker, modelSelectionView]);
 
   // fork 跳父会话（Tier 1）：仅 forkNotice 且宿主提供 onNavigateToRow 时可点，
   // 切到 marker.parentSessionId（rowId 预留 Tier 2 精确滚动，当前恒 0 占位）。
@@ -2052,6 +2087,7 @@ const TimelineMarkerRowView = memo(function TimelineMarkerRowView({
       markerSourceCommandId={row.sourceCommandId}
       icon={view.icon}
       label={view.label}
+      detail={view.detail}
       running={view.running}
       onClick={handleClick}
     />
