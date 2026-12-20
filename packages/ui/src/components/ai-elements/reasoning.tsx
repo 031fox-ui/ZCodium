@@ -17,7 +17,10 @@ import { cn } from "../lib/utils.js";
 import { TID_CHAT_REASONING_CONTENT, TID_CHAT_REASONING_TRIGGER } from "@zcode/shared";
 import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { estimateApproximateTokenCount } from "@/lib/tokenNumberFormat.js";
+import {
+  createApproximateTokenCounter,
+  type ApproximateTokenCounter,
+} from "@/lib/tokenNumberFormat.js";
 import { QueuedSummaryContent } from "@/ToolCallBlocks/QueuedSummaryContent.js";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import {
@@ -303,11 +306,16 @@ export const ReasoningTrigger = memo(
       expanded: isOpen,
     });
     const { intl } = useZCodeIntl();
-    // 与读取工具的 token 概算同一口径；完成态仍用整段思考文本估算。
-    const approxTokens = useMemo(
-      () => (showTokenCount ? estimateApproximateTokenCount(streamingText) : 0),
-      [showTokenCount, streamingText],
-    );
+    // 与读取工具的 token 概算同一口径；流式文本走增量计数器，只扫描新追加的后缀，
+    // 避免超长思考在每个 chunk 都对累计全文重扫（O(n²)）。
+    const tokenCounterRef = useRef<ApproximateTokenCounter | null>(null);
+    const approxTokens = useMemo(() => {
+      if (!showTokenCount) {
+        return 0;
+      }
+      tokenCounterRef.current ??= createApproximateTokenCounter();
+      return tokenCounterRef.current.count(streamingText);
+    }, [showTokenCount, streamingText]);
     const streamingSummary =
       isStreaming && !isOpen ? resolveReasoningStreamingSummary(streamingText) : null;
     const streamingSummaryRef = useRef<HTMLSpanElement | null>(null);
