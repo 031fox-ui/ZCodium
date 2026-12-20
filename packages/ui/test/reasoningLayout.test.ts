@@ -193,8 +193,14 @@ describe("Reasoning layout", () => {
     expect(html).toContain('data-reasoning-streaming-text="true"');
     expect(html).toContain('data-reasoning-streaming-roll="true"');
     expect(html).toMatch(
-      /class="[^"]*\btext-foreground-subtlest\b[^>]*data-reasoning-streaming-mask=/,
+      /class="[^"]*\btext-foreground-subtle\b[^>]*data-reasoning-streaming-mask=/,
     );
+    // 与官方 4.2 一致：思考标签与流式内容之间不再有「·」分隔。
+    const labelHtml = html.slice(
+      html.indexOf('data-reasoning-label="true"'),
+      html.indexOf('data-reasoning-streaming-line="true"'),
+    );
+    expect(labelHtml).not.toContain("·");
   });
 
   it("derives a stable rolling key per non-empty reasoning line", () => {
@@ -303,7 +309,7 @@ describe("Reasoning layout", () => {
     expect(html).toContain("思考");
     expect(html).not.toContain("思考过程");
     expect(html).toMatch(
-      /class="inline-flex items-center gap-2"><span class="font-medium[^>]*">思考<\/span><span class="font-normal[^>]*">·<\/span><span class="font-normal/,
+      /class="inline-flex items-center gap-2"><span class="font-medium[^>]*">思考<\/span><span class="font-normal[^>]*">持续了/,
     );
     expect(html).toMatch(/class="[^"]*\bfont-medium\b[^"]*">思考<\/span>/);
     expect(html).not.toMatch(/class="[^"]*\bfont-semibold\b[^"]*">思考<\/span>/);

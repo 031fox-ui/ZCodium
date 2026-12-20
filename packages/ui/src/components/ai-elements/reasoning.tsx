@@ -388,10 +388,9 @@ export const ReasoningTrigger = memo(
         <span className="inline-flex items-center gap-2">
           {/* 完成态“思考”单独使用 semibold，比同列工具类型标签更粗。
               统一为 medium，保持对话时间线的视觉层级一致。 */}
-          <span className="font-medium text-foreground-subtle">
+          <span className="font-medium text-foreground-subtlest">
             {intl.formatMessage({ id: "chat.reasoning.thought" })}
           </span>
-          <span className="font-normal text-foreground-subtlest">·</span>
           <span className="font-normal text-foreground-subtlest">
             {intl.formatMessage({ id: "chat.reasoning.durationFewSeconds" })}
           </span>
@@ -399,10 +398,9 @@ export const ReasoningTrigger = memo(
         </span>
       ) : (
         <span className="inline-flex items-center gap-2">
-          <span className="font-medium text-foreground-subtle">
+          <span className="font-medium text-foreground-subtlest">
             {intl.formatMessage({ id: "chat.reasoning.thought" })}
           </span>
-          <span className="font-normal text-foreground-subtlest">·</span>
           <span className="font-normal text-foreground-subtlest">
             {intl.formatMessage(
               { id: "chat.reasoning.durationSeconds" },
@@ -435,11 +433,10 @@ export const ReasoningTrigger = memo(
             <span className="shrink-0 whitespace-nowrap" data-reasoning-label="true">
               {thinkingMessage}
             </span>
-            {streamingSummary ? <span className="shrink-0 text-foreground-subtlest">·</span> : null}
             {streamingSummary ? (
               <span
                 ref={streamingSummaryRef}
-                className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-foreground-subtlest"
+                className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-foreground-subtle"
                 data-reasoning-streaming-mask={isStreamingSummaryOverflowing ? "both" : "none"}
                 data-reasoning-streaming-line="true"
                 data-reasoning-streaming-roll="true"
