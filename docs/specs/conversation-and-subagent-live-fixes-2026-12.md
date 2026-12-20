@@ -56,13 +56,16 @@
 ### 钩子详情
 
 - 会话轮末钩子弹层首行显示执行安全名（`displayName`：插件名 · 脚本/可执行文件），次行显示事件与工具上下文，右侧保留来源、耗时与状态/阻断原因。
-- 设置页钩子条目：插件 Hook、可导入 Hook 与只读（上游 zcode.json）Hook 点击打开详情弹窗（事件、匹配器、运行方式、命令、shell、后台、超时、状态消息、来源文件、启用态）；可编辑 Hook 点击仍进入编辑表单（表单本身即完整详情）。
+- 设置页钩子条目：插件 Hook、可导入 Hook 与只读（上游 zcode.json）Hook 点击打开详情弹窗（事件、匹配器、运行方式、命令、Shell、后台运行、超时时间、状态消息、来源文件、启用态）；可编辑 Hook 点击仍进入编辑表单（表单本身即完整详情）。
+- 插件详情页的 hook 组件详情与钩子设置页条目详情的字段、顺序与文案完全一致：匹配器缺省显示「匹配全部」，运行方式显示本地化文案（Shell 命令/进程），超时时间按协议字段显示 `ms`/`s` 单位，来源统一为「来源文件」。
 
 ### 设置页条目详情
 
-- 插件详情（已安装弹窗与商店详情共用 `PluginComponentGroups`）：mcp/技能/命令/hooks/agents 条目可点击；弹窗显示类型徽标、完整名称、完整描述；有内建翻译时默认显示翻译并提供「原文 / 翻译」切换；hook 条目在有 `hookDetails` 时补充事件/匹配器/类型/命令/后台/超时/来源。
+- 插件详情（已安装弹窗与商店详情共用 `PluginComponentGroups`）：mcp/技能/命令/hooks/agents 条目可点击；弹窗显示类型徽标、完整名称、完整描述；有内建翻译时默认显示翻译，并提供贴合在一起、形似开关的「原文 / 翻译」分段切换；hook 条目在有 `hookDetails` 时补充与钩子设置页一致的字段。
+- 技能设置页单条详情使用同一描述解析器与「原文 / 翻译」分段切换；内建双语技能（设计根技能）的「原文」收敛为纯英文，避免中英两段重复出现。
 - 子智能体设置：不可编辑条目（内置/插件/工作区）点击查看只读详情（作用域、来源、状态、模型、工具、技能、权限模式、轮数、所属插件、文件路径、诊断、系统提示词）；可编辑用户条目点击仍进入表单。
-- 内建设计插件 `design-resources` 的 82 个技能新增中文描述映射（`DESIGN_SKILL_DESCRIPTION_ZH`，仅 zh-CN；en-US/fa-IR 显示原文）。
+- 内建设计插件 `design-resources` 的 82 个技能新增中文描述映射（`DESIGN_SKILL_DESCRIPTION_ZH`，仅 zh-CN；en-US/fa-IR 显示原文），加上由既有 i18n 键覆盖的设计根技能，插件详情列出的 83 个技能在中文界面全部有译文。
+- 插件详情面包屑与列表/详情标题使用同一展示名解析：无 market listing 的内置插件（如 node-repl-host）显示「Node REPL 宿主」，不回退 manifest 英文名。
 
 ### 设计插件钩子超时
 
@@ -77,7 +80,7 @@
 - 设置：`validationAppSettings.ts`（`subagentMaxParallel` 唯一默认值 0）、`protocol.ts`、`subagent-runtime-config.ts`（ready 快照可选 `maxParallel`）、`test-ids.ts`。
 - 编辑重发：UI `SessionPane.handleEdit`；CLI `zcode-protocol-v4/commands/handlers/canonical-intent-replay.ts`。
 - 钩子弹层：`ui/v4/ConversationHookDetailsAction.tsx`（数据来自 `HookExecutionProjection.displayName` 等既有安全字段，不新增命令/路径到 wire）。
-- 设置详情：`ui/settings/PluginComponentGroups.tsx`、`PluginStoreDetailView.tsx`、`SubagentsSection.tsx`、`HooksList.tsx`；翻译映射并入 `ui/src/lib/builtinSkillI18n.ts`（`DESIGN_SKILL_DESCRIPTION_ZH`），`pluginBuiltInDescriptions.ts` 复用。
+- 设置详情：`ui/settings/PluginComponentGroups.tsx`、`PluginStoreDetailView.tsx`、`SubagentsSection.tsx`、`HooksList.tsx`、`SkillsSection.tsx`、`PluginsSection.tsx`（详情面包屑）；翻译映射并入 `ui/src/lib/builtinSkillI18n.ts`（`DESIGN_SKILL_DESCRIPTION_ZH` 与双语原文覆盖），`pluginBuiltInDescriptions.ts` 复用。
 
 ## 验收
 

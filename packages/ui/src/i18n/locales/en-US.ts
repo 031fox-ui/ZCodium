@@ -3025,6 +3025,9 @@ const enUS: Record<string, string> = {
     "e.g. /Users/name/certs/root-ca.pem",
   "settings.httpProxySavedHint":
     "Network proxy settings saved. Restart the app to take effect.",
+  "settings.descriptionLanguage.toggleLabel": "Description language",
+  "settings.descriptionLanguage.original": "Original",
+  "settings.descriptionLanguage.translated": "Translated",
   "settings.desktopChromiumHardwareAcceleration":
     "Chrome hardware acceleration",
   "settings.desktopChromiumHardwareAccelerationDescription":
@@ -4856,7 +4859,7 @@ const enUS: Record<string, string> = {
   "settings.skills.builtIn.skillCreator.description":
     "Create new skills, edit existing skills, and iterate wording. Use when writing SKILL.md from scratch, improving existing skills, turning repeated workflows into reusable skills, or refining skill descriptions to improve trigger reliability.",
   "settings.skills.builtIn.design.description":
-    "Design workflow for workspace deliverables: HTML design files, interactive prototypes and HTML slide decks, including UI/UX, color, brand and design review. Not for in-chat interactive views or mockups (use the visualize plugin) or .pptx generation (call the presentations plugin when a pptx is needed).",
+    "Design workflow for workspace deliverables: HTML design files, interactive prototypes and HTML slide decks, including UI/UX, color, brand and design review. Not for in-chat interactive views or mockups (visualize plugin) or .pptx generation (call the presentations plugin when a pptx is needed).",
   "settings.skills.builtIn.docx.description":
     "Complete DOCX document creation, editing, and analysis capabilities with support for revisions, comments, formatting preservation, and text extraction. Also handles Word format conversion: legacy .doc → .docx, DOCX → PDF, DOCX → images (PNG/JPG) for visual review or previews, and DOCX → Markdown/plain text extraction. Use for creating new documents, modifying content, handling revisions, adding comments, other professional Word document tasks, or when the user asks to convert, export, or render a Word document to another format.",
   "settings.skills.builtIn.docxViewer.description":
@@ -5452,17 +5455,7 @@ const enUS: Record<string, string> = {
   "settings.plugins.detail.component.unknown": "Components unavailable",
   "settings.plugins.detail.componentDetail.title": "Component details",
   "settings.plugins.detail.componentDetail.open": "View details for {name}",
-  "settings.plugins.detail.componentDetail.descriptionMode": "Description language",
-  "settings.plugins.detail.componentDetail.original": "Original",
-  "settings.plugins.detail.componentDetail.translated": "Translated",
   "settings.plugins.detail.componentDetail.noDescription": "No description",
-  "settings.plugins.detail.componentDetail.event": "Event",
-  "settings.plugins.detail.componentDetail.matcher": "Matcher",
-  "settings.plugins.detail.componentDetail.type": "Type",
-  "settings.plugins.detail.componentDetail.command": "Command",
-  "settings.plugins.detail.componentDetail.async": "Async",
-  "settings.plugins.detail.componentDetail.timeout": "Timeout",
-  "settings.plugins.detail.componentDetail.sourcePath": "Source",
   "settings.plugins.detail.configuration": "Configuration",
   "settings.plugins.detail.hooks": "Hooks",
   "settings.plugins.detail.hook.async": "Async",
@@ -5701,7 +5694,7 @@ const enUS: Record<string, string> = {
   "settings.hooks.matcher": "Matcher",
   "settings.hooks.command": "Command",
   "settings.hooks.sourcePath": "Source file",
-  "settings.hooks.timeout": "Timeout (seconds)",
+  "settings.hooks.timeout": "Timeout",
   "settings.hooks.searchPlaceholder": "Search hooks...",
   "settings.hooks.searchEmpty": "No hooks match your search.",
   "settings.hooks.backToList": "Back",

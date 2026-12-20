@@ -36,6 +36,7 @@ import { buildSkillMentionMarkdown } from "@/mentions/mentionMarkdown.js";
 import { filterSkillsForProvider } from "@/lib/skillSourceFilter.js";
 import { invalidateDeferredDraftSessionForSkillChange } from "@/lib/zcodeDraftSkillInvalidation.js";
 import { PluginStoreAvatar } from "@/settings/PluginStoreAvatar.js";
+import { DescriptionLanguageToggle } from "@/settings/PluginComponentGroups.js";
 import { SettingsResourceHeaderActions } from "@/settings/SettingsResourceHeaderActions.js";
 import {
   SettingsResourceGroupHeader,
@@ -62,7 +63,10 @@ import {
   selectPluginsForScope,
   selectSkillsForScope,
 } from "@/settings/pluginCapabilityProjection.js";
-import { BUILT_IN_SKILL_DESCRIPTION_KEYS } from "@/lib/builtinSkillI18n.js";
+import {
+  resolveSkillDisplayDescription,
+  resolveSkillOriginalDescription,
+} from "@/lib/builtinSkillI18n.js";
 
 function getWorkspaceBasename(workspacePath: string | null): string {
   if (!workspacePath) return "";
@@ -81,21 +85,41 @@ function formatSkillPublishedAt(timestamp: number | undefined): string | null {
 }
 
 /**
- * 内建技能（官方插件随产品分发的技能）的描述来自 SKILL.md frontmatter，是英文原文。
- * 设置页按技能名映射到 i18n 键显示本地化描述；SKILL.md 正文（给到模型的提示词）不受影响。
- * 非内建技能沿用原始描述，由技能作者维护，不在此翻译。
- * 映射表统一由 pluginBuiltInDescriptions 维护，供插件详情页与 `/` 面板复用，避免分叉。
+ * 内建技能描述统一走 builtinSkillI18n 的解析器：官方 i18n 键 + 设计 design-resources
+ * 的中文映射都在那里维护，设置页与插件详情页、`/` 面板共用同一事实源。
  */
 
-function resolveBuiltInSkillDescription(
-  skill: SkillSummary,
-  intl: { formatMessage: (descriptor: { id: string }) => string },
-): string | null {
-  const key = BUILT_IN_SKILL_DESCRIPTION_KEYS[skill.name];
-  if (key) {
-    return intl.formatMessage({ id: key });
-  }
-  return null;
+/**
+ * 技能详情里的描述块：内建技能有本地化描述时默认显示翻译，并提供「原文 / 翻译」
+ * 分段开关；原文对双语内建技能收敛为纯英文（resolveSkillOriginalDescription）。
+ */
+function SkillDescriptionBlock({ skill }: { skill: SkillSummary }) {
+  const { intl, locale } = useZCodeIntl();
+  const translated = resolveSkillDisplayDescription(skill, intl, locale);
+  const original = resolveSkillOriginalDescription(skill);
+  const hasToggle = translated !== original;
+  const [showOriginal, setShowOriginal] = useState(false);
+  const description = hasToggle && showOriginal ? original : translated;
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <div className="text-ui-base font-medium text-foreground">
+          {intl.formatMessage({
+            id: "settings.skills.detail.description",
+          })}
+        </div>
+        {hasToggle ? (
+          <DescriptionLanguageToggle showOriginal={showOriginal} onChange={setShowOriginal} />
+        ) : null}
+      </div>
+      <div className="max-h-40 overflow-auto whitespace-pre-wrap text-ui-base/relaxed text-foreground-subtle">
+        {description ||
+          intl.formatMessage({
+            id: "settings.skills.noDescription",
+          })}
+      </div>
+    </div>
+  );
 }
 
 function SkillDetailField({
@@ -630,11 +654,10 @@ export function SkillsSection({
             <span className="truncate text-ui-base font-medium text-foreground">{skill.name}</span>
           </div>
           <div className="mt-0.5 truncate text-ui-sm text-foreground-subtle">
-            {resolveBuiltInSkillDescription(skill, intl) ??
-              (skill.description ||
-                intl.formatMessage({
-                  id: "settings.skills.noDescription",
-                }))}
+            {resolveSkillDisplayDescription(skill, intl, locale) ||
+              intl.formatMessage({
+                id: "settings.skills.noDescription",
+              })}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -901,20 +924,7 @@ export function SkillsSection({
                 <DialogTitle className="truncate pr-8 text-ui-lg">{detailSkill.name}</DialogTitle>
               </DialogHeader>
               <div className="min-h-0 space-y-4 overflow-auto px-4 py-5">
-                <div className="grid gap-1.5">
-                  <div className="text-ui-base font-medium text-foreground">
-                    {intl.formatMessage({
-                      id: "settings.skills.detail.description",
-                    })}
-                  </div>
-                  <div className="max-h-40 overflow-auto whitespace-pre-wrap text-ui-base/relaxed text-foreground-subtle">
-                    {resolveBuiltInSkillDescription(detailSkill, intl) ??
-                      (detailSkill.description ||
-                        intl.formatMessage({
-                          id: "settings.skills.noDescription",
-                        }))}
-                  </div>
-                </div>
+                <SkillDescriptionBlock key={detailSkill.id} skill={detailSkill} />
                 <div className="grid grid-cols-2 gap-x-6 gap-y-3">
                   <SkillDetailField
                     label={intl.formatMessage({
