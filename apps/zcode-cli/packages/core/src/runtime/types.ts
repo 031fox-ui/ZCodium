@@ -154,6 +154,11 @@ export interface AgentRuntimeConfig {
     outputRootDir?: string;
     profiles?: readonly AgentProfile[];
     builtInModelSelectionOverrides?: Partial<Record<"general-purpose" | "Explore", ModelSelection>>;
+    /**
+     * 自定义修改「子代理并行数量」：同一父会话同时运行的子代理上限；缺省/0 = 不限。
+     * Host 每轮快照可覆盖（子代理快照的 maxParallel 优先），修改后下一轮生效。
+     */
+    maxParallel?: number;
   };
   toolAllowlist?: readonly string[];
   toolDisallowlist?: readonly string[];

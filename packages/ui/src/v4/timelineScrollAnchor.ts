@@ -62,6 +62,23 @@ export function resolveFollowingAfterScroll(input: {
 }
 
 /**
+ * scroll 事件是否由视口几何变化（窗口缩放、系统缩放 / DPI 变更、面板布局）引起。
+ *
+ * 用户滚动只改 scrollTop，不会改视口高度；若本次 scroll 读到的 clientHeight 与
+ * 上次已账目高度不同，说明刚发生过 reflow（Chromium 会先按新布局重新钳制
+ * scrollTop 并派发 scroll，之后才派发 resize / ResizeObserver）。这类 scroll 是
+ * 重排副作用，必须按「布局」来源处理：否则会落在 250ms guard 之外被误判成用户
+ * 上滚，撤销跟随态、视图离开底部，只能手动划回。
+ */
+export function isViewportGeometryReflow(
+  lastObservedViewportHeight: number,
+  viewportHeight: number,
+): boolean {
+  if (lastObservedViewportHeight <= 0 || viewportHeight <= 0) return false;
+  return Math.abs(viewportHeight - lastObservedViewportHeight) >= 1;
+}
+
+/**
  * 内容变化（新行追加 / 流式 delta 撑高 / 动态测高修正）后的动作：
  * 跟随中 → 贴底；已解除 → 保持阅读位置（绝不拉回）。
  */

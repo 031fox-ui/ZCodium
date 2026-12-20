@@ -22,8 +22,12 @@ interface HookDetailItem {
   blockReason?: string;
   durationMs?: number;
   eventName: HookInvocationRow["hookEventName"];
+  /** 显示安全的钩子名（插件名 · 脚本/可执行文件），由 CLI 投影从 commandDisplay 派生。 */
+  displayName: string;
+  pluginName?: string;
   sourceKind: HookExecutionProjection["sourceKind"];
   status: HookDetailStatus | null;
+  toolName?: string;
 }
 
 function buildHookDetailItems(rows: readonly HookInvocationRow[]): HookDetailItem[] {
@@ -41,9 +45,12 @@ function buildHookDetailItems(rows: readonly HookInvocationRow[]): HookDetailIte
         ...(execution.state !== "running" && execution.durationMs !== undefined
           ? { durationMs: execution.durationMs }
           : {}),
+        displayName: execution.displayName,
         eventName: row.hookEventName,
+        ...(execution.pluginName ? { pluginName: execution.pluginName } : {}),
         sourceKind: execution.sourceKind,
         status: hookDetailStatus(execution),
+        ...(execution.toolName ? { toolName: execution.toolName } : {}),
       });
     }
   }
@@ -90,12 +97,19 @@ const HookDetailItemRow = memo(function HookDetailItemRow({ item }: { item: Hook
   const { intl } = useZCodeIntl();
   const sourceLabel = intl.formatMessage({ id: `chat.hooks.source.${item.sourceKind}` });
   const durationLabel = item.durationMs === undefined ? null : formatHookDuration(item.durationMs);
+  // 首行是该次执行「具体是哪个钩子」（插件名 · 脚本/可执行文件），次行补事件与工具上下文；
+  // 事件名单独放首行时用户只看得到 UserPromptSubmit/PreToolUse，无法知道实际执行了什么。
+  const contextParts: string[] = [item.eventName];
+  if (item.toolName) contextParts.push(item.toolName);
   return (
     <li className="min-w-0 px-3 py-1.5 text-ui-sm">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 flex-1 break-words font-mono text-foreground">
-          {item.eventName}
-        </span>
+      <div className="flex min-w-0 items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="min-w-0 break-words font-mono text-foreground">{item.displayName}</div>
+          <div className="mt-0.5 min-w-0 truncate text-ui-xs text-foreground-subtle">
+            {contextParts.join(" · ")}
+          </div>
+        </div>
         <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 text-ui-xs text-foreground-subtle">
           <span>{sourceLabel}</span>
           {durationLabel ? <span className="text-foreground-subtlest">{durationLabel}</span> : null}

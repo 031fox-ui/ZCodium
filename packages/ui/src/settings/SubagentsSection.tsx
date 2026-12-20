@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { completeNewModelSelection } from "@zcode/provider";
@@ -30,11 +31,13 @@ import {
 } from "@zcode/shared";
 import {
   TID_SUBAGENT_BUILT_IN_MODEL_TRIGGER,
+  TID_SUBAGENT_DETAIL_DIALOG,
   TID_SUBAGENT_ROW,
   testId,
 } from "@zcode/shared/test-ids";
 import type { ModelSelectionView } from "@zcode/services";
 import { Button } from "@/components/ui/button.js";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
 import { Input } from "@/components/ui/input.js";
 import {
   Select,
@@ -60,6 +63,7 @@ import { useModelSelectionServiceView } from "@/hooks/useModelSelectionView.js";
 import { useConfigWorkspaceServicesResolution as useWorkspaceServicesResolution } from "@/workspace-config-catalog/index.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { resolveBuiltInSubagentDescription as resolveBuiltInSubagentDescriptionByName } from "@/settings/pluginBuiltInDescriptions.js";
+import { resolveSubagentSourceLabel } from "@/lib/builtinSkillI18n.js";
 import {
   buildRegistryModelSelectGroups,
   resolveModelDisplayName,
@@ -526,6 +530,7 @@ function AgentListRow({
   onModelOverrideChange,
   onDelete,
   onEdit,
+  onOpenDetail,
   onToggle,
 }: {
   agent: AgentSummary;
@@ -541,6 +546,7 @@ function AgentListRow({
   ) => Promise<void>;
   onDelete: (agent: AgentSummary) => void;
   onEdit: (agent: AgentSummary) => void;
+  onOpenDetail: (agent: AgentSummary) => void;
   onToggle: (agent: AgentSummary, enabled: boolean) => void;
 }) {
   const { intl } = useZCodeIntl();
@@ -581,7 +587,7 @@ function AgentListRow({
           : "grid-cols-[auto_minmax(0,1fr)_auto]",
       )}
       {...settingsResourceRowInteraction(
-        rowEditable ? () => onEdit(agent) : undefined,
+        rowEditable ? () => onEdit(agent) : () => onOpenDetail(agent),
       )}
     >
       <div className="relative shrink-0" aria-hidden="true">
@@ -693,6 +699,159 @@ function AgentListRow({
         </div>
       </div>
     </div>
+  );
+}
+
+/** 只读详情：内置/插件等不可编辑条目点击行打开；可编辑用户条目点击仍进入编辑表单。 */
+function SubagentDetailDialog({
+  agent,
+  open,
+  onOpenChange,
+}: {
+  agent: AgentSummary | null;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { intl, locale } = useZCodeIntl();
+  if (!agent) return null;
+  const description =
+    resolveBuiltInSubagentDescriptionByName(agent.name, intl) ?? agent.description;
+  const modelSelection =
+    agent.modelSelectionOverride ?? agent.modelSelection ?? agent.defaultModelSelection;
+  const reasoningLevel = modelSelection?.options?.reasoningLevel;
+  const modelText = agent.inheritParentModel
+    ? intl.formatMessage({ id: "settings.subagents.model.followMain" })
+    : modelSelection
+      ? `${modelSelection.providerId}/${modelSelection.modelId}${reasoningLevel ? ` · ${reasoningLevel}` : ""}`
+      : intl.formatMessage({ id: "settings.subagents.model.inherit" });
+  const toolsText = allowsAllTools(agent.tools)
+    ? intl.formatMessage({ id: "settings.subagents.tools.all" })
+    : (agent.tools ?? []).join(", ");
+  const scopeLabel = intl.formatMessage({
+    id:
+      agent.scope === "workspace"
+        ? "settings.subagents.scope.workspace"
+        : agent.scope === "built-in"
+          ? "settings.subagents.scope.builtIn"
+          : "settings.subagents.scope.user",
+  });
+  const sourceLabel = resolveSubagentSourceLabel(agent.scope, agent.source, locale);
+  const rows: Array<{ key: string; label: string; value: ReactNode }> = [
+    { key: "scope", label: intl.formatMessage({ id: "settings.subagents.scope.label" }), value: scopeLabel },
+    {
+      key: "source",
+      label: intl.formatMessage({ id: "settings.subagents.detail.source" }),
+      value: sourceLabel,
+    },
+    {
+      key: "status",
+      label: intl.formatMessage({ id: "settings.subagents.detail.status" }),
+      value: agent.enabled
+        ? intl.formatMessage({ id: "settings.subagents.filter.enabled" })
+        : intl.formatMessage({ id: "settings.subagents.filter.disabled" }),
+    },
+    {
+      key: "model",
+      label: intl.formatMessage({ id: "settings.subagents.table.model" }),
+      value: <span className="font-mono">{modelText}</span>,
+    },
+    {
+      key: "tools",
+      label: intl.formatMessage({ id: "settings.subagents.table.tools" }),
+      value: <span className="break-words font-mono">{toolsText || "—"}</span>,
+    },
+  ];
+  if (agent.skills?.length) {
+    rows.push({
+      key: "skills",
+      label: intl.formatMessage({ id: "settings.subagents.form.skills.label" }),
+      value: <span className="break-words font-mono">{agent.skills.join(", ")}</span>,
+    });
+  }
+  if (agent.permissionMode) {
+    rows.push({
+      key: "permissionMode",
+      label: intl.formatMessage({ id: "settings.subagents.form.permissionMode.label" }),
+      value: <span className="font-mono">{agent.permissionMode}</span>,
+    });
+  }
+  if (agent.maxTurns !== undefined) {
+    rows.push({
+      key: "maxTurns",
+      label: intl.formatMessage({ id: "settings.subagents.form.maxTurns.label" }),
+      value: String(agent.maxTurns),
+    });
+  }
+  if (agent.pluginName) {
+    rows.push({
+      key: "plugin",
+      label: intl.formatMessage({ id: "settings.subagents.detail.plugin" }),
+      value: agent.pluginName,
+    });
+  }
+  if (agent.path) {
+    rows.push({
+      key: "path",
+      label: intl.formatMessage({ id: "settings.subagents.detail.path" }),
+      value: <span className="break-all font-mono text-ui-sm">{agent.path}</span>,
+    });
+  }
+  if (agent.diagnostics?.length) {
+    rows.push({
+      key: "diagnostics",
+      label: intl.formatMessage({ id: "settings.subagents.detail.diagnostics" }),
+      value: (
+        <ul className="space-y-1 text-warning">
+          {agent.diagnostics.map((diagnostic) => (
+            <li key={`${diagnostic.code}:${diagnostic.path ?? ""}`} className="break-words">
+              {diagnostic.message}
+            </li>
+          ))}
+        </ul>
+      ),
+    });
+  }
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[calc(100vh-3rem)] w-[min(640px,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden p-0"
+        data-testid={TID_SUBAGENT_DETAIL_DIALOG}
+      >
+        <div className="border-b border-border px-5 pb-3 pr-12 pt-5">
+          <DialogTitle className="min-w-0 break-words text-ui-lg font-semibold text-foreground">
+            {agent.name}
+          </DialogTitle>
+          <p className="mt-1 text-ui-base leading-relaxed text-foreground-subtle">
+            {description ||
+              intl.formatMessage({ id: "settings.subagents.noDescription" })}
+          </p>
+        </div>
+        <div className="max-h-[calc(100vh-11rem)] space-y-4 overflow-y-auto px-5 py-4">
+          <dl className="space-y-2 text-ui-base">
+            {rows.map((row) => (
+              <div key={row.key} className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3">
+                <dt className="text-foreground-subtle">{row.label}</dt>
+                <dd className="min-w-0 break-words text-foreground">{row.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="space-y-1.5">
+            <h3 className="text-ui-base font-medium text-foreground">
+              {intl.formatMessage({ id: "settings.subagents.detail.systemPrompt" })}
+            </h3>
+            {agent.systemPrompt ? (
+              <pre className="max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-surface px-3 py-2 font-mono text-ui-sm leading-relaxed text-foreground-subtle">
+                {agent.systemPrompt}
+              </pre>
+            ) : (
+              <p className="text-ui-sm text-foreground-subtle">
+                {intl.formatMessage({ id: "settings.subagents.detail.systemPromptEmpty" })}
+              </p>
+            )}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1915,6 +2074,8 @@ export function SubagentsSection({
     },
     [openForm],
   );
+  // 只读条目（内置 / 插件 / 工作区）点击行查看详情；可编辑条目仍点击进入表单。
+  const [detailAgent, setDetailAgent] = useState<AgentSummary | null>(null);
 
   const canManageUserAgents =
     activeScope === "workspace"
@@ -2092,6 +2253,7 @@ export function SubagentsSection({
             onModelOverrideChange={handleModelOverrideChange}
             onDelete={handleDelete}
             onEdit={handleEdit}
+            onOpenDetail={setDetailAgent}
             onToggle={handleToggle}
           />
         </div>
@@ -2269,6 +2431,13 @@ export function SubagentsSection({
           ) : null}
         </div>
       )}
+      <SubagentDetailDialog
+        agent={detailAgent}
+        open={detailAgent !== null}
+        onOpenChange={(open) => {
+          if (!open) setDetailAgent(null);
+        }}
+      />
     </div>
   );
 }

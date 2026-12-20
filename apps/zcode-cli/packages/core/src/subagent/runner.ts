@@ -3,7 +3,7 @@
 // Subagent Runner
 // ============================================================
 
-import type { GetAgentDefinitions } from "./definitions.js";
+import { createSubagentSeatGate, type GetAgentDefinitions } from "./definitions.js";
 import {
   AgentErrorCode,
   CoreErrorType,
@@ -127,6 +127,8 @@ export interface ExploreSubagentPortOptions {
   getAllowedTools?: (profile: AgentProfile) => readonly string[];
   inactivityTimeoutMs?: number;
   autoBackgroundMs?: number;
+  /** 启动兜底上限；Host 每轮快照（getAgentDefinitions().maxParallel）优先。0/缺省 = 不限。 */
+  maxParallel?: number;
   logger?: Logger;
 }
 
@@ -138,6 +140,10 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
     builtInModelSelectionOverrides: options.builtInModelSelectionOverrides,
   });
   const getProfiles = () => options.getAgentDefinitions?.().activeAgents ?? initialProfiles;
+  // 子代理并行闸门：每次 acquire 现读上限（每轮快照），因此设置修改只影响之后启动的子代理。
+  const seatGate = createSubagentSeatGate(
+    () => options.getAgentDefinitions?.().maxParallel ?? options.maxParallel,
+  );
   const autoBackgroundMs = normalizeAutoBackgroundMs(options.autoBackgroundMs);
 
   const port: SubagentPort & { start: NonNullable<SubagentPort["start"]> } = {
@@ -192,6 +198,16 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
       runOptions?: SubagentRunOptions,
     ): Promise<AgentOutput> {
       const { profile, request } = resolveAgentProfileForRequest(getProfiles(), rawRequest);
+      // 并行数量上限：排队等待席位（可被父 turn/工具取消）；席位随子代理真正结束释放。
+      const releaseSeat = await seatGate.acquire(
+        runOptions?.signal ?? new AbortController().signal,
+      );
+      let seatReleased = false;
+      const releaseSeatOnce = () => {
+        if (seatReleased) return;
+        seatReleased = true;
+        releaseSeat();
+      };
       const lifecycle = createSubagentLifecycle(options, request, profile);
       const startedAt = new Date(lifecycle.startedAt);
 
@@ -210,6 +226,7 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
         // 启动元数据写入失败时，child runtime 还没有开始执行；
         // 保留 running task 会让父 runtime 误以为仍有后台任务并持续 defer。
         registry.remove(lifecycle.agentId);
+        releaseSeatOnce();
         throw error;
       }
 
@@ -273,6 +290,9 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
         },
       );
       void completionPromise.catch((error: unknown) => readyGate.reject(error));
+      // 席位随「子代理执行真正结束」释放：转后台或提前返回父轮都还在占用一个并行名额，
+      // 只有 completionPromise 落定才说明这个子代理不再运行。
+      void completionPromise.then(releaseSeatOnce, releaseSeatOnce);
       try {
         await guardSubagentPromiseWithAbort(
           readyGate.promise,
@@ -286,6 +306,7 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
         taskAbort.dispose();
         borrowedForegroundAgentIds.delete(lifecycle.agentId);
         registry.remove(lifecycle.agentId);
+        releaseSeatOnce();
         throw error;
       }
 
@@ -458,6 +479,16 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
       startOptions?: SubagentStartOptions,
     ): Promise<AgentBackgroundedOutput> {
       const { profile, request } = resolveAgentProfileForRequest(getProfiles(), rawRequest);
+      // 后台子代理同样占用一个并行席位，直到它在后台真正结束才释放。
+      const releaseSeat = await seatGate.acquire(
+        startOptions?.signal ?? new AbortController().signal,
+      );
+      let seatReleased = false;
+      const releaseSeatOnce = () => {
+        if (seatReleased) return;
+        seatReleased = true;
+        releaseSeat();
+      };
       const lifecycle = createSubagentLifecycle(options, request, profile);
       const startedAt = new Date(lifecycle.startedAt);
       const output = createAgentBackgroundedOutput(request, lifecycle);
@@ -476,6 +507,7 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
       } catch (error) {
         // setup 失败时移除 registry 记录，避免 fake running background task。
         registry.remove(lifecycle.agentId);
+        releaseSeatOnce();
         throw error;
       }
 
@@ -521,13 +553,18 @@ export function createExploreSubagentPort(options: ExploreSubagentPortOptions): 
           },
           onSessionStartFailed: readyGate.reject,
         },
-        taskAbort.dispose,
+        () => {
+          taskAbort.dispose();
+          releaseSeatOnce();
+        },
       );
       try {
         await readyGate.promise;
       } catch (error) {
         taskAbort.abort(error);
         registry.remove(lifecycle.agentId);
+        // 后台执行已由 onSettled 释放；这里兜底 start 自身在 spawn 前中止的路径。
+        releaseSeatOnce();
         throw error;
       }
 

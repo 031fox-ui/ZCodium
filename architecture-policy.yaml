@@ -1286,3 +1286,9 @@ exceptions:
       - packages/desktop/src/main/browserView/chromeExtension/index.ts
       - packages/desktop/src/main/browserView/chromeExtension/module.ts
     reason: 移植官方 Chrome 扩展连接器：扩展资源与 Main 侧 chrome-extension-bridge 模块，只监听 127.0.0.1 且不引入遥测；模块清单已声明 managed 边界，接管 packages/desktop/src/main 整体需要单独的模块边界重构，本次不改其他文件归属。
+  - id: subagent-parallel-snapshot-fields-edit
+    rule: unmanaged-new-file
+    paths:
+      - apps/zcode-cli/packages/core/src/subagent/definitions.ts
+      - packages/shared/src/subagent-runtime-config.ts
+    reason: 两个文件随上游 4.2 引入（upstream-snapshot 的 introduced 清单）；本次只追加「子代理并行数量」maxParallel 字段与只读 limits 参数，协议形状保持可选以兼容旧快照，快照文件内容未改；接管 zcode-cli/shared 整体不在本次范围内。

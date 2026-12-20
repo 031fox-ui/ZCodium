@@ -1,6 +1,9 @@
 import type { IntlInstance } from "@/i18n/IntlProvider.js";
-import type { ZCodePluginComponentKind } from "@zcode/shared";
-import { BUILT_IN_SKILL_DESCRIPTION_KEYS } from "@/lib/builtinSkillI18n.js";
+import type { Locale, ZCodePluginComponentKind } from "@zcode/shared";
+import {
+  BUILT_IN_SKILL_DESCRIPTION_KEYS,
+  DESIGN_SKILL_DESCRIPTION_ZH,
+} from "@/lib/builtinSkillI18n.js";
 
 /**
  * 内建命令名称 → i18n 键。
@@ -64,17 +67,24 @@ export function resolveBuiltInSubagentDescription(
  * 按名称 + 类型映射到 i18n 键显示本地化描述；实际给到模型的提示词不受影响。
  * 非内建组件沿用原始描述，由插件作者维护，不在此翻译。
  *
+ * 设计插件 design-resources 的技能不在 i18n 键表里，走 DESIGN_SKILL_DESCRIPTION_ZH 的
+ * 独立中文映射（仅 zh-CN；en-US/fa-IR 显示原始英文描述）。
+ *
  * 插件子智能体的 name 格式为「插件名:子智能体名」，按后缀匹配内建映射。
  */
 export function resolveBuiltInPluginComponentDescription(
   name: string,
   kind: ZCodePluginComponentKind,
   intl: IntlInstance,
+  locale?: Locale,
 ): string | null {
   if (kind === "skill") {
     const key = BUILT_IN_SKILL_DESCRIPTION_KEYS[name];
     if (key) {
       return intl.formatMessage({ id: key });
+    }
+    if (locale === "zh-CN") {
+      return DESIGN_SKILL_DESCRIPTION_ZH[name] ?? null;
     }
   }
   if (kind === "agent") {

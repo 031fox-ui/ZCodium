@@ -671,6 +671,7 @@ export function SettingsPage({
   const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
   const stickyExpandableBlockHeaderEnabled =
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
+  const subagentMaxParallel = sharedSettings?.subagentMaxParallel ?? 0;
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
@@ -887,6 +888,12 @@ export function SettingsPage({
   const handleStickyExpandableBlockHeaderEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ stickyExpandableBlockHeaderEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleSubagentMaxParallelChange = useCallback(
+    async (value: number) => {
+      await updateSharedSettings({ subagentMaxParallel: value });
     },
     [updateSharedSettings],
   );
@@ -1525,6 +1532,8 @@ export function SettingsPage({
                             onStickyExpandableBlockHeaderEnabledChange={
                               handleStickyExpandableBlockHeaderEnabledChange
                             }
+                            subagentMaxParallel={subagentMaxParallel}
+                            onSubagentMaxParallelChange={handleSubagentMaxParallelChange}
                           />
                         ) : activeSection === "personalization" ? (
                           <ServiceProvider services={localHostServices}>

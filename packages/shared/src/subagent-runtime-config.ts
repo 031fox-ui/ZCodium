@@ -27,6 +27,11 @@ export const subagentRuntimeConfigSchema = z.discriminatedUnion("kind", [
         subagentRuntimeStateSchema.shape.builtInModelSelectionOverrides,
       pluginAgentModelSelectionOverrides:
         subagentRuntimeStateSchema.shape.pluginAgentModelSelectionOverrides,
+      /**
+       * 自定义修改：单会话子代理并行数量上限。缺席 = 不限（旧 Host 兼容；schema 是 strict 的，
+       * 不能把新字段设成必填）。Host 只在用户设置非 0 时下发。
+       */
+      maxParallel: z.number().int().min(1).max(50).optional(),
     })
     .strict(),
   z.object({ kind: z.literal("built-in-fallback") }).strict(),

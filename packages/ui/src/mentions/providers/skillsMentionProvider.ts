@@ -41,7 +41,7 @@ export function mapSkillsToMentionItemsForTest(
   return uniqueSkills.map((skill) => {
     const sourceLabel = resolveSkillSourceLabel(skill.scope, locale);
     const description = intl
-      ? resolveSkillDisplayDescription(skill, intl)
+      ? resolveSkillDisplayDescription(skill, intl, locale)
       : skill.description;
     return {
       id: `skill:${skill.id}`,

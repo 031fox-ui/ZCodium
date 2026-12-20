@@ -92,6 +92,7 @@ import {
   historyPrefetchTriggerPx,
   initialFollowing,
   isAtBottom,
+  isViewportGeometryReflow,
   prependScrollAdjustment,
   prependVirtualAnchorAdjustment,
   reconcileFollowingForContentAnchor,
@@ -574,6 +575,11 @@ function ConversationTimelineImpl({
   // 程序化写入（贴底/prepend 平移）后的回读值。贴底 effect 拿它对账未观察滚动
   // （滚动已发生、scroll 事件未派发），防止过期 following=true 把用户/测试的上滚拽回底部。
   const lastObservedScrollTopRef = useRef(0);
+  // 组件「已账目」的视口高度：scroll 事件读取值 + 每次布局提交后的回读值。
+  // 系统缩放 / DPI 变更时 Chromium 先按新布局钳制 scrollTop 再派发 scroll，
+  // 该事件晚于视口高度变化、未必落在 250ms 布局 guard 内，用高度差识别这种
+  // reflow 派生的 scroll（见 isViewportGeometryReflow），避免撤销跟随态。
+  const lastObservedViewportHeightRef = useRef(0);
   // prepend 锚定基线（上一 commit 的首行/总高度），见下方对账效应。
   const prependAnchorRef = useRef<{
     firstRowId: number | null;
@@ -1188,6 +1194,7 @@ function ConversationTimelineImpl({
     element.scrollTop = responsiveCenteredEmptyLayout ? 0 : element.scrollHeight;
     // 回读取钳制后的落点入账（浏览器会把赋值钳到最大可滚动距离）。
     lastObservedScrollTopRef.current = element.scrollTop;
+    lastObservedViewportHeightRef.current = element.clientHeight;
     syncTurnNavigatorViewport(element);
     userAdjustedScrollSinceRestoreRef.current = false;
     cacheCurrentScrollMemoryState(element);
@@ -1206,6 +1213,7 @@ function ConversationTimelineImpl({
 
     stableContentWidthRef.current = contentColumn.clientWidth;
     let observedViewportHeight = scrollRef.current?.clientHeight ?? 0;
+    lastObservedViewportHeightRef.current = observedViewportHeight;
     let observeContentFrame: number | null = null;
     let disposed = false;
     const observer = new ResizeObserver(() => {
@@ -1214,6 +1222,7 @@ function ConversationTimelineImpl({
       if (!element) return;
       const viewportHeightChanged = observedViewportHeight !== element.clientHeight;
       observedViewportHeight = element.clientHeight;
+      lastObservedViewportHeightRef.current = observedViewportHeight;
       if (nextWidth === stableContentWidthRef.current && !viewportHeightChanged) return;
       markLayoutScrollGuard();
       commitFollowing(
@@ -1322,6 +1331,23 @@ function ConversationTimelineImpl({
     virtualizer,
   ]);
 
+  // 窗口 / 系统缩放（DPI 变更、浏览器 zoom）会连续触发多帧 reflow：先钳制 scrollTop
+  // 派发 scroll，再触发 resize 与各层 ResizeObserver 测高。跟随中时在 resize 一开始
+  // 就登记布局 guard，让这一整批 scroll 都按「布局」来源处理，由 scroll 容器的
+  // ResizeObserver 统一重新贴底；否则 guard 空窗期的 scroll 会把 following 清掉，
+  // 视图停在半途，只能手动划回底部。
+  useLayoutEffect(() => {
+    const markOnViewportResize = () => {
+      if (followingRef.current) markLayoutScrollGuard();
+    };
+    window.addEventListener("resize", markOnViewportResize);
+    window.visualViewport?.addEventListener("resize", markOnViewportResize);
+    return () => {
+      window.removeEventListener("resize", markOnViewportResize);
+      window.visualViewport?.removeEventListener("resize", markOnViewportResize);
+    };
+  }, [markLayoutScrollGuard]);
+
   useLayoutEffect(() => {
     const element = liveTailRef.current;
     const cacheKey = getUnitHeightCacheKey(liveUnit ?? undefined);
@@ -1418,6 +1444,13 @@ function ConversationTimelineImpl({
       programmaticScrollFrameRef.current !== null &&
       Math.abs(element.scrollTop - lastObservedScrollTopRef.current) < 1;
     const userScrollIntent = getActiveUserScrollIntent();
+    // 视口高度与已账目值不同 ⇒ 刚发生 reflow（窗口/系统缩放、DPI 或面板布局），
+    // 该 scroll 由重新钳制 scrollTop 派生，必须按布局处理：否则可能晚于
+    // 250ms guard 被误判为用户上滚，跟随态被撤销、视图离开底部。
+    const viewportReflow = isViewportGeometryReflow(
+      lastObservedViewportHeightRef.current,
+      element.clientHeight,
+    );
     // 用户输入优先；其余 scroll 若落在内容/测高 guard 内视为布局补偿，guard 外的
     // 未分类事件继续按真实用户滚动处理，兼容原生滚动条和辅助技术。
     const scrollSource =
@@ -1425,7 +1458,7 @@ function ConversationTimelineImpl({
         ? "user"
         : programmaticScroll
           ? "programmatic"
-          : Date.now() <= layoutScrollGuardUntilRef.current
+          : viewportReflow || Date.now() <= layoutScrollGuardUntilRef.current
             ? "layout"
             : "user";
     // virtualizer 的原生 offset observer 会先于 React onScroll 入账；到这里即可确认它
@@ -1434,6 +1467,7 @@ function ConversationTimelineImpl({
       suppressVirtualizerAdjustmentDuringRestoreRef.current = false;
     }
     lastObservedScrollTopRef.current = element.scrollTop;
+    lastObservedViewportHeightRef.current = element.clientHeight;
     syncTurnNavigatorViewport(element);
     const following = resolveFollowingAfterScroll({
       following: followingRef.current,
@@ -2206,6 +2240,20 @@ function ConversationTimelineImpl({
           className="absolute bottom-3 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 shadow-sm"
           label={intl.formatMessage({ id: "chat.scrollToBottom" })}
           onClick={handleBackToBottom}
+        />
+      ) : null}
+      {/* Bugfix：底部淡出遮罩是 messageLayer 的 CSS mask，只影响绘制、不拦截命中，
+          离底滚动时能从淡出区点穿到后面的消息（子代理只读会话没有 composer 时尤其明显）。
+          这里补一层与遮罩同高的透明拦截层：absolute 贴时间线底部、z-10 低于 composer dock 的
+          z-20 与回到底部按钮的 z-30，不挡它们；只拦点击，滚轮/触摸仍冒泡到滚动容器。
+          贴底（!backToBottomVisible）时遮罩已隐藏，同步撤掉拦截层；有 composer dock 时
+          dock 自身即占位，不需要这层。 */}
+      {backToBottomVisible && !bottomDock ? (
+        <div
+          aria-hidden
+          data-v4-message-mask-guard="true"
+          className="pointer-events-auto absolute inset-x-0 bottom-0 z-10"
+          style={{ height: COMPOSER_MESSAGE_MASK_TRANSPARENT_HEIGHT_PX }}
         />
       ) : null}
     </div>

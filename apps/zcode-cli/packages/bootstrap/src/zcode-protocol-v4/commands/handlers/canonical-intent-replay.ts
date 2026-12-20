@@ -40,6 +40,10 @@ function buildCanonicalIntent(
   requireQueue: boolean,
   canRetainQueuedHighspeed: boolean,
 ) {
+  const editModelSelection =
+    envelope.type === "editUserQuery"
+      ? (envelope.payload as CommandPayloadMap["editUserQuery"]).modelSelection
+      : undefined;
   const intent = inputIntentMetadataFromCanonical(
     envelope,
     {
@@ -56,7 +60,13 @@ function buildCanonicalIntent(
       requestedDelivery: editTarget.intent.requestedDelivery,
       admittedDelivery: editTarget.intent.admittedDelivery,
       fallbackReasonCode: editTarget.intent.fallbackReasonCode,
-      modelSelection: editTarget.intent.modelSelection,
+      // 编辑重发跟随 Composer 当前模型：payload 携带本次 Selection 时用它执行这一轮，
+      // 历史轮 intent 的模型只在旧客户端不传时兜底。加速 Provider 的 Selection 必须与
+      // 同轮 modelExecution 成对，不能单独采用（下面高速分支另行处理）。
+      modelSelection:
+        editModelSelection && !isHighspeedProviderId(editModelSelection.providerId)
+          ? editModelSelection
+          : editTarget.intent.modelSelection,
       mode: editTarget.intent.mode,
       planEnabled: editTarget.intent.planEnabled,
       attachmentRefs,

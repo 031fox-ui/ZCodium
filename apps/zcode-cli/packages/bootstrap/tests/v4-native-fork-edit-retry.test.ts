@@ -277,6 +277,52 @@ describe("v4 原生 editUserQuery", () => {
     expect(editLogFields).not.toHaveProperty("text");
   });
 
+  it("编辑重发采用本次 payload.modelSelection（Composer 当前模型），历史轮模型只作兜底", async () => {
+    const app = makeApp();
+    const record = makeRecord({ app });
+    const previousSelection = { providerId: "builtin:old-provider", modelId: "old-model" };
+    const nextSelection = {
+      providerId: "builtin:bigmodel-coding-plan",
+      modelId: "GLM-5.3",
+      options: { reasoningLevel: "high" },
+    };
+    const host = makeHost(record, {
+      getTurnRewindAnchor: () => "msg-user",
+      resolveRowActionTarget: () => ({
+        ok: true,
+        action: "editUserQuery",
+        row: {} as never,
+        editTarget: {
+          entityId: "entity-7",
+          productTurnId: "turn-7",
+          transcriptMessageId: "msg-user",
+          coveredByStableCompact: false,
+          intent: {
+            kind: "sendText",
+            text: "原始问题",
+            modelSelection: previousSelection,
+          },
+        },
+      }),
+    });
+
+    await new V4CommandExecutor(host).execute(
+      envelope("editUserQuery", {
+        target: { rowId: 7, entityId: "entity-7" },
+        newText: "改过的问题",
+        modelSelection: nextSelection,
+      }),
+    );
+    await settle();
+
+    expect(app.sendInput).toHaveBeenCalledWith(
+      { text: "改过的问题" },
+      expect.objectContaining({
+        intent: expect.objectContaining({ modelSelection: nextSelection }),
+      }),
+    );
+  });
+
   it("编辑重发会应用本次新准备的 Highspeed Selection 与执行材料", async () => {
     const app = makeApp();
     const record = makeRecord({ app });

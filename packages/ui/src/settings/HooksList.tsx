@@ -1,8 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Anchor, Download, ShieldCheck } from "lucide-react";
 import type { Hook, PluginHookDetail, PluginScope } from "@zcode/shared";
 import { Badge } from "@/components/ui/badge.js";
 import { Button } from "@/components/ui/button.js";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
 import { Switch } from "@/components/ui/switch.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { PluginInstallEmptyState } from "@/settings/PluginInstallEmptyState.js";
@@ -181,21 +182,21 @@ export function HooksList({
 function HookItemFrame({
   actions,
   children,
-  onEdit,
+  onActivate,
   pluginIconItem,
   testId,
 }: {
   actions?: ReactNode;
   children: ReactNode;
-  onEdit?: () => void;
+  onActivate?: () => void;
   pluginIconItem?: Pick<StorePluginItem, "name" | "listing">;
   testId?: string;
 }) {
   return (
     <div
-      className={`grid cursor-default grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${onEdit ? "transition-colors hover:bg-hover" : ""}`}
+      className={`grid cursor-default grid-cols-[auto_minmax(0,1fr)] items-center gap-3 px-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_auto] ${onActivate ? "transition-colors hover:bg-hover" : ""}`}
       data-testid={testId}
-      {...settingsResourceRowInteraction(onEdit)}
+      {...settingsResourceRowInteraction(onActivate)}
     >
       {pluginIconItem ? (
         <PluginStoreAvatar
@@ -242,6 +243,122 @@ function HookContent({
   );
 }
 
+/** 钩子详情字段：两类条目（用户配置 Hook / 插件 Hook）字段取并集，缺省项不渲染。 */
+interface HookDetailView {
+  event: string;
+  matcher?: string;
+  type: "command" | "process";
+  command: string;
+  args?: string[];
+  async?: boolean;
+  shell?: true | string;
+  timeout?: number;
+  timeoutMs?: number;
+  statusMessage?: string;
+  sourcePath?: string;
+  /** 用户配置的可就地开关状态；插件 Hook 由插件启用态控制，不展示。 */
+  enabled?: boolean;
+}
+
+function HookDetailRow({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3">
+      <span className="text-foreground-subtle">{label}</span>
+      <span className="min-w-0 break-words text-foreground">{children}</span>
+    </div>
+  );
+}
+
+function HookDetailDialog({
+  detail,
+  title,
+  open,
+  onOpenChange,
+}: {
+  detail: HookDetailView | null;
+  title: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { intl } = useZCodeIntl();
+  if (!detail) return null;
+  const commandText = [detail.command, ...(detail.args ?? [])].join(" ");
+  const timeoutText =
+    detail.timeoutMs !== undefined
+      ? `${detail.timeoutMs}ms`
+      : detail.timeout !== undefined
+        ? `${detail.timeout}s`
+        : undefined;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        className="max-h-[calc(100vh-3rem)] w-[min(600px,calc(100vw-2rem))] max-w-none gap-0 overflow-hidden p-0"
+        data-testid="hook-detail-dialog"
+      >
+        <div className="border-b border-border px-5 pb-3 pr-12 pt-5">
+          <DialogTitle className="min-w-0 break-words text-ui-lg font-semibold text-foreground">
+            {title}
+          </DialogTitle>
+        </div>
+        <div className="max-h-[calc(100vh-11rem)] space-y-2 overflow-y-auto px-5 py-4 text-ui-base">
+          <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.event" })}>
+            <span className="font-mono">{detail.event}</span>
+          </HookDetailRow>
+          <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.matcher" })}>
+            <span className="font-mono">
+              {detail.matcher?.trim()
+                ? detail.matcher
+                : intl.formatMessage({ id: "settings.hooks.matchAll" })}
+            </span>
+          </HookDetailRow>
+          <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.type" })}>
+            {intl.formatMessage({ id: `settings.hooks.type.${detail.type}` })}
+          </HookDetailRow>
+          <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.command" })}>
+            <span className="break-all font-mono text-ui-sm">{commandText}</span>
+          </HookDetailRow>
+          {detail.shell ? (
+            <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.shell" })}>
+              <span className="font-mono">
+                {detail.shell === true
+                  ? intl.formatMessage({ id: "settings.hooks.shellPlaceholder" })
+                  : detail.shell}
+              </span>
+            </HookDetailRow>
+          ) : null}
+          {detail.async ? (
+            <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.async" })}>
+              {intl.formatMessage({ id: "settings.hooks.enabled" })}
+            </HookDetailRow>
+          ) : null}
+          {timeoutText ? (
+            <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.timeout" })}>
+              <span className="font-mono">{timeoutText}</span>
+            </HookDetailRow>
+          ) : null}
+          {detail.statusMessage?.trim() ? (
+            <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.statusMessage" })}>
+              {detail.statusMessage}
+            </HookDetailRow>
+          ) : null}
+          {detail.enabled !== undefined ? (
+            <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.title" })}>
+              {intl.formatMessage({
+                id: detail.enabled ? "settings.hooks.enabled" : "settings.hooks.disabled",
+              })}
+            </HookDetailRow>
+          ) : null}
+          {detail.sourcePath?.trim() ? (
+            <HookDetailRow label={intl.formatMessage({ id: "settings.hooks.sourcePath" })}>
+              <span className="break-all font-mono text-ui-sm">{detail.sourcePath}</span>
+            </HookDetailRow>
+          ) : null}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function ConfiguredHookRow({
   busy,
   hook,
@@ -265,47 +382,71 @@ function ConfiguredHookRow({
   trusting: boolean;
 }) {
   const { intl } = useZCodeIntl();
+  // 只读（上游 zcode.json）行没有编辑表单，点击改为查看详情；可编辑行的编辑表单本身即完整详情。
+  const [detailOpen, setDetailOpen] = useState(false);
   return (
-    <HookItemFrame
-      testId="configured-hook-row"
-      onEdit={busy || readOnly ? undefined : () => onEdit(hook)}
-      actions={
-        <>
-          {requiresTrust && onTrust ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={busy || trusting || !trustActionAvailable}
-              title={
-                trustActionAvailable
-                  ? undefined
-                  : intl.formatMessage({ id: "settings.hooks.review.unavailable" })
-              }
-              onClick={(event) => {
-                event.stopPropagation();
-                void onTrust(hook);
-              }}
-            >
-              <ShieldCheck className="size-3.5" aria-hidden="true" />
-              {intl.formatMessage({ id: "settings.hooks.review.trust" })}
-            </Button>
-          ) : null}
-          {/* workspace-hook-trust：未通过信任审核的工作区 Hook 禁止直接启用，
-              Switch 强制关闭并禁用，引导用户先完成 Trust 审核流程。
-              只读行（上游 zcode.json）的 Switch 始终禁用：信任后展示真实配置状态，
-              但启用/禁用必须去源文件改，Settings 不提供写入口。 */}
-          <Switch
-            checked={requiresTrust ? false : hook.enabled}
-            onCheckedChange={(value) => void onToggle(hook, value)}
-            onClick={(event) => event.stopPropagation()}
-            disabled={busy || trusting || requiresTrust || readOnly}
-          />
-        </>
-      }
-    >
-      <HookContent event={hook.event} command={[hook.command, ...(hook.args ?? [])].join(" ")} />
-    </HookItemFrame>
+    <>
+      <HookItemFrame
+        testId="configured-hook-row"
+        onActivate={
+          busy ? undefined : readOnly ? () => setDetailOpen(true) : () => onEdit(hook)
+        }
+        actions={
+          <>
+            {requiresTrust && onTrust ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || trusting || !trustActionAvailable}
+                title={
+                  trustActionAvailable
+                    ? undefined
+                    : intl.formatMessage({ id: "settings.hooks.review.unavailable" })
+                }
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void onTrust(hook);
+                }}
+              >
+                <ShieldCheck className="size-3.5" aria-hidden="true" />
+                {intl.formatMessage({ id: "settings.hooks.review.trust" })}
+              </Button>
+            ) : null}
+            {/* workspace-hook-trust：未通过信任审核的工作区 Hook 禁止直接启用，
+                Switch 强制关闭并禁用，引导用户先完成 Trust 审核流程。
+                只读行（上游 zcode.json）的 Switch 始终禁用：信任后展示真实配置状态，
+                但启用/禁用必须去源文件改，Settings 不提供写入口。 */}
+            <Switch
+              checked={requiresTrust ? false : hook.enabled}
+              onCheckedChange={(value) => void onToggle(hook, value)}
+              onClick={(event) => event.stopPropagation()}
+              disabled={busy || trusting || requiresTrust || readOnly}
+            />
+          </>
+        }
+      >
+        <HookContent event={hook.event} command={[hook.command, ...(hook.args ?? [])].join(" ")} />
+      </HookItemFrame>
+      <HookDetailDialog
+        detail={{
+          event: hook.event,
+          matcher: hook.matcher,
+          type: hook.type,
+          command: hook.command,
+          args: hook.args,
+          async: hook.async,
+          shell: hook.shell,
+          timeout: hook.timeout,
+          statusMessage: hook.statusMessage,
+          sourcePath: hook.location?.directoryPath,
+          enabled: hook.enabled,
+        }}
+        title={hook.event}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+      />
+    </>
   );
 }
 
@@ -319,35 +460,89 @@ function CompatibilityHookRow({
   onImport: (hook: Hook) => Promise<void>;
 }) {
   const { intl } = useZCodeIntl();
+  const [detailOpen, setDetailOpen] = useState(false);
   return (
-    <HookItemFrame
-      actions={
-        <Button variant="outline" size="sm" disabled={busy} onClick={() => void onImport(hook)}>
-          <Download className="size-3" />
-          {intl.formatMessage({ id: "settings.hooks.import" })}
-        </Button>
-      }
-    >
-      <HookContent event={hook.event} command={[hook.command, ...(hook.args ?? [])].join(" ")} />
-    </HookItemFrame>
+    <>
+      <HookItemFrame
+        onActivate={() => setDetailOpen(true)}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              void onImport(hook);
+            }}
+          >
+            <Download className="size-3" />
+            {intl.formatMessage({ id: "settings.hooks.import" })}
+          </Button>
+        }
+      >
+        <HookContent event={hook.event} command={[hook.command, ...(hook.args ?? [])].join(" ")} />
+      </HookItemFrame>
+      <HookDetailDialog
+        detail={{
+          event: hook.event,
+          matcher: hook.matcher,
+          type: hook.type,
+          command: hook.command,
+          args: hook.args,
+          async: hook.async,
+          shell: hook.shell,
+          timeout: hook.timeout,
+          statusMessage: hook.statusMessage,
+          sourcePath: hook.location?.directoryPath,
+        }}
+        title={hook.event}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+      />
+    </>
   );
 }
 
 function PluginHookItem({ hook }: { hook: PluginHookRow }) {
   const { intl } = useZCodeIntl();
+  const [detailOpen, setDetailOpen] = useState(false);
   return (
-    <HookItemFrame testId="plugin-hook-row" pluginIconItem={hook.pluginIconItem}>
-      <HookContent
-        event={hook.detail.event}
-        command={[hook.detail.command, ...(hook.detail.args ?? [])].join(" ")}
-        trailingBadges={
-          !hook.pluginScope ? (
-            <Badge variant="secondary" className="bg-surface text-foreground-subtle">
-              {intl.formatMessage({ id: "settings.hooks.scopeUnknown" })}
-            </Badge>
-          ) : null
-        }
+    <>
+      <HookItemFrame
+        testId="plugin-hook-row"
+        pluginIconItem={hook.pluginIconItem}
+        onActivate={() => setDetailOpen(true)}
+      >
+        <HookContent
+          event={hook.detail.event}
+          command={[hook.detail.command, ...(hook.detail.args ?? [])].join(" ")}
+          trailingBadges={
+            !hook.pluginScope ? (
+              <Badge variant="secondary" className="bg-surface text-foreground-subtle">
+                {intl.formatMessage({ id: "settings.hooks.scopeUnknown" })}
+              </Badge>
+            ) : null
+          }
+        />
+      </HookItemFrame>
+      <HookDetailDialog
+        detail={{
+          event: hook.detail.event,
+          matcher: hook.detail.matcher,
+          type: hook.detail.type,
+          command: hook.detail.command,
+          args: hook.detail.args,
+          async: hook.detail.async,
+          shell: hook.detail.shell,
+          timeout: hook.detail.timeout,
+          timeoutMs: hook.detail.timeoutMs,
+          statusMessage: hook.detail.statusMessage,
+          sourcePath: hook.detail.sourcePath,
+        }}
+        title={`${hook.pluginName} · ${hook.detail.event}`}
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
       />
-    </HookItemFrame>
+    </>
   );
 }

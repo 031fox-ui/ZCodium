@@ -6,7 +6,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" design-rules || \"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" design-rules",
-            "timeoutMs": 5000,
+            "timeoutMs": 20000,
             "onError": "allow"
           }
         ]
