@@ -16,7 +16,7 @@
 - ChatLoading 图标回退旧版旋转加载（`LoaderIcon` + `animate-spin text-foreground-subtle`），「工作中 + 计时」保留。
 - 运行中轮次顶部不再显示「工作中 x分x秒」：顶部历史状态条只在完成 / 中断 / 失败态出现，运行中只保留底部 ChatLoading 的计时，避免同一轮出现两个计时。
 - 官方胶囊专用文案（`chat.capsule.activity.*`、`chat.capsule.activityLabel`）随回退删除，不再保留未使用的键。
-- 思考折叠态恢复旧配色：「思考」标签与 `≈ N tok` 使用 `text-foreground-subtle`，耗时与流式思考内容预览使用 `text-foreground-subtlest`。
+- 思考折叠态与官方 4.2 对齐：「思考」与耗时使用 `text-foreground-subtlest`，流式思考内容预览使用 `text-foreground-subtle`，`≈ N tok` 使用 `text-foreground-subtle`；去掉「思考」与耗时之间、以及「思考」与流式内容之间的「 · 」分隔。
 
 ## 产品规则
 
