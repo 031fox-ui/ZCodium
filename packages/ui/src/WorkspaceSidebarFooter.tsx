@@ -421,7 +421,7 @@ export const WorkspaceSidebarFooter = memo(function WorkspaceSidebarFooterCompon
                 </DropdownMenuSubContent>
               </DropdownMenuSub>
             ) : null}
-            {/* 升级入口已隐藏；这里只渲染“使用统计”，onUpgradeClick 仍透传以保持签名稳定。 */}
+            {/* 升级入口已隐藏；这里只渲染「使用统计」，onUpgradeClick 仍透传以保持签名稳定。 */}
             <WorkspaceSidebarFooterUsageSummaryContent
               state={usageSummaryState}
               onUsageClick={usageButtonClick}

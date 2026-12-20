@@ -2772,7 +2772,7 @@ const zhCN: Record<string, string> = {
     "例如：简体中文、English、Português (Brasil)",
   "settings.replyLanguageSaveError": "保存回复语言失败，请查看日志",
   "settings.replyLanguageLocalOnly":
-    "回复语言只能在本机桌面端设置，请在本机打开“行为与工具”设置。",
+    "回复语言只能在本机桌面端设置，请在本机打开「行为与工具」设置。",
   "settings.personalization.title": "个性化",
   "settings.personalization.description":
     "添加自定义指令来个性化 Agent 的回复，指令会应用到你本机 Agent 的后续会话；远程设备需单独配置。",
@@ -4599,7 +4599,7 @@ const zhCN: Record<string, string> = {
   "settings.skills.builtIn.webGuiTester.description":
     "使用会话中可用的浏览器自动化工具，以纯 GUI、黑盒方式交互式测试 Web 前端：模拟真实用户点击、文本输入、滚动等操作；使用截图进行视觉验证，并用只读 DOM 检查交叉验证；最终生成测试报告。适用于验证 Web 功能是否正常、复现前端 bug、检查交互反馈和布局样式，或对页面进行探索性测试。",
   "settings.skills.builtIn.visualize.description":
-    "在对话中直接创建可视化与交互工具。主动用于展示事物如何运作；探索“会发生什么”“会如何变化”或“帮我理解”；比较或检查；创建模拟、地图、图表、图形和模型。静态科学图表使用标准工具。",
+    "在对话中直接创建可视化与交互工具。主动用于展示事物如何运作；探索「会发生什么」「会如何变化」或「帮我理解」；比较或检查；创建模拟、地图、图表、图形和模型。静态科学图表使用标准工具。",
   "settings.skills.builtIn.pluginCreator.description":
     "创建或更新 ZCode 插件源码和本地测试市场，然后引导用户在应用中添加、安装、更新并试用。适用于新建插件或修改现有插件的能力、清单或本地分发。",
   "settings.skills.builtIn.restoreLegacySessions.description":

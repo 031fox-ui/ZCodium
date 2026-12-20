@@ -59,8 +59,8 @@ function isTruthyRuntimeEnvOverride(name: string): boolean {
 }
 
 // 运行时应用名与打包产品身份（productName）保持同一命名空间：生产包用 ZCodium，
-// Preview 用 ZCodium Preview，Dev 用 ZCodium Dev。Electron 单实例锁以“应用名 +
-// userData 目录”判定实例身份，必须与官方 ZCode 隔离，否则两应用无法并排运行。
+// Preview 用 ZCodium Preview，Dev 用 ZCodium Dev。Electron 单实例锁以「应用名 +
+// userData 目录」判定实例身份，必须与官方 ZCode 隔离，否则两应用无法并排运行。
 // e2e 仍可通过环境变量显式覆盖，隔离测试进程与本机正在运行的实例。
 export const runtimeApplicationName =
   readRuntimeEnvOverride("ZCODE_DESKTOP_APPLICATION_NAME") ??

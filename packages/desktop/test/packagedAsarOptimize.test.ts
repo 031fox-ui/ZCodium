@@ -64,7 +64,7 @@ function extractFile(appAsarPath: string, relativePath: string): string {
  * 读取 asar 的 pack/unpack 清单。
  *
  * 不能用 `asar extract` 判断 unpack 规则：extract 会把 unpacked 文件一起写出来，
- * 看起来像是“native 又回到了 asar 内部”。`list --is-pack` 才是打包时的真实归属。
+ * 看起来像是「native 又回到了 asar 内部」。`list --is-pack` 才是打包时的真实归属。
  */
 function listAsarPackState(appAsarPath: string) {
   return parseAsarListWithPackState(runAsarCommandAndReadStdout(["list", "--is-pack", appAsarPath]));

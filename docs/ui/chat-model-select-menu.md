@@ -41,7 +41,7 @@
 
 ## 本分支与官方 v4.2 的差异
 
-- 不启用依赖在线账号套餐的 provider“连接方式”切换：`ComposerModelMenu` 的 `providerMenu` 与
+- 不启用依赖在线账号套餐的 provider「连接方式」切换：`ComposerModelMenu` 的 `providerMenu` 与
   `group.connectionOptions` 均不传入，分组只消费 registry 当前 selection 与显示徽标。
 - `ConversationComposer` 的三 picker 互斥与 scope 清理本轮未改，仍按现状运行，后续单独对齐。
 

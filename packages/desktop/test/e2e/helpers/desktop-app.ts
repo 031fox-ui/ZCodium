@@ -704,7 +704,7 @@ export async function readSettings(): Promise<Partial<AppSettings>> {
 }
 
 /**
- * 在设置页“行为与工具”分区写入回复语言（docs/i18n/agent-reply-language.md）。
+ * 在设置页「行为与工具」分区写入回复语言（docs/i18n/agent-reply-language.md）。
  * 空串表示清除：保存后 setting.json 里删除该字段。写值用原生 setter（不触发失焦），
  * 再真实 blur 走输入框的失焦保存路径。
  */

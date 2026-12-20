@@ -64,7 +64,7 @@ export function resolveBuiltInSubagentDescription(
  * 按名称 + 类型映射到 i18n 键显示本地化描述；实际给到模型的提示词不受影响。
  * 非内建组件沿用原始描述，由插件作者维护，不在此翻译。
  *
- * 插件子智能体的 name 格式为“插件名:子智能体名”，按后缀匹配内建映射。
+ * 插件子智能体的 name 格式为「插件名:子智能体名」，按后缀匹配内建映射。
  */
 export function resolveBuiltInPluginComponentDescription(
   name: string,
