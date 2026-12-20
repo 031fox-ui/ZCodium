@@ -1190,11 +1190,15 @@ describe("ConversationTurnGroup assistant history status", () => {
     expect(html).toContain("Goal");
     expect(html).toContain("开发一个招投标管理系统");
     expect(html).not.toContain("已工作 1 秒");
-    expect(html.match(/工作中 3 秒/g)).toHaveLength(1);
-    expect(html.match(/chat-assistant-history-trigger/g)).toHaveLength(1);
+    // 顶部不再显示运行中的「工作中 x分x秒」，只在底部 ChatLoading 保留一份计时；
+    // 没有可展开的历史内容时也不再渲染顶部状态触发条。
+    expect(html).not.toContain("工作中 3 秒");
+    expect(html.match(/工作中/g)).toHaveLength(1);
+    expect(html).toContain("3 秒");
+    expect(html).not.toContain("chat-assistant-history-trigger");
   });
 
-  it("labels a running turn as working with the elapsed duration", () => {
+  it("labels a running turn as working only at the bottom ChatLoading", () => {
     const html = renderUnit(
       baseUnit({
         isRunning: true,
@@ -1203,7 +1207,10 @@ describe("ConversationTurnGroup assistant history status", () => {
       }),
     );
 
-    expect(html).toContain("工作中 5 秒");
+    expect(html).toContain('data-zcode-chat-loading-slot="true"');
+    expect(html).toContain("工作中");
+    expect(html).toContain("5 秒");
+    expect(html).not.toContain("工作中 5 秒");
   });
 
   it("ETS01/ETS03：运行工作段尾部的单个 Explore 工具不创建父分组", () => {
@@ -1390,7 +1397,11 @@ describe("ConversationTurnGroup assistant history status", () => {
       const [unit] = buildConversationTurnRenderUnits([
         turnHeader({
           origin: "backgroundResult",
-          originMeta: { backgroundSource: "bash", title: "Build production (background)", workId: "w" },
+          originMeta: {
+            backgroundSource: "bash",
+            title: "Build production (background)",
+            workId: "w",
+          },
           state,
           activeMs: 8_000,
         }),

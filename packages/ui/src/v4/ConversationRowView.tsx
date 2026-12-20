@@ -1959,26 +1959,37 @@ const TimelineMarkerRowView = memo(function TimelineMarkerRowView({
                     ? "completedAuto"
                     : "completed";
         const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-        // 压缩摘要不进入会话正文：运行中展示流式 ≈ token，完成后展示本次压缩的平均 tok/s，
-        // 与主回复的闪电指示器同款。字段来自 CLI marker 投影，旧快照缺省时不渲染。
+        // 压缩摘要不进入会话正文：运行中展示流式 ≈ token，完成后先展示本次压缩的输出
+        // ≈ token，再展示平均 tok/s，与主回复的闪电指示器同款。字段来自 CLI marker
+        // 投影，旧快照缺省时不渲染。
         const detail = running ? (
           marker.streamedTokens !== undefined && marker.streamedTokens > 0 ? (
             <span className="font-normal text-foreground-subtle">
               ≈ {numberFormat.format(marker.streamedTokens)} tok
             </span>
           ) : undefined
-        ) : marker.status === "success" &&
-          marker.tokensPerSecond !== undefined &&
-          marker.tokensPerSecond > 0 ? (
-          <span className="inline-flex select-none items-center gap-0.5 text-ui-sm text-foreground-subtlest">
-            <ZapIcon
-              aria-hidden
-              className="size-3.5 shrink-0 [--lucide-filter:none]"
-              style={{ fill: "currentColor" }}
-              strokeWidth={0}
-            />
-            {numberFormat.format(marker.tokensPerSecond)} tok/s
-          </span>
+        ) : marker.status === "success" ? (
+          marker.outputTokens !== undefined ||
+          (marker.tokensPerSecond !== undefined && marker.tokensPerSecond > 0) ? (
+            <span className="inline-flex select-none items-center gap-1 text-ui-sm text-foreground-subtlest">
+              {marker.outputTokens !== undefined && marker.outputTokens > 0 ? (
+                <span className="font-normal">
+                  ≈ {numberFormat.format(marker.outputTokens)} tok
+                </span>
+              ) : null}
+              {marker.tokensPerSecond !== undefined && marker.tokensPerSecond > 0 ? (
+                <span className="inline-flex items-center gap-0.5">
+                  <ZapIcon
+                    aria-hidden
+                    className="size-3.5 shrink-0 [--lucide-filter:none]"
+                    style={{ fill: "currentColor" }}
+                    strokeWidth={0}
+                  />
+                  {numberFormat.format(marker.tokensPerSecond)} tok/s
+                </span>
+              ) : null}
+            </span>
+          ) : undefined
         ) : undefined;
         return {
           icon: MARKER_ARCHIVE_ICON,

@@ -4,34 +4,40 @@
 
 对照官方 ZCode 4.2，本仓库在会话实时反馈上落后三处：
 
-1. 「工作中 + 计时」与状态胶囊仍嵌在时间线内；官方把状态胶囊移到了输入框上方（composer 状态行），时间线底部只保留「工作中 + 计时」。
+1. 官方把状态面板移到输入框上方（composer 状态行），时间线底部只保留「工作中 + 计时」。本仓库试装后按视觉评审回退：状态面板保留右上角浮动，不进入 composer（见下方偏差记录）。
 2. 官方子代理在会话块、状态面板、侧边栏目录与「子代理会话」标签页都显示彩色工作流头像（完成勾选、失败状态），本仓库仍是通用机器人图标或纯文字。
 3. 工具摘要描述与约数 token 的层级过暗；官方把描述（文件名、指令、标题）提到与文件名 chip 同色的 `text-foreground-subtle`，约数 token 同色且不再以 `·` 分隔。
 
 本仓库协议缺少官方 4.2 的 `completedActivityCount`、`activitySummaryDismissed`、`endedSubagents` 等新字段，因此按现有字段降级计算，不引入新协议。
 
+### 偏差记录（2026-12-20 回退）
+
+- 状态面板不移入 composer：撤销 `statusContent` 槽与 `composer-status-row`，恢复右上角浮动的 `ConversationStatusPanel`（`layoutMode` 取 `none` / `auto` / `inline`）；`SessionPane` 重新计算 `statusPanelLayout`，时间线正文的让位逻辑随之恢复。
+- ChatLoading 图标回退旧版旋转加载（`LoaderIcon` + `animate-spin text-foreground-subtle`），「工作中 + 计时」保留。
+- 运行中轮次顶部不再显示「工作中 x分x秒」：顶部历史状态条只在完成 / 中断 / 失败态出现，运行中只保留底部 ChatLoading 的计时，避免同一轮出现两个计时。
+- 官方胶囊专用文案（`chat.capsule.activity.*`、`chat.capsule.activityLabel`）随回退删除，不再保留未使用的键。
+
 ## 产品规则
 
 ### ChatLoading「工作中」计时
 
-- 等待模型响应时，时间线底部 ChatLoading 展示 orb 动画 + 「工作中」+ 实时计时；不再只有旋转图标。
+- 等待模型响应时，时间线底部 ChatLoading 展示旧版旋转加载图标 + 「工作中」+ 实时计时；图标沿用 `LoaderIcon`（`animate-spin`），不使用官方 orb 动画。
 - 计时由 `formatRunningWorkDuration(durationMs, formatMessage, locale)` 格式化，按完整秒拆分（秒 / 分 + 秒），不做四舍五入提前跳秒。
 - 本轮已有投影工时（`unit.workStatus.durationMs`）时，计时从其值续算（`initialElapsedMs`），不重新从 0 开始；`TurnChatLoadingSlot` 在 3 处渲染点统一传入该值。
 - 计时随秒递增，组件卸载或轮次结束即停止。
+- 运行中轮次的顶部历史状态条不渲染（`shouldShowHistoryStatus` 排除 `state === "running"`），同一轮只在底部显示一份计时。
 
-### 状态胶囊位置与展开
+### 状态面板位置与展开
 
-- 状态面板从时间线上方移到 composer 的 `statusContent` 槽：位于错误横幅之后、输入壳（`chat-composer-input-surface`）之前，整行居中；容器带 `data-testid="composer-status-row"`。
-- 错误横幅可见时状态行不渲染，错误优先。
-- 状态面板存在时不再影响时间线正文列宽度与竖向让位（`SessionPane` 把 `statusPanelLayout` 固定为 `none`）。
-- 胶囊按钮为 pill：`h-8 rounded-full`、`border-[0.5px] border-[var(--color-input-border)]`、`bg-[var(--color-input)]`、`shadow-sm backdrop-blur-md`。
-- 展开卡从胶囊向上浮出：`absolute bottom-full start-1/2 z-30 mb-2 -translate-x-1/2 rtl:translate-x-1/2`，最大高度 `min(64dvh, 32rem)`，宽度 `w-80` 且不超出容器（`max-w-[calc(100cqw-2rem)]`）。
-- `auto` 变体在窄容器隐藏展开卡，仅在 `@min-[1280px]/conversation:flex` 显示；`mini` / `panel` 变体保留原有语义。
+- 状态面板保留在时间线右上角的浮动位置，不进入 composer，也不占用输入框上方空间。
+- `layoutMode="inline"` 时固定在右上角（`absolute top-0 z-20 pt-4 right-4`）；`auto` / `none` 时整行右对齐，容器宽度 ≥1280px 时收进 `right-4`。
+- 展开卡与旧版一致：从面板向下展开，受容器查询与视口高度约束；窄容器下 `auto` 变体只显示摘要，不显示展开卡。
+- 错误横幅不再影响状态面板的显隐关系；面板是否出现仍只由会话状态内容决定。
 
 ### 摘要文案与计数
 
-- 运行中兜底摘要显示「活跃中」（`chat.capsule.activity.running`），已结束兜底显示「已结束」（`chat.capsule.activity.finished`），失败时附加失败计数与 `CircleAlert`。
-- 已结束活动计数 = 已结束子代理数 + 已结束工作流数 + 最近 bash 完成项数；失败数 = `backgroundWorks` 中 failed 的 bash/subagent + `workflowRuns` 中 errored 的数量。
+- 运行中兜底摘要沿用旧版口径：有子代理时显示「N 运行」类文案（`chat.statusPanel.runningAgentsValuePlural`），否则显示运行中工作数量；不引入官方「活跃中」胶囊文案。
+- 已结束兜底显示「已结束的工作流 N」（`chat.statusPanel.endedWorkflows`），图标沿用 Workflow 域；官方「已结束 + 失败数」口径随胶囊回退一并撤销。
 
 ### 子代理身份头像
 
@@ -45,24 +51,29 @@
 ### 工具摘要与约数 token
 
 - 工具摘要描述（文件名、指令、标题）使用 `text-foreground-subtle`，与文件名 chip 同色；类别标签与图标保持 `text-foreground-subtlest`。
+- 「描述 + 指令」模式下只把指令恢复为更淡的 `text-foreground-subtlest`：命令文字与「 · 」分隔符一起用淡色，描述保持 `text-foreground-subtle`；`command` 模式或描述缺失回退到命令时，命令同样用淡色。
+- 失败调用整段摘要文字仍统一 `text-destructive`，命令段落不叠加淡色。
 - 读取工具摘要尾部为 `≈ N tok`，与前文之间不再有 `·` 分隔，颜色同为 `text-foreground-subtle`。
 - 思考头部完成后显示 `思考 · 持续了 N 秒 ≈ N tok`（开启约数 token 时），约数 token 同为 `text-foreground-subtle`。
 
 ### i18n
 
-- 新增键只同步 `en-US` 与 `zh-CN`：`chat.loading.working`、`chat.capsule.activity.running`、`chat.capsule.activity.finished`、`chat.capsule.activity.failed`、`chat.capsule.activity.history`、`chat.capsule.activityLabel`；`fa` 不维护，缺失时回退键名。
+- 新增键只同步 `en-US` 与 `zh-CN`：`chat.loading.working`；`fa` 不维护，缺失时回退键名。
+- 官方胶囊专用键（`chat.capsule.activity.*`、`chat.capsule.activityLabel`）已随回退删除，不再保留。
 
 ## 验收场景
 
-- 会话进行中：时间线底部出现 orb + 「工作中 0 秒」并逐秒递增；若本轮已累计工时则从该值续算。
-- 状态胶囊出现在输入框上方居中；点击向上展开活动卡，窄容器（<1280px 容器查询）下只显示胶囊不显示展开卡；出现错误横幅时胶囊隐藏。
+- 会话进行中：时间线底部出现旋转加载图标 + 「工作中 0 秒」并逐秒递增；若本轮已累计工时则从该值续算；顶部不再出现第二个「工作中 x分x秒」。
+- 状态面板固定在时间线右上角；`auto` / `none` 下右对齐，容器宽度 ≥1280px 时收进 `right-4`；不再出现在输入框上方。
 - 会话块内子代理行显示彩色头像 + 彩色名称；完成后头像带勾选徽标，失败为失败态；侧边栏子代理标签与目录行首颜色一致。
+- 「描述 + 指令」模式下描述保持摘要正文色，命令与「 · 」分隔符更淡；失败时整段文字为红色。
 - 读取摘要显示 `读取 · 文件 ≈ N tok`（无 `·`，同色）；思考完成行显示 `思考 · 持续了 N 秒 ≈ N tok`。
 
 ## 测试
 
-- `packages/ui/test/chatLoading.test.ts`：“底部显示「工作中 + 计时」”、“从投影工时续算计时”。
-- `packages/ui/test/v4ConversationStatusPanel.test.ts`：胶囊文案、浮出定位、容器查询、`data-subagent-avatar`。
+- `packages/ui/test/chatLoading.test.ts`：“底部显示「工作中 + 计时」，图标沿用旧版旋转加载”、“从投影工时续算计时”。
+- `packages/ui/test/v4ConversationStatusPanel.test.ts`：右上角定位与布局模式、`data-subagent-avatar`。
 - `packages/ui/test/agentToolCallBlock.test.ts`：子代理头像与 `--wf-face-body` 颜色变量。
-- `packages/ui/test/v4ConversationTurnGroup.test.ts`：ChatLoading 槽位断言。
+- `packages/ui/test/executeSummary.test.ts`：摘要模式、「描述 + 指令」下命令与分隔符的淡色、失败红色不叠加淡色。
+- `packages/ui/test/v4ConversationTurnGroup.test.ts`：ChatLoading 槽位断言、运行中不渲染顶部历史状态。
 - 验证命令：`pnpm typecheck`、`pnpm lint`、`pnpm architecture:check --changed` 与上述相关单测。

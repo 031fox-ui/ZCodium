@@ -80,6 +80,46 @@ export function getExecuteSecondaryText(input: unknown): string | undefined {
   return undefined;
 }
 
+export interface ExecuteSummaryParts {
+  /** 摘要主文案：优先是模型的自然语言描述。 */
+  primary: string;
+  /** 主文案来自描述还是命令；命令在收起态用更淡的颜色。 */
+  primaryKind: "description" | "command";
+  /** 「描述 + 指令」模式下的命令尾段，渲染时连同「 · 」一起用淡色。 */
+  command?: string;
+}
+
+export function getExecuteSummaryParts(
+  input: unknown,
+  mode: ToolCallSummaryMode = "description",
+): ExecuteSummaryParts | undefined {
+  const description =
+    typeof input === "object" && input !== null && !Array.isArray(input)
+      ? readFirstStringField(input as Record<string, unknown>, ["description"])
+      : undefined;
+  const command = getExecuteSecondaryText(input);
+  if (mode === "command") {
+    if (command) {
+      return { primary: command, primaryKind: "command" };
+    }
+    return description ? { primary: description, primaryKind: "description" } : undefined;
+  }
+  if (mode === "both") {
+    if (description && command) {
+      return { primary: description, primaryKind: "description", command };
+    }
+    if (description) {
+      return { primary: description, primaryKind: "description" };
+    }
+    return command ? { primary: command, primaryKind: "command" } : undefined;
+  }
+  return description
+    ? { primary: description, primaryKind: "description" }
+    : command
+      ? { primary: command, primaryKind: "command" }
+      : undefined;
+}
+
 /**
  * 摘要行文本：模型常给 Bash 写 description（一句话说明在干什么）。默认优先显示它，
  * 没有时再回退到真实命令；自定义修改可切换为优先命令，或「描述 · 命令」同时显示。
@@ -89,18 +129,33 @@ export function getExecuteSummaryText(
   input: unknown,
   mode: ToolCallSummaryMode = "description",
 ): string | undefined {
-  const description =
-    typeof input === "object" && input !== null && !Array.isArray(input)
-      ? readFirstStringField(input as Record<string, unknown>, ["description"])
-      : undefined;
-  const command = getExecuteSecondaryText(input);
-  if (mode === "command") {
-    return command ?? description;
+  const parts = getExecuteSummaryParts(input, mode);
+  if (!parts) {
+    return undefined;
   }
-  if (mode === "both") {
-    return description && command ? `${description} · ${command}` : (description ?? command);
-  }
-  return description ?? command;
+  return parts.command ? `${parts.primary} · ${parts.command}` : parts.primary;
+}
+
+/** 收起态摘要：命令与「 · 」分隔符用更淡的层级，描述保持摘要正文色。 */
+export function ExecuteSummaryContent({
+  parts,
+  failed,
+}: {
+  parts: ExecuteSummaryParts;
+  failed: boolean;
+}) {
+  // 失败时整段文案改红，不再叠加淡色，避免命令段落回灰色。
+  const faintClassName = failed ? undefined : "text-foreground-subtlest";
+  return (
+    <>
+      {parts.primaryKind === "command" ? (
+        <span className={faintClassName}>{parts.primary}</span>
+      ) : (
+        parts.primary
+      )}
+      {parts.command ? <span className={faintClassName}> · {parts.command}</span> : null}
+    </>
+  );
 }
 
 function readFirstStringField(
@@ -294,7 +349,10 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
   const { intl } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, isOfficeMode = false } = context;
   const { toolCall } = toolCallNode;
-  const secondaryText = getExecuteSummaryText(toolCall.input, context.toolCallSummaryMode);
+  const summaryParts = useMemo(
+    () => getExecuteSummaryParts(toolCall.input, context.toolCallSummaryMode),
+    [toolCall.input, context.toolCallSummaryMode],
+  );
   const contentParts = getExecuteContentParts(toolCall.input);
   const outputText = extractExecuteResultText(toolCall.output);
   const rawOutputText = isPlainRecord(toolCall.raw)
@@ -317,14 +375,15 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
     // 收起态 command 属于摘要正文，使用 UI sans 与同一行文案保持一致；
     // 展开后的完整命令仍保留 font-mono，便于阅读和复制技术内容。
     // 失败时只把描述/命令文字改红：图标与左侧类别标签（固定文本）保持原色。
-    () => (
-      <code
-        className={`truncate font-sans${toolCall.status === "failed" ? " text-destructive" : ""}`}
-      >
-        {secondaryText}
-      </code>
-    ),
-    [secondaryText, toolCall.status],
+    () =>
+      summaryParts ? (
+        <code
+          className={`truncate font-sans${toolCall.status === "failed" ? " text-destructive" : ""}`}
+        >
+          <ExecuteSummaryContent parts={summaryParts} failed={toolCall.status === "failed"} />
+        </code>
+      ) : undefined,
+    [summaryParts, toolCall.status],
   );
   const renderContent = useCallback(
     () => (
@@ -393,7 +452,7 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
         }
         sourceLabel={context.sourceLabel}
         primaryText={
-          isOfficeMode || secondaryText
+          isOfficeMode || summaryParts
             ? null
             : (toolCall.title ??
               toolCall.kind ??

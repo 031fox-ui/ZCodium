@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
 import {
   ExecuteToolCallBlock,
+  getExecuteSummaryParts,
   getExecuteSummaryText,
 } from "../src/ToolCallBlocks/renderers/execute.js";
 
@@ -25,6 +26,32 @@ describe("getExecuteSummaryText", () => {
     expect(getExecuteSummaryText(SUMMARY_INPUT, "both")).toBe("安装依赖 · npm install");
     expect(getExecuteSummaryText({ command: "npm install" }, "both")).toBe("npm install");
     expect(getExecuteSummaryText({ description: "安装依赖" }, "both")).toBe("安装依赖");
+  });
+});
+
+describe("getExecuteSummaryParts", () => {
+  it("marks the command as the faint primary when no description exists", () => {
+    expect(getExecuteSummaryParts({ command: "npm install" })).toEqual({
+      primary: "npm install",
+      primaryKind: "command",
+    });
+    expect(getExecuteSummaryParts(SUMMARY_INPUT, "command")).toEqual({
+      primary: "npm install",
+      primaryKind: "command",
+    });
+  });
+
+  it("keeps the description as primary and carries the command tail in both mode", () => {
+    expect(getExecuteSummaryParts(SUMMARY_INPUT, "both")).toEqual({
+      primary: "安装依赖",
+      primaryKind: "description",
+      command: "npm install",
+    });
+    // 描述缺失时，回退显示的命令仍按命令色，不冒充描述。
+    expect(getExecuteSummaryParts({ command: "npm install" }, "both")).toEqual({
+      primary: "npm install",
+      primaryKind: "command",
+    });
   });
 });
 
@@ -83,7 +110,22 @@ describe("ExecuteToolCallBlock summary", () => {
   it("follows toolCallSummaryMode in the collapsed summary row", () => {
     expect(renderExecuteBlock()).toContain("安装依赖");
     expect(renderExecuteBlock({ toolCallSummaryMode: "command" })).toContain("npm install");
-    expect(renderExecuteBlock({ toolCallSummaryMode: "both" })).toContain("安装依赖 · npm install");
+    const both = renderExecuteBlock({ toolCallSummaryMode: "both" });
+    expect(both).toContain("安装依赖");
+    expect(both).toContain(" · npm install");
+  });
+
+  it("renders the command and separator fainter than the description", () => {
+    const both = renderExecuteBlock({ toolCallSummaryMode: "both" });
+    expect(both).toContain('安装依赖<span class="text-foreground-subtlest"> · npm install</span>');
+    // 只有描述时保持摘要正文色，不额外套淡色。
+    expect(renderExecuteBlock()).not.toContain(
+      '<span class="text-foreground-subtlest">安装依赖</span>',
+    );
+    // 没有描述、只显示命令时，命令本身就是淡色正文。
+    expect(renderExecuteBlock({ input: { command: "npm install" } })).toContain(
+      '<span class="text-foreground-subtlest">npm install</span>',
+    );
   });
 
   it("renders only the summary text in red for failed calls", () => {
@@ -93,5 +135,12 @@ describe("ExecuteToolCallBlock summary", () => {
     expect(html).toContain("安装依赖");
     // 固定类别标签与图标不染红：红色只出现在摘要文字上。
     expect(html).not.toMatch(/tool-summary-kind-label[^"]*text-destructive/);
+  });
+
+  it("keeps failed command tails red instead of fainting them", () => {
+    const html = renderExecuteBlock({ status: "failed", toolCallSummaryMode: "both" });
+
+    expect(html).not.toContain('<span class="text-foreground-subtlest"> · npm install</span>');
+    expect(html).toContain(" · npm install");
   });
 });
