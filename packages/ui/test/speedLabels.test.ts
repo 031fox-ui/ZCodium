@@ -1,8 +1,53 @@
 import { describe, expect, it } from "vitest";
 
-import { formatSpeedLabels, shouldStartSessionDebugPolling } from "@/v4/speedLabels.js";
+import {
+  findProducingRound,
+  formatSpeedLabels,
+  shouldStartSessionDebugPolling,
+} from "@/v4/speedLabels.js";
 
 const numberFormat = new Intl.NumberFormat("en", { maximumFractionDigits: 1 });
+
+function round(
+  recordedAt: number,
+  prefillDurationMs: number | null,
+  generationDurationMs: number | null,
+) {
+  return { recordedAt, prefillDurationMs, generationDurationMs };
+}
+
+describe("findProducingRound", () => {
+  it("行创建时间落在请求窗口内才命中", () => {
+    // 请求窗口 = completedAt - (TTFT + 生成时长) → [5000, 10000]。
+    const rounds = [round(10_000, 2000, 3000)];
+    expect(findProducingRound(rounds, 6000)).toBe(rounds[0]);
+    expect(findProducingRound(rounds, 10_000)).toBe(rounds[0]);
+    expect(findProducingRound(rounds, 5000)).toBe(rounds[0]);
+  });
+
+  it("回填窗口/30 天外的旧行不再命中更晚的 round", () => {
+    // 回归：没有上界时旧行会显示保留窗口内最老一轮的速度。
+    const rounds = [round(10_000, 2000, 3000), round(20_000, 2000, 3000)];
+    expect(findProducingRound(rounds, 1000)).toBeUndefined();
+  });
+
+  it("自己的 round 缺失时不拿下一轮的窗口", () => {
+    // 下一轮请求 25s 才开始；这条行在 1s 创建，不在窗口内。
+    const rounds = [round(30_000, 1000, 4000)];
+    expect(findProducingRound(rounds, 1000)).toBeUndefined();
+  });
+
+  it("跳过已完成得更早的 round，命中覆盖该时刻的下一轮", () => {
+    const rounds = [round(9000, 1000, 1000), round(12_000, 1000, 2000)];
+    expect(findProducingRound(rounds, 9500)).toBe(rounds[1]);
+  });
+
+  it("窗口未知（拿不到 TTFT/生成时长）的 round 不参与归因", () => {
+    const rounds = [round(10_000, null, null), round(20_000, 1000, 1000)];
+    expect(findProducingRound(rounds, 15_000)).toBeUndefined();
+    expect(findProducingRound(rounds, 19_000)).toBe(rounds[1]);
+  });
+});
 
 describe("formatSpeedLabels", () => {
   it("有 prefill/decode 时返回两个标签", () => {

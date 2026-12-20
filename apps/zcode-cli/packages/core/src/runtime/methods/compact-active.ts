@@ -77,6 +77,56 @@ import { buildReplyLanguageRestateEntry } from "./reply-language.js";
 
 const AUTO_COMPACT_MAX_ATTEMPTS = 3;
 const COMPACT_TOOL_KEEP_MAX_COUNT = 100;
+// marker 进度节流：压缩摘要 chunk 只用于「≈ N tok」展示，500ms 一次足以跟手，
+// 同时避免长摘要把事件日志写成逐 chunk 级别。
+const COMPACT_PROGRESS_INTERVAL_MS = 500;
+
+// 与 UI 约数 token 口径一致（packages/ui/src/lib/tokenNumberFormat.ts）：
+// CJK 0.65、拉丁 0.23、空白 0.15、数字 0.35、标点 0.5、emoji 1。
+// 流式进度只做逐字符累计，不识别跨 chunk 的长 base64/hex。
+function isCjkCodePoint(codePoint: number): boolean {
+  return (
+    (codePoint >= 0x1100 && codePoint <= 0x11ff) ||
+    (codePoint >= 0x2e80 && codePoint <= 0x30ff) ||
+    (codePoint >= 0x3130 && codePoint <= 0x318f) ||
+    (codePoint >= 0x31f0 && codePoint <= 0x31ff) ||
+    (codePoint >= 0x3400 && codePoint <= 0x4dbf) ||
+    (codePoint >= 0x4e00 && codePoint <= 0x9fff) ||
+    (codePoint >= 0xac00 && codePoint <= 0xd7af) ||
+    (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+    (codePoint >= 0xfe30 && codePoint <= 0xfe4f) ||
+    (codePoint >= 0xff01 && codePoint <= 0xff60) ||
+    (codePoint >= 0xff61 && codePoint <= 0xff9f) ||
+    (codePoint >= 0xffe0 && codePoint <= 0xffe6) ||
+    (codePoint >= 0x20000 && codePoint <= 0x2fa1f)
+  );
+}
+
+function approximateTokenUnits(text: string): number {
+  let units = 0;
+  for (const char of text) {
+    const codePoint = char.codePointAt(0) ?? 0;
+    if (codePoint === 0x20 || (codePoint >= 0x09 && codePoint <= 0x0d) || codePoint === 0x3000) {
+      units += 0.15;
+    } else if (codePoint >= 0x30 && codePoint <= 0x39) {
+      units += 0.35;
+    } else if (
+      (codePoint >= 0x41 && codePoint <= 0x5a) ||
+      (codePoint >= 0x61 && codePoint <= 0x7a)
+    ) {
+      units += 0.23;
+    } else if (isCjkCodePoint(codePoint)) {
+      units += 0.65;
+    } else if (codePoint > 0xffff) {
+      units += 1;
+    } else if (codePoint < 0x20 || codePoint === 0x7f) {
+      // 控制字符通常不产出 token。
+    } else {
+      units += 0.5;
+    }
+  }
+  return units;
+}
 
 export async function compactActiveConversation(
   this: AgentRuntimeInternal,
@@ -287,6 +337,15 @@ async function compactActiveConversationImpl(
   }
 
   while (true) {
+    // 进度状态声明在 try 之外：失败分支要先等进度链清空，再写 failed marker，
+    // 否则迟到的 running 进度会把失败终态顶回运行中。
+    let compactStreamUnits = 0;
+    let compactFirstStreamedAt: number | undefined;
+    let compactLastProgressAt = 0;
+    let compactProgressChain: Promise<void> = Promise.resolve();
+    let compactStreamMetrics:
+      | { outputTokens: number; generationDurationMs?: number; tokensPerSecond?: number }
+      | undefined;
     try {
       const lastSummarizedMessageId = this.latestConversationMessageId;
       const modelTraceContext = createChildTraceContext(turnTraceContext, {
@@ -336,6 +395,38 @@ async function compactActiveConversationImpl(
       };
 
       while (true) {
+        // prompt-too-long / media 重试会重新发请求，进度只反映当前这一次。
+        compactStreamUnits = 0;
+        compactFirstStreamedAt = undefined;
+        compactLastProgressAt = 0;
+        const reportCompactStreamDelta = (delta: string) => {
+          if (!delta) return;
+          compactStreamUnits += approximateTokenUnits(delta);
+          compactFirstStreamedAt ??= Date.now();
+          const now = Date.now();
+          if (now - compactLastProgressAt < COMPACT_PROGRESS_INTERVAL_MS) return;
+          compactLastProgressAt = now;
+          const streamedOutputTokens = Math.round(compactStreamUnits);
+          if (streamedOutputTokens <= 0) return;
+          compactProgressChain = compactProgressChain
+            .then(async () => {
+              const payload = this.buildCompactTimelinePayload(compactTimeline, {
+                status: CompactTimelineStatus.Started,
+                streamedOutputTokens,
+              });
+              const event = this.createEvent(
+                SessionEventType.CompactStarted,
+                payload,
+                modelTraceContext,
+              );
+              // 进度是纯展示态：只喂 live 投影，不落事件日志。
+              // 落盘会让冷恢复回放出大量 running 事件，并污染按事件序列断言的压缩测试。
+              await this.notifyEventSinks(event, modelTraceContext);
+            })
+            .catch(() => {
+              // 进度只是展示补水；事件写入失败不能打断压缩请求本身。
+            });
+        };
         const prepared = prepareRuntimeProviderRequest(this, {
           model: compactModel,
           tools: compactCandidates,
@@ -449,6 +540,7 @@ async function compactActiveConversationImpl(
             logger: this.logger,
             model: compactModel,
             request: compactModelRequest,
+            onStreamDelta: reportCompactStreamDelta,
           });
         } catch (error) {
           await recordModelUsageFact(this, {
@@ -514,8 +606,33 @@ async function compactActiveConversationImpl(
             preCompactTokenCount,
           });
         }
+        // 平均 tok/s 采用与主回复一致的口径：输出 token / 首输出 chunk → 请求结束。
+        // 非流式回退拿不到首 chunk，退回请求总时长（含 prefill），仍是有意义的上界均值。
+        const compactOutputTokens = result.usage.outputTokens;
+        if (
+          compactOutputTokens !== undefined &&
+          Number.isFinite(compactOutputTokens) &&
+          compactOutputTokens >= 0
+        ) {
+          const generationStart = compactFirstStreamedAt ?? modelStartedAt;
+          const compactFinishedAt = Date.now();
+          const generationDurationMs =
+            compactFinishedAt > generationStart ? compactFinishedAt - generationStart : undefined;
+          compactStreamMetrics = {
+            outputTokens: compactOutputTokens,
+            ...(generationDurationMs !== undefined ? { generationDurationMs } : {}),
+            ...(generationDurationMs !== undefined && generationDurationMs > 0
+              ? {
+                  tokensPerSecond:
+                    Math.round(((compactOutputTokens * 1000) / generationDurationMs) * 10) / 10,
+                }
+              : {}),
+          };
+        }
         break;
       }
+      // 终态事件必须排在所有进度事件之后，否则迟到的 running 会覆盖已完成的 marker。
+      await compactProgressChain;
 
       const summary = formatCompactSummaryOrThrow(this, result);
       const persistedSummary = summary;
@@ -664,6 +781,7 @@ async function compactActiveConversationImpl(
         summaryMessageId,
         tailStartMessageId: lastSummarizedMessageId,
         truePostCompactTokenCount,
+        ...compactStreamMetrics,
       });
       await persistCompactTimelineEvent(
         this,
@@ -730,6 +848,8 @@ async function compactActiveConversationImpl(
         entriesToSummarize = getRuntimeEntriesToSummarize(entriesForSummary);
         continue;
       }
+      // 失败终态也必须排在所有进度事件之后：否则迟到的 running 进度会把 failed marker 顶回运行中。
+      await compactProgressChain;
       await this.finishCompactTimelineFailure({
         abortSignal: options.abortSignal,
         attempt,

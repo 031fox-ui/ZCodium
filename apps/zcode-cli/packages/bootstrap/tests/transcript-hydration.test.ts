@@ -418,7 +418,11 @@ describe("transcript→event 合成", () => {
       assistant,
     ]).projection.getSnapshot().rows.window;
 
-    expect(rows.find((row) => row.kind === "reasoning")?.assistantResponseId).toBe("a-cua");
+    expect(rows.find((row) => row.kind === "reasoning")).toMatchObject({
+      assistantResponseId: "a-cua",
+      // 冷恢复用 part.time 作为合成事件时间，收口后时长不因重新打开会话而丢失。
+      durationMs: 1,
+    });
     expect(rows.find((row) => row.kind === "assistantText")?.assistantResponseId).toBe("a-cua");
     expect(rows.find((row) => row.kind === "toolCall")?.assistantResponseId).toBe("a-cua");
   });
@@ -2393,6 +2397,7 @@ describe("transcript→event 合成", () => {
     expect(rows.find((row) => row.kind === "reasoning")).toMatchObject({
       text: "先想一想",
       state: "complete",
+      durationMs: 1,
     });
     expect(
       rows.find((row) => row.kind === "toolCall" && row.toolCallId === "call-read"),

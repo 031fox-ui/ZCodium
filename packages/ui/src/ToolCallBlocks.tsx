@@ -157,7 +157,7 @@ function ToolCallBlockComponent({
   ) => ReactNode;
   /** 自定义修改：工具调用摘要显示模式；缺省按 description 处理。 */
   toolCallSummaryMode?: ToolCallBlockRenderContext["toolCallSummaryMode"];
-  /** 自定义修改：在读取工具结果上显示约计 token 数；缺省开启。 */
+  /** 自定义修改：在读取与 MCP 工具结果上显示约计 token 数；缺省开启。 */
   showApproxTokenCount?: boolean;
 }) {
   const inheritedPluginUi = PluginUi.usePluginUiToolBinding(toolCallNode.toolCall.toolId);

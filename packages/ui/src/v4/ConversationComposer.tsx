@@ -478,6 +478,11 @@ export interface ConversationComposerProps {
   appSlashCommands?: readonly AppSlashCommand[];
   /** 把 composer 的 drop 路由暴露给整个对话 pane / 桌面草稿标题栏。 */
   onDropTargetControllerChange?: (controller: ConversationDropTargetController | null) => void;
+  /**
+   * 输入框上方的状态胶囊（官方 4.2 位置：消息动作行之下、输入壳之上）。
+   * 浮窗形态不渲染，避免状态信息与主窗重复。
+   */
+  statusContent?: ReactNode;
 }
 
 function formatAttachmentLineCount(attachment: ChatComposerAttachment, locale: string): string {
@@ -541,6 +546,7 @@ function ConversationComposerImpl({
   suppressGoalCommands = false,
   appSlashCommands,
   onDropTargetControllerChange,
+  statusContent,
 }: ConversationComposerProps) {
   const { intl, locale } = useZCodeIntl();
   const services = useOptionalServices();
@@ -2112,6 +2118,13 @@ function ConversationComposerImpl({
             onOpenModelSettings={onOpenModelSettings}
             onOpenUpgrade={onOpenModelUpgrade}
           />
+        </div>
+      ) : null}
+      {statusContent && !visibleError ? (
+        // 官方 4.2：状态胶囊行位于消息动作行与输入壳之间，居中显示；状态面板自行负责
+        // 展开详情与空内容返回 null。
+        <div data-testid="composer-status-row" className="w-full shrink-0">
+          {statusContent}
         </div>
       ) : null}
       <div

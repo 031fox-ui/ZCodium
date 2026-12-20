@@ -350,6 +350,10 @@ export const timelineMarkerPayloadSchema = z.union([
     tokensBefore: z.number().optional(),
     tokensAfter: z.number().optional(),
     summaryRef: z.string().optional(),
+    // 压缩摘要请求的运行进度（≈ token 估算）与终态吞吐；旧快照/旧 CLI 缺省。
+    streamedTokens: z.number().nonnegative().optional(),
+    outputTokens: z.number().nonnegative().optional(),
+    tokensPerSecond: z.number().nonnegative().optional(),
   }),
   // 出现在 child 会话首部（forkTimelineIsBoundary）。
   z.object({

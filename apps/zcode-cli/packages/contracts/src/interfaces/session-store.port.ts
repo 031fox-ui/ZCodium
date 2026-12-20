@@ -550,6 +550,11 @@ export interface CompactionPart {
   truePostCompactTokenCount?: number;
   attempt?: number;
   maxAttempts?: number;
+  /** 与 ContextCompactionTimelinePart 同源：冷恢复时为 marker 补回进度/吞吐。 */
+  streamedOutputTokens?: number;
+  outputTokens?: number;
+  generationDurationMs?: number;
+  tokensPerSecond?: number;
   time?: {
     start?: number;
     end?: number;
@@ -607,6 +612,14 @@ export interface ContextCompactionTimelinePart extends TimelinePartBase {
   attempt?: number;
   maxAttempts?: number;
   reason?: string;
+  /** 压缩摘要流式进度（字符估算）；运行中展示「≈ N tok」。 */
+  streamedOutputTokens?: number;
+  /** 压缩摘要请求的真实输出 token（provider usage）。 */
+  outputTokens?: number;
+  /** 解码时长（首个输出 chunk → 请求结束）。 */
+  generationDurationMs?: number;
+  /** 压缩请求的平均解码吞吐。 */
+  tokensPerSecond?: number;
 }
 
 export interface GoalVerificationTimelinePart extends TimelinePartBase {
@@ -930,6 +943,29 @@ export interface ModelUsageRecord {
   providerMetadata?: unknown;
 }
 
+/**
+ * 会话速度回填的只读投影：字段与 `model_usage` 列一一对应，
+ * 由 session-debug 映射为既有 round 结构（不新增快照字段）。
+ */
+export interface SessionModelUsageRow {
+  id: string;
+  logicalRequestId: string;
+  turnID?: TurnId;
+  assistantMessageID?: MessageId;
+  status: UsageStatus;
+  startedAt: number;
+  completedAt?: number;
+  durationMs?: number;
+  timeToFirstTokenMs?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  reasoningTokens?: number;
+  cacheCreationInputTokens?: number;
+  cacheReadInputTokens?: number;
+  providerTotalTokens?: number;
+  computedTotalTokens?: number;
+}
+
 export interface TurnUsageRecord {
   sessionID: SessionId;
   turnID: TurnId;
@@ -1084,6 +1120,15 @@ export interface UsageStorePort {
   pruneUsage(input?: { beforeTime?: number }): Promise<void>;
   queryAppUsage(input: AppUsageQueryInput): Promise<AppUsageQueryResult>;
   queryTaskUsage(input: TaskUsageQueryInput): Promise<TaskUsageQueryResult>;
+  /**
+   * 速度回填：按 started_at 倒序读取会话最近 N 条指定来源的模型用量。
+   * 可选方法——旧宿主没有实现时调用方按「无历史速度」降级，不得报错。
+   */
+  listSessionModelUsage?(input: {
+    sessionID: SessionId;
+    querySource: string;
+    limit: number;
+  }): Promise<SessionModelUsageRow[]>;
 }
 
 export interface LocalSettingStorePort {

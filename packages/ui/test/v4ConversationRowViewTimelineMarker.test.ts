@@ -75,6 +75,53 @@ describe("ConversationRowView timeline marker contract", () => {
     expect(html).toContain('data-source-command-id="command-compact-1"');
   });
 
+  it("压缩 marker 运行中展示流式 ≈ token，完成后展示平均 tok/s", () => {
+    const running = renderMarker({
+      rowId: 19,
+      turnId: "turn-compact-running",
+      createdAt: 1_700_000_007_000,
+      createdAtSeq: 8,
+      kind: "timelineMarker",
+      marker: {
+        type: "compact",
+        status: "running",
+        origin: "manual",
+        streamedTokens: 1234,
+      },
+    });
+    expect(running).toContain("正在压缩上下文");
+    expect(running).toContain("≈ 1,234 tok");
+    expect(running).not.toContain("tok/s");
+
+    const withoutProgress = renderMarker({
+      rowId: 20,
+      turnId: "turn-compact-running-empty",
+      createdAt: 1_700_000_008_000,
+      createdAtSeq: 9,
+      kind: "timelineMarker",
+      marker: { type: "compact", status: "running", origin: "manual" },
+    });
+    expect(withoutProgress).not.toContain("≈");
+
+    const completed = renderMarker({
+      rowId: 21,
+      turnId: "turn-compact-done",
+      createdAt: 1_700_000_009_000,
+      createdAtSeq: 10,
+      kind: "timelineMarker",
+      marker: {
+        type: "compact",
+        status: "success",
+        origin: "manual",
+        tokensPerSecond: 28.4,
+      },
+    });
+    expect(completed).toContain("上下文已压缩");
+    expect(completed).toContain("28.4 tok/s");
+    expect(completed).toContain("lucide-zap");
+    expect(completed).not.toContain("≈");
+  });
+
   it("不同供应商的同名模型使用供应商名称展示完整切换身份", () => {
     replaceProviders([
       { providerId: "primary-provider", label: "Primary Coding Plan" },

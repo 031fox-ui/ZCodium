@@ -46,6 +46,7 @@ import type {
   SessionInputDelivery,
   SessionInputRecord,
   SessionInputStatus,
+  SessionModelUsageRow,
   SessionTaskLinkRecord,
   SessionRevert,
   SessionStorePort,
@@ -852,6 +853,14 @@ export class SqliteSessionStore
 
   async queryTaskUsage(input: TaskUsageQueryInput): Promise<TaskUsageQueryResult> {
     return usageRepository.queryTaskUsage(this.db, input);
+  }
+
+  async listSessionModelUsage(input: {
+    sessionID: SessionId;
+    querySource: string;
+    limit: number;
+  }): Promise<SessionModelUsageRow[]> {
+    return usageRepository.listSessionModelUsage(this.db, input);
   }
 
   async recordInputHistory(input: {

@@ -3,8 +3,13 @@ import { useCallback, useMemo, type ReactNode } from "react";
 import type { AgentColor } from "@zcode/shared";
 import { MessageResponse } from "@/components/ai-elements/message.js";
 import { cn } from "@/components/lib/utils.js";
+import { WorkflowAgentFace } from "@/components/workflow-timeline/WorkflowAgentFace.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
-import { resolveSubagentColorFromName, SUBAGENT_TEXT_COLOR_CLASS } from "@/lib/subagentColors.js";
+import {
+  resolveSubagentColorFromName,
+  resolveSubagentWorkflowColor,
+  SUBAGENT_TEXT_COLOR_CLASS,
+} from "@/lib/subagentColors.js";
 import { useSubagentsContextStore } from "@/store/subagentsContextStore.js";
 import { useSubagentsStore } from "@/store/subagentsStore.js";
 import { ToolCallBlock } from "@/ToolCallBlocks.js";
@@ -246,8 +251,34 @@ export function AgentToolCallBlock(context: ToolCallBlockRenderContext) {
   const agentColor = agentName
     ? (configuredAgentColor ?? getAgentColor(toolCall) ?? resolveSubagentColorFromName(agentName))
     : null;
+  // 头像只读取父工具状态；取消使用中性等待表情，不能误报为成功。
+  const faceStatus =
+    toolCall.status === "pendingApproval" || toolCall.status === "inputStreaming"
+      ? "pending"
+      : context.isRunning
+        ? "running"
+        : toolCall.status === "success"
+          ? "done"
+          : toolCall.status === "error"
+            ? "failed"
+            : "pending";
   const agentNameDetail =
-    agentName && agentColor ? <AgentNameText color={agentColor} name={agentName} /> : null;
+    agentName && agentColor ? (
+      // 身份头像与彩色名称共用同一份配置色；工具摘要行内用块级 flex 保证基线对齐。
+      <span className="flex items-center gap-2">
+        {context.showIcon !== false ? (
+          <WorkflowAgentFace
+            avatarIndex={undefined}
+            name={agentName}
+            color={resolveSubagentWorkflowColor(agentName, agentColor)}
+            status={faceStatus}
+            showCompletionMark={faceStatus === "done"}
+            className="size-4 min-h-4! min-w-4!"
+          />
+        ) : null}
+        <AgentNameText color={agentColor} name={agentName} />
+      </span>
+    ) : null;
   // Agent 父块的完成/进行中边界只由父 Agent tool 决定。
   // 子 tool 是展开区明细，不能反向续住父块运行态，否则父 Agent completed 后
   // 仍会显示渐变和子工具摘要，和协议里的父工具生命周期不一致。

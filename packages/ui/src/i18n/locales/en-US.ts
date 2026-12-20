@@ -2945,7 +2945,7 @@ const enUS: Record<string, string> = {
   "settings.toolCallSummaryMode.both": "Description + command",
   "settings.showApproxTokenCount": "Show approximate token count",
   "settings.showApproxTokenCountDescription":
-    "Show an approximate token count after reasoning and read results (local rough estimate, not a server count).",
+    "Show an approximate token count after reasoning, read, and MCP results (local rough estimate, not a server count).",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The Agent replies in this language. Leave blank to follow the conversation language.",
@@ -5998,6 +5998,12 @@ const enUS: Record<string, string> = {
   "chat.message.time.yesterday": "Yesterday {time}",
   "chat.message.retry": "Retry",
   "chat.history.workingFor": "Working for {duration}",
+  "chat.loading.working": "Working",
+  "chat.capsule.activity.running": "Active",
+  "chat.capsule.activity.finished": "Finished",
+  "chat.capsule.activity.failed": "Failed",
+  "chat.capsule.activity.history": "Activity history",
+  "chat.capsule.activityLabel": "Activity",
   "chat.history.workedFor": "Worked for {duration}",
   "chat.history.worked": "Worked",
   "chat.topicPreparation.preparing": "Preparing materials",

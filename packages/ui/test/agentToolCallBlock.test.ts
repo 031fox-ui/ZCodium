@@ -341,6 +341,9 @@ describe("AgentToolCallBlock", () => {
 
     expect(html).toContain("Explore");
     expect(html).toContain("text-rose-700");
+    // 官方 4.2：名称左侧的头像与名称共用同一身份色。
+    expect(html).toContain("data-subagent-avatar");
+    expect(html).toContain("--wf-face-body:#EA4045");
     expect(html).toContain("inline-flex max-w-36 items-center");
     expect(html).toContain("leading-[1.5]");
     expect(html).not.toContain("leading-none");

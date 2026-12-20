@@ -406,3 +406,129 @@ describe("queryTaskUsage", () => {
     }
   });
 });
+
+describe("listSessionModelUsage", () => {
+  it("reads completed main_turn rows newest first and keeps unknown metrics undefined", async () => {
+    const tempRoot = await mkdtemp(join(tmpdir(), "zcode-usage-speed-"));
+    const dbPath = join(tempRoot, "session.sqlite");
+    const store = await createSqliteSessionStore({ dbPath });
+    const sessionID = createSessionId("speed");
+    const otherSessionID = createSessionId("speed-other");
+    const turnID = createTurnId("speed-turn");
+    const now = 1_900_000_000_000;
+    const base = {
+      sessionID,
+      turnID,
+      traceID: createTraceId(),
+      querySource: "main_turn",
+      providerId: "p",
+      modelId: "model-a",
+      status: "completed" as const,
+    };
+    try {
+      await store.createSession({
+        id: sessionID,
+        projectID: createProjectId("speed"),
+        slug: "speed",
+        directory: tempRoot,
+        title: "speed",
+        version: "0.1.0",
+      });
+      await store.createSession({
+        id: otherSessionID,
+        projectID: createProjectId("speed-other"),
+        slug: "speed-other",
+        directory: tempRoot,
+        title: "speed-other",
+        version: "0.1.0",
+      });
+      await store.recordModelUsage({
+        ...base,
+        id: "m-old",
+        logicalRequestId: "r-old",
+        startedAt: now - 2 * DAY,
+        completedAt: now - 2 * DAY + 5000,
+        durationMs: 5000,
+        timeToFirstTokenMs: 2000,
+        inputTokens: 1000,
+        outputTokens: 120,
+        reasoningTokens: 20,
+        cacheReadInputTokens: 800,
+        providerTotalTokens: 1120,
+      });
+      await store.recordModelUsage({
+        ...base,
+        id: "m-new",
+        logicalRequestId: "r-new",
+        startedAt: now - DAY,
+        completedAt: now - DAY + 4000,
+        durationMs: 4000,
+        timeToFirstTokenMs: 1000,
+        inputTokens: 500,
+        outputTokens: 60,
+      });
+      // 以下都不属于「已完成的主轮」：错误、子代理、其他会话。
+      await store.recordModelUsage({
+        ...base,
+        id: "m-error",
+        logicalRequestId: "r-error",
+        status: "error",
+        startedAt: now - DAY,
+        inputTokens: 40,
+        outputTokens: 0,
+      });
+      await store.recordModelUsage({
+        ...base,
+        id: "m-subagent",
+        logicalRequestId: "r-subagent",
+        querySource: "subagent",
+        startedAt: now - DAY,
+        inputTokens: 40,
+        outputTokens: 5,
+      });
+      await store.recordModelUsage({
+        ...base,
+        id: "m-other-session",
+        logicalRequestId: "r-other",
+        sessionID: otherSessionID,
+        startedAt: now - DAY,
+        inputTokens: 40,
+        outputTokens: 5,
+      });
+
+      const limited = await store.listSessionModelUsage({
+        sessionID,
+        querySource: "main_turn",
+        limit: 1,
+      });
+      expect(limited.map((row) => row.id)).toEqual(["m-new"]);
+
+      const rows = await store.listSessionModelUsage({
+        sessionID,
+        querySource: "main_turn",
+        limit: 200,
+      });
+      expect(rows.map((row) => row.id)).toEqual(["m-new", "m-old"]);
+      expect(rows[1]).toMatchObject({
+        logicalRequestId: "r-old",
+        status: "completed",
+        startedAt: now - 2 * DAY,
+        completedAt: now - 2 * DAY + 5000,
+        durationMs: 5000,
+        timeToFirstTokenMs: 2000,
+        inputTokens: 1000,
+        outputTokens: 120,
+        reasoningTokens: 20,
+        cacheReadInputTokens: 800,
+        providerTotalTokens: 1120,
+      });
+      // providerTotalTokens 未记录时保持 undefined，调用方按本地合计回退。
+      // token 计数列按表结构写 0（未知与真实的 0 不可区分），不伪造速度所需的时间字段。
+      expect(rows[0]).not.toHaveProperty("providerTotalTokens");
+      expect(rows[0]).toMatchObject({ reasoningTokens: 0, cacheReadInputTokens: 0 });
+    } finally {
+      store.close();
+      await rm(tempRoot, { force: true, recursive: true });
+    }
+  });
+});

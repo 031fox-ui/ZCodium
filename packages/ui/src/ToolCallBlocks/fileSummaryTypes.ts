@@ -238,7 +238,7 @@ export interface ToolCallBlockRenderContext {
   disableSummaryContentAnimation?: boolean;
   /** 自定义修改：工具调用摘要显示模式；缺省按 description 处理。 */
   toolCallSummaryMode?: ToolCallSummaryMode;
-  /** 自定义修改：在读取工具结果上显示约计 token 数；缺省开启。 */
+  /** 自定义修改：在读取与 MCP 工具结果上显示约计 token 数；缺省开启。 */
   showApproxTokenCount?: boolean;
   /** Changes 子项可能在 diff 已存在后才挂载，首次数字也需要播放进入动画。 */
   animateDiffCountOnMount?: boolean;

@@ -2327,7 +2327,7 @@ export class ProductProjection {
         : undefined;
 
     const deltas: ConversationDelta[] = [
-      ...this.closeStreamingRows(streamClose),
+      ...this.closeStreamingRows(streamClose, this.ms(event)),
       // turn 终态一并收口在飞的 foreground tool row（收口不变量：被 profile
       // 过滤的 inputText 流必须被不可过滤的 row.upserted 蕴含，见 profiles.ts）。
       ...this.closeOpenToolRows(event, payload.resultType === "cancelled" ? "cancelled" : "error"),
@@ -2418,7 +2418,7 @@ export class ProductProjection {
           }
         : undefined;
     return [
-      ...this.closeStreamingRows("interrupted"),
+      ...this.closeStreamingRows("interrupted", this.ms(event)),
       ...this.closeOpenToolRows(event, "error"),
       ...this.upsertTurnHeader(
         event,
@@ -2554,7 +2554,7 @@ export class ProductProjection {
     // toolCallId 再开一行，UI 于是并排出现两张「正在编写工作流」。已提交（running /
     // pendingApproval）的行不在此列，它们的终态由 executor 自己发布。
     return [
-      ...this.closeStreamingRows("interrupted"),
+      ...this.closeStreamingRows("interrupted", this.ms(event)),
       ...this.closeOpenToolRows(event, "cancelled", (row) => row.status === "inputStreaming"),
     ];
   }
@@ -2673,7 +2673,7 @@ export class ProductProjection {
         ];
       }
       case "reasoning_end":
-        return this.closeReasoningRow();
+        return this.closeReasoningRow("complete", this.ms(event));
       case "tool_input_start":
         return this.openToolRow(event, payload, fact.entityId);
       case "tool_input_delta": {
@@ -2803,7 +2803,7 @@ export class ProductProjection {
     // 已提交执行的工具不在这里处理，它们由 core 的 tool_abandoned 事件收口。
     const discardedStreamDeltas = this.acceptsActiveModelEvent(event)
       ? [
-          ...this.closeStreamingRows("interrupted"),
+          ...this.closeStreamingRows("interrupted", this.ms(event)),
           ...this.closeOpenToolRows(event, "cancelled", (row) => row.status === "inputStreaming"),
         ]
       : [];
@@ -2840,7 +2840,7 @@ export class ProductProjection {
     event: SessionEvent,
     fact: CanonicalAssistantSegmentFact,
   ): ConversationDelta[] {
-    const close = this.closeReasoningRow();
+    const close = this.closeReasoningRow("complete", this.ms(event));
     const row: ReasoningRow = {
       ...this.rowBase(event, this.turnIdOf(event), fact.entityId),
       kind: "reasoning",
@@ -2857,16 +2857,33 @@ export class ProductProjection {
     return [...close, { op: "row.appended", row }];
   }
 
-  private closeReasoningRow(state: "complete" | "interrupted" = "complete"): ConversationDelta[] {
+  private closeReasoningRow(
+    state: "complete" | "interrupted" = "complete",
+    closedAtMs?: number,
+  ): ConversationDelta[] {
     if (this.streamingReasoningRowId === null) return [];
     const row = this.findRow(this.streamingReasoningRowId);
     this.streamingReasoningRowId = null;
     if (row?.kind !== "reasoning") return [];
-    return [{ op: "row.upserted", row: { ...row, state } }];
+    // 思考时长是行的事实：收口时按真实起止时间固化。UI 过去用组件本地计时器，
+    // 切换会话/虚拟列表重新挂载会把「持续了 N 秒」重置或退化成兜底文案。
+    const durationMs =
+      closedAtMs !== undefined && closedAtMs >= row.createdAt
+        ? closedAtMs - row.createdAt
+        : row.durationMs;
+    return [
+      {
+        op: "row.upserted",
+        row: { ...row, state, ...(durationMs !== undefined ? { durationMs } : {}) },
+      },
+    ];
   }
 
-  private closeStreamingRows(state: "complete" | "interrupted"): ConversationDelta[] {
-    return [...this.closeTextRow(state), ...this.closeReasoningRow(state)];
+  private closeStreamingRows(
+    state: "complete" | "interrupted",
+    closedAtMs?: number,
+  ): ConversationDelta[] {
+    return [...this.closeTextRow(state), ...this.closeReasoningRow(state, closedAtMs)];
   }
 
   // turn 终态收口所有 foreground 未终态 tool row（迟到终态不复活由 isRunning 闸保证）；
@@ -4987,6 +5004,17 @@ export class ProductProjection {
         ? { tokensBefore: payload.preCompactTokenCount ?? prev?.tokensBefore }
         : {}),
       ...(tokensAfter !== undefined ? { tokensAfter } : {}),
+      // 压缩请求的流式进度与终态吞吐：进度事件与终态事件走同一 operationId upsert，
+      // 字段缺失时保留旧值，避免 retry / 终态事件把已展示的进度清零。
+      ...(payload.streamedOutputTokens !== undefined || prev?.streamedTokens !== undefined
+        ? { streamedTokens: payload.streamedOutputTokens ?? prev?.streamedTokens }
+        : {}),
+      ...(payload.outputTokens !== undefined || prev?.outputTokens !== undefined
+        ? { outputTokens: payload.outputTokens ?? prev?.outputTokens }
+        : {}),
+      ...(payload.tokensPerSecond !== undefined || prev?.tokensPerSecond !== undefined
+        ? { tokensPerSecond: payload.tokensPerSecond ?? prev?.tokensPerSecond }
+        : {}),
       // summary 全文按 ref 拉（同 toolOutput/get）；以 summaryMessageId 占位。
       ...(payload.summaryMessageId !== undefined || prev?.summaryRef
         ? {

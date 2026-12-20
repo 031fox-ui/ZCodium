@@ -148,7 +148,8 @@ function SummaryContent({
   return (
     <div
       className={cn(
-        "tool-summary-content min-w-0 flex max-w-full items-center gap-2 text-foreground-subtlest",
+        // 官方 4.2：摘要描述与文件名 chip 同色（foreground-subtle），比类别标签更醒目。
+        "tool-summary-content min-w-0 flex max-w-full items-center gap-2 font-normal text-foreground-subtle",
         prioritizePrimaryText && "flex-1 overflow-hidden",
       )}
     >

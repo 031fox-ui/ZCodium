@@ -161,10 +161,6 @@ import { buildConversationTurnRenderUnits } from "@/v4/conversationTurnRenderUni
 import { buildConversationTurnNavigatorItems } from "@/v4/conversationTurnNavigatorHelpers.js";
 import { SessionPluginReferenceIconBoundary } from "@/v4/SessionPluginReferenceIconProvider.js";
 import {
-  resolveConversationStatusPanelVariant,
-  shouldUseConversationStatusPanelInlineLayout,
-} from "@/v4/conversationLayout.js";
-import {
   buildConversationStatusPanelModel,
   resolveSoleRunningWorkflowRunTarget,
 } from "@/v4/conversationStatusPanelModel.js";
@@ -3903,22 +3899,9 @@ export function SessionPane({
     runningWorkflowCount,
     soleRunningWorkflowRunTarget,
   ]);
-  const statusPanelVariant = resolveConversationStatusPanelVariant({
-    variantOverride: effectiveSummaryPanelVariantOverride,
-  });
-  // 若只有 status panel 内部知道自动展开态，而 timeline/composer 未同步调整布局，
-  // 宽屏下就会出现面板覆盖内容。因此外层布局也必须使用同一展开状态。
-  const shouldUseStatusPanelInlineLayout =
-    !isDraft &&
-    shouldUseConversationStatusPanelInlineLayout({
-      hasContent: statusPanelModel.hasContent,
-      variant: statusPanelVariant,
-    });
-  const statusPanelLayout = !shouldUseStatusPanelInlineLayout
-    ? "none"
-    : statusPanelVariant === "auto"
-      ? "auto"
-      : "inline";
+  // 官方 4.2 把状态面板收进输入框上方的胶囊行；正文列不再需要为右上角面板让位，
+  // 因此 timeline 始终按无面板布局计算宽度与停靠位移。
+  const statusPanelLayout = "none" as const;
   const controlLastError = snapshot?.control.lastError ?? null;
   const controlLastErrorKey = controlLastError
     ? createSessionErrorKey(snapshot?.sessionId ?? sessionId, controlLastError)
@@ -4346,11 +4329,80 @@ export function SessionPane({
       });
   }, [dispatchCommand, handleDraftSessionCreated, recoverableCommand, workspaceKey]);
 
+  // 官方 4.2 把状态面板从右上角浮动卡移到输入框上方的胶囊行；浮窗形态只隐藏，
+  // 不清理快照，切回主窗仍复用同一份投影。
+  const statusPanelNode =
+    !isDraft && !isFloatingPresentation ? (
+      <ConversationStatusPanel
+        workspacePath={workspacePath}
+        workspaceIdentity={workspaceIdentity}
+        gitSummary={gitSummary}
+        gitDirtyFileCount={gitDirtyFileCount}
+        gitWorktreeReviewSourceId={gitWorktreeReviewSourceId}
+        gitWorktreeChangeSummary={gitWorktreeChangeSummary}
+        activeTaskChangeSummary={activeTaskChangeSummary}
+        goal={selectionSideChat ? null : (snapshot?.goal ?? null)}
+        sessionPlans={state.sessionPlans}
+        plan={snapshot?.plan ?? null}
+        backgroundWorks={snapshot?.backgroundWorks ?? []}
+        runningSubagents={subagents.running}
+        workflowRuns={snapshot?.workflowRuns?.runs ?? []}
+        endedSubagentCount={subagents.endedTotal}
+        rootSessionId={rootSessionId ?? sessionId ?? undefined}
+        parentSessionId={sessionId ?? undefined}
+        summaryPanelVariantOverride={effectiveSummaryPanelVariantOverride}
+        onVariantChange={handleSummaryPanelVariantChange}
+        terminalSectionOpen={terminalSectionOpen}
+        onTerminalSectionOpenChange={setTerminalSectionOpen}
+        agentSectionOpen={agentSectionOpen}
+        onAgentSectionOpenChange={setAgentSectionOpen}
+        workflowSectionOpen={workflowSectionOpen}
+        onWorkflowSectionOpenChange={setWorkflowSectionOpen}
+        onRefreshGit={onRefreshGit}
+        onOpenGitReview={onOpenGitReview}
+        onPauseGoal={
+          !readOnly && !selectionSideChat && snapshot?.availability.pauseGoal.allowed
+            ? handlePauseGoal
+            : undefined
+        }
+        onResumeGoal={
+          !readOnly && !selectionSideChat && snapshot?.availability.resumeGoal.allowed
+            ? handleResumeGoal
+            : undefined
+        }
+        onOpenPlanDetail={onOpenPlanDetail ? handleOpenPlanDetail : undefined}
+        onOpenBackgroundBash={
+          onOpenBackgroundBash && sessionId
+            ? (work) =>
+                onOpenBackgroundBash({
+                  workspacePath,
+                  workspaceIdentity: workspaceIdentity ?? undefined,
+                  remoteSessionId: remoteSessionId ?? undefined,
+                  rootSessionId: rootSessionId ?? sessionId,
+                  sessionId,
+                  workId: work.workId,
+                  title: work.title,
+                })
+            : undefined
+        }
+        onCancelBackgroundWork={readOnly ? undefined : handleCancelBackgroundWork}
+        onOpenSubagentSession={onOpenSubagentSession ? handleOpenSubagentSession : undefined}
+        onOpenSubagentDirectory={onOpenSubagentDirectory ? handleOpenSubagentDirectory : undefined}
+        onOpenWorkflowRun={
+          onOpenWorkflowRun && sessionId ? handleOpenWorkflowRunFromPanel : undefined
+        }
+        endedWorkflowRunCount={endedWorkflowRunCount}
+        onOpenWorkflowRunDirectory={
+          onOpenWorkflowRunDirectory ? handleOpenWorkflowRunDirectoryFromPanel : undefined
+        }
+      />
+    ) : null;
   // subagent 右侧 child tab 是观察视图；复用普通 SessionPane 时
   // 若仍创建 composer，会让用户误以为可以直接向 child session 继续输入。
   const composerNode = readOnly ? null : (
     <ConversationComposer
       key="conversation-composer"
+      statusContent={statusPanelNode}
       // Snapshot 仍服务用量、路由与运行态；工具栏的 mode/model 只读下方 Composer Draft。
       snapshot={snapshot}
       sessionId={sessionId}
@@ -4674,74 +4726,6 @@ export function SessionPane({
           {shareActive && shareInSelectionStage && shareDraft?.view === "timeline" && sessionId ? (
             <ConversationShareSelectionReopenTab
               onOpen={() => showShareSelectionPanel(sessionId)}
-            />
-          ) : null}
-          {!isDraft ? (
-            <ConversationStatusPanel
-              workspacePath={workspacePath}
-              workspaceIdentity={workspaceIdentity}
-              gitSummary={gitSummary}
-              gitDirtyFileCount={gitDirtyFileCount}
-              gitWorktreeReviewSourceId={gitWorktreeReviewSourceId}
-              gitWorktreeChangeSummary={gitWorktreeChangeSummary}
-              activeTaskChangeSummary={activeTaskChangeSummary}
-              goal={selectionSideChat ? null : (snapshot?.goal ?? null)}
-              sessionPlans={state.sessionPlans}
-              plan={snapshot?.plan ?? null}
-              backgroundWorks={snapshot?.backgroundWorks ?? []}
-              runningSubagents={subagents.running}
-              workflowRuns={snapshot?.workflowRuns?.runs ?? []}
-              endedSubagentCount={subagents.endedTotal}
-              rootSessionId={rootSessionId ?? sessionId ?? undefined}
-              parentSessionId={sessionId ?? undefined}
-              layoutMode={statusPanelLayout}
-              summaryPanelVariantOverride={effectiveSummaryPanelVariantOverride}
-              onVariantChange={handleSummaryPanelVariantChange}
-              terminalSectionOpen={terminalSectionOpen}
-              onTerminalSectionOpenChange={setTerminalSectionOpen}
-              agentSectionOpen={agentSectionOpen}
-              onAgentSectionOpenChange={setAgentSectionOpen}
-              workflowSectionOpen={workflowSectionOpen}
-              onWorkflowSectionOpenChange={setWorkflowSectionOpen}
-              onRefreshGit={onRefreshGit}
-              onOpenGitReview={onOpenGitReview}
-              onPauseGoal={
-                !readOnly && !selectionSideChat && snapshot?.availability.pauseGoal.allowed
-                  ? handlePauseGoal
-                  : undefined
-              }
-              onResumeGoal={
-                !readOnly && !selectionSideChat && snapshot?.availability.resumeGoal.allowed
-                  ? handleResumeGoal
-                  : undefined
-              }
-              onOpenPlanDetail={onOpenPlanDetail ? handleOpenPlanDetail : undefined}
-              onOpenBackgroundBash={
-                onOpenBackgroundBash && sessionId
-                  ? (work) =>
-                      onOpenBackgroundBash({
-                        workspacePath,
-                        workspaceIdentity: workspaceIdentity ?? undefined,
-                        remoteSessionId: remoteSessionId ?? undefined,
-                        rootSessionId: rootSessionId ?? sessionId,
-                        sessionId,
-                        workId: work.workId,
-                        title: work.title,
-                      })
-                  : undefined
-              }
-              onCancelBackgroundWork={readOnly ? undefined : handleCancelBackgroundWork}
-              onOpenSubagentSession={onOpenSubagentSession ? handleOpenSubagentSession : undefined}
-              onOpenSubagentDirectory={
-                onOpenSubagentDirectory ? handleOpenSubagentDirectory : undefined
-              }
-              onOpenWorkflowRun={
-                onOpenWorkflowRun && sessionId ? handleOpenWorkflowRunFromPanel : undefined
-              }
-              endedWorkflowRunCount={endedWorkflowRunCount}
-              onOpenWorkflowRunDirectory={
-                onOpenWorkflowRunDirectory ? handleOpenWorkflowRunDirectoryFromPanel : undefined
-              }
             />
           ) : null}
 

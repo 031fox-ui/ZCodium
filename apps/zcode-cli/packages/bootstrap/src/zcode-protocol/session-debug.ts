@@ -2,6 +2,9 @@ import {
   SessionEventType,
   type ModelNetworkStatusPayload,
   type SessionEvent,
+  type SessionId,
+  type SessionModelUsageRow,
+  type UsageStorePort,
 } from "@zcode/contracts";
 import {
   SESSION_DEBUG_LIMITS,
@@ -18,6 +21,8 @@ interface Observation {
   seenEvents: Set<string>;
   completedRequests: Set<string>;
   hasUnknownCacheUsage: boolean;
+  /** 速度回填只尝试一次：空表/旧宿主/读取失败都不再逐秒重试。 */
+  backfillAttempted?: boolean;
 }
 // 旁路记录跟随 CLI record 回收，不挂到聊天投影、轮次事实或已提交输入队列上。
 const observations = new WeakMap<SessionRecord, Observation>();
@@ -49,6 +54,111 @@ function token(value: number | undefined): number | undefined {
   return value !== undefined && Number.isFinite(value) && value >= 0 ? value : undefined;
 }
 
+function ensureObservation(record: SessionRecord): Observation {
+  let observation = observations.get(record);
+  if (!observation) {
+    observation = {
+      snapshot: emptySnapshot(record.app.sessionId),
+      seenEvents: new Set(),
+      completedRequests: new Set(),
+      hasUnknownCacheUsage: false,
+    };
+    observations.set(record, observation);
+  }
+  return observation;
+}
+
+/**
+ * 把持久化的 main_turn 用量映射为既有 round 结构（快照 schema 不加字段）。
+ * 仓储按时间倒序返回，观察列表按时间正序，回填时翻转；速度口径与实时观察一致。
+ */
+export function roundsFromSessionUsage(
+  rows: readonly SessionModelUsageRow[],
+): SessionDebugSnapshot["rounds"] {
+  return [...rows].reverse().map((row, index) => {
+    const inputTokens = row.inputTokens;
+    const outputTokens = row.outputTokens;
+    const cacheReadTokens = row.cacheReadInputTokens;
+    const generationDurationMs =
+      row.durationMs !== undefined &&
+      row.timeToFirstTokenMs !== undefined &&
+      row.durationMs > row.timeToFirstTokenMs
+        ? row.durationMs - row.timeToFirstTokenMs
+        : null;
+    const prefillTokensPerSecond =
+      inputTokens !== undefined &&
+      inputTokens > 0 &&
+      row.timeToFirstTokenMs !== undefined &&
+      row.timeToFirstTokenMs > 0
+        ? Number(((inputTokens * 1000) / row.timeToFirstTokenMs).toFixed(1))
+        : null;
+    return {
+      eventKey: `usage:${row.id}`,
+      requestId: row.logicalRequestId || row.id,
+      requestIndex: index + 1,
+      recordedAt: row.completedAt ?? row.startedAt,
+      usage: {
+        inputTokens,
+        outputTokens,
+        // 与实时观察同序：provider 总 token 优先，其次本地合计，最后输入+输出。
+        totalTokens:
+          row.providerTotalTokens ??
+          row.computedTotalTokens ??
+          (inputTokens !== undefined && outputTokens !== undefined
+            ? inputTokens + outputTokens
+            : undefined),
+        reasoningTokens: row.reasoningTokens,
+        cachedInputTokens: cacheReadTokens,
+        cachedWriteInputTokens: row.cacheCreationInputTokens,
+      },
+      hitRate:
+        inputTokens !== undefined && inputTokens > 0 && cacheReadTokens !== undefined
+          ? cacheReadTokens / inputTokens
+          : null,
+      generationDurationMs,
+      tokensPerSecond: calculateOutputTps(outputTokens, generationDurationMs),
+      prefillDurationMs: row.timeToFirstTokenMs ?? null,
+      prefillTokensPerSecond,
+    };
+  });
+}
+
+/**
+ * 进程重启后内存观察为空：从已落盘的 model_usage 回填最近 200 条主轮完成记录。
+ * 已有实时 round（本进程产生过请求）时不回填，避免重复；旧宿主没有读取接口时静默降级。
+ */
+async function backfillObservation(
+  record: SessionRecord,
+  observation: Observation,
+  context: ZCodeProtocolAgentServerContext,
+): Promise<void> {
+  if (observation.backfillAttempted || observation.snapshot.rounds.length > 0) return;
+  observation.backfillAttempted = true;
+  const usageStore = context.deps.sessionStore as Partial<UsageStorePort> | undefined;
+  if (!usageStore?.listSessionModelUsage) return;
+  let rows: SessionModelUsageRow[];
+  try {
+    rows = await usageStore.listSessionModelUsage({
+      sessionID: record.app.sessionId as SessionId,
+      querySource: "main_turn",
+      limit: SESSION_DEBUG_LIMITS.rounds,
+    });
+  } catch {
+    // 读取失败不回填：速度是展示增强，不能让 session-debug 查询失败影响会话。
+    return;
+  }
+  if (rows.length === 0) return;
+  const backfilled = roundsFromSessionUsage(rows);
+  // await 期间可能已有实时事件追加：实时轮次保留，回填轮次按时间排在前面并去重。
+  const liveKeys = new Set(observation.snapshot.rounds.map((round) => round.eventKey));
+  observation.snapshot.rounds = [
+    ...backfilled.filter((round) => !liveKeys.has(round.eventKey)),
+    ...observation.snapshot.rounds,
+  ]
+    .slice(-SESSION_DEBUG_LIMITS.rounds)
+    .map((round, index) => ({ ...round, requestIndex: index + 1 }));
+}
+
 export function observeSessionDebug(record: SessionRecord, event: SessionEvent): void {
   if (
     event.type !== SessionEventType.ModelNetworkStatus ||
@@ -63,16 +173,7 @@ export function observeSessionDebug(record: SessionRecord, event: SessionEvent):
     payload: { ...payload, model: { providerId: payload.providerId, modelId: payload.modelId } },
   });
   if (!mapped) return;
-  let observation = observations.get(record);
-  if (!observation) {
-    observation = {
-      snapshot: emptySnapshot(record.app.sessionId),
-      seenEvents: new Set(),
-      completedRequests: new Set(),
-      hasUnknownCacheUsage: false,
-    };
-    observations.set(record, observation);
-  }
+  const observation = ensureObservation(record);
   if (!remember(observation.seenEvents, String(event.id))) return;
   const { type: _type, taskId: _taskId, eventId: _eventId, inputId: _inputId, ...entry } = mapped;
   const parsedAt = Date.parse(payload.timestamp);
@@ -163,10 +264,13 @@ export function readSessionDebug(record: SessionRecord): SessionDebugSnapshot {
   return observations.get(record)?.snapshot ?? emptySnapshot(record.app.sessionId);
 }
 
-export function querySessionDebug(
+export async function querySessionDebug(
   context: ZCodeProtocolAgentServerContext,
   rawParams: unknown,
-): SessionDebugSnapshot {
+): Promise<SessionDebugSnapshot> {
   const params = sessionDebugParamsSchema.parse(rawParams);
-  return readSessionDebug(requireSession(context, params.sessionId));
+  const record = requireSession(context, params.sessionId);
+  const observation = ensureObservation(record);
+  await backfillObservation(record, observation, context);
+  return observation.snapshot;
 }

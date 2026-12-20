@@ -9,6 +9,8 @@ import type {
   TaskUsageQueryInput,
   TaskUsageQueryResult,
   ModelUsageRecord,
+  SessionId,
+  SessionModelUsageRow,
   ToolUsageRecord,
   TurnUsageRecord,
 } from "@zcode/contracts";
@@ -671,6 +673,89 @@ export async function queryTaskUsage(
     modelErrorCount,
     inputBaselineBySource,
   };
+}
+
+/**
+ * 速度回填：只读最近 N 条完成的主轮模型用量。
+ * 列为 null 的可选指标映射为 undefined，由调用方按「未知」处理；不伪造速度。
+ */
+export async function listSessionModelUsage(
+  db: DatabaseSync,
+  input: { sessionID: SessionId; querySource: string; limit: number },
+): Promise<SessionModelUsageRow[]> {
+  const limit = Math.max(1, Math.min(1000, Math.floor(input.limit)));
+  const rows = db
+    .prepare(
+      `select
+         id,
+         logical_request_id as logicalRequestId,
+         turn_id as turnID,
+         assistant_message_id as assistantMessageID,
+         status,
+         started_at as startedAt,
+         completed_at as completedAt,
+         duration_ms as durationMs,
+         time_to_first_token_ms as timeToFirstTokenMs,
+         input_tokens as inputTokens,
+         output_tokens as outputTokens,
+         reasoning_tokens as reasoningTokens,
+         cache_creation_input_tokens as cacheCreationInputTokens,
+         cache_read_input_tokens as cacheReadInputTokens,
+         provider_total_tokens as providerTotalTokens,
+         computed_total_tokens as computedTotalTokens
+       from model_usage
+       where session_id = ? and query_source = ? and status = 'completed'
+       order by started_at desc, id desc
+       limit ?`,
+    )
+    .all(input.sessionID, input.querySource, limit) as Array<{
+    assistantMessageID: string | null;
+    cacheCreationInputTokens: number | null;
+    cacheReadInputTokens: number | null;
+    completedAt: number | null;
+    computedTotalTokens: number | null;
+    durationMs: number | null;
+    id: string;
+    inputTokens: number | null;
+    logicalRequestId: string;
+    outputTokens: number | null;
+    providerTotalTokens: number | null;
+    reasoningTokens: number | null;
+    startedAt: number;
+    status: string;
+    timeToFirstTokenMs: number | null;
+    turnID: string | null;
+  }>;
+  return rows.map((row) => ({
+    id: row.id,
+    logicalRequestId: row.logicalRequestId,
+    ...(row.turnID !== null ? { turnID: row.turnID as SessionModelUsageRow["turnID"] } : {}),
+    ...(row.assistantMessageID !== null
+      ? { assistantMessageID: row.assistantMessageID as SessionModelUsageRow["assistantMessageID"] }
+      : {}),
+    status: "completed",
+    startedAt: Number(row.startedAt),
+    ...(row.completedAt !== null ? { completedAt: Number(row.completedAt) } : {}),
+    ...(row.durationMs !== null ? { durationMs: Number(row.durationMs) } : {}),
+    ...(row.timeToFirstTokenMs !== null
+      ? { timeToFirstTokenMs: Number(row.timeToFirstTokenMs) }
+      : {}),
+    ...(row.inputTokens !== null ? { inputTokens: Number(row.inputTokens) } : {}),
+    ...(row.outputTokens !== null ? { outputTokens: Number(row.outputTokens) } : {}),
+    ...(row.reasoningTokens !== null ? { reasoningTokens: Number(row.reasoningTokens) } : {}),
+    ...(row.cacheCreationInputTokens !== null
+      ? { cacheCreationInputTokens: Number(row.cacheCreationInputTokens) }
+      : {}),
+    ...(row.cacheReadInputTokens !== null
+      ? { cacheReadInputTokens: Number(row.cacheReadInputTokens) }
+      : {}),
+    ...(row.providerTotalTokens !== null
+      ? { providerTotalTokens: Number(row.providerTotalTokens) }
+      : {}),
+    ...(row.computedTotalTokens !== null
+      ? { computedTotalTokens: Number(row.computedTotalTokens) }
+      : {}),
+  }));
 }
 
 function inputSideTokensFromNormalizedUsage(

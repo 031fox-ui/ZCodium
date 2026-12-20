@@ -339,8 +339,8 @@ export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
         // 窄宽度下文件名/路径先截断，数字保持可见（shrink-0）。
         summaryTrailing={
           approxTokens > 0 ? (
-            <span className="shrink-0 whitespace-nowrap text-foreground-subtlest">
-              · ≈ {approxTokens} tok
+            <span className="shrink-0 whitespace-nowrap text-foreground-subtle">
+              ≈ {approxTokens} tok
             </span>
           ) : undefined
         }
