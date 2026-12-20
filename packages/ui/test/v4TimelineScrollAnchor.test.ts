@@ -10,6 +10,7 @@ import {
   historyPrefetchTriggerPx,
   initialFollowing,
   isAtBottom,
+  isViewportGeometryReflow,
   nextFollowingAfterScroll,
   prependScrollAdjustment,
   prependVirtualAnchorAdjustment,
@@ -92,6 +93,25 @@ describe("timelineScrollAnchor", () => {
   it("内容增长动作：跟随中贴底，解除跟随保持阅读位置（流式不拉回）", () => {
     expect(anchorActionAfterContentChange(true)).toBe("stickToBottom");
     expect(anchorActionAfterContentChange(false)).toBe("hold");
+  });
+
+  it("视口高度变化识别为 reflow：缩放/DPI 变更派生的 scroll 不算用户上滚", () => {
+    // 视口高度与已账目值不同 → 缩放/DPI/面板布局引起的 reflow。
+    expect(isViewportGeometryReflow(600, 520)).toBe(true);
+    expect(isViewportGeometryReflow(520, 600)).toBe(true);
+    // 高度一致 → 普通滚动，交给原来源分类。
+    expect(isViewportGeometryReflow(600, 600)).toBe(false);
+    // 尚未入账（初始 0）或亚像素抖动不算 reflow。
+    expect(isViewportGeometryReflow(0, 600)).toBe(false);
+    expect(isViewportGeometryReflow(600, 600.4)).toBe(false);
+    // reflow 派生的 scroll 按 layout 处理：即使已离底也不撤销跟随。
+    expect(
+      resolveFollowingAfterScroll({
+        following: true,
+        metrics: metrics(900, 520, 2000),
+        source: "layout",
+      }),
+    ).toBe(true);
   });
 
   it("宽度 resize 期间吸底也暂停逐批追底，稳定后恢复", () => {

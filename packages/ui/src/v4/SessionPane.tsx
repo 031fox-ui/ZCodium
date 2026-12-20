@@ -3044,12 +3044,17 @@ export function SessionPane({
         logger.warn("[v4-pane] edit 跳过：行内编辑内容为空且无附件");
         return false;
       }
+      // 编辑重发跟随 Composer 底部模型选择器的当前值：用户编辑历史消息时换模型，
+      // 重发的这一轮就用新模型执行（历史轮 intent 的模型只在 CLI 未收到本次 Selection 时兜底）。
+      // 模型切换消息沿用常规 setModel 的 pending marker，在重发轮开始时注入到这条编辑消息之前。
+      const submission = createSubmissionFromComposer();
       const ack = await dispatchCommand(
         "editUserQuery",
         {
           target,
           newText,
           workspaceMode,
+          ...(submission ? { modelSelection: submission.modelSelection } : {}),
           // editUserQuery 的 attachments 缺省表示保留 canonical 原附件；
           // 只有显式透传 []，CLI 才能区分“用户删除全部”与“调用方未修改附件”。
           ...(attachments ? { attachments: [...attachments] } : {}),
@@ -3065,7 +3070,7 @@ export function SessionPane({
       // fork ACK 只做旧协议解码兼容；新 edit 永不导航 child。blocked 由行内冲突弹窗处理。
       return ack;
     },
-    [dispatchCommand, sessionId],
+    [createSubmissionFromComposer, dispatchCommand, sessionId],
   );
 
   const dispatchRetryTurn = useCallback(

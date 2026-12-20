@@ -10,7 +10,7 @@ import {
 import { clearAppData, clickTestIdByDom, readSettings } from "../../helpers/desktop-app.js";
 import { prepareV4ConversationE2E } from "../../helpers/v4-conversation.js";
 
-// 用例定义见 docs/ui/settings-sidebar-layout.md“行为与工具分类验收”SAB04。
+// 用例定义见 docs/ui/settings-sidebar-layout.md「行为与工具分类验收」SAB04。
 const agentNav = testId(TID_SETTINGS_SECTION_NAV, "agentBehavior");
 const page = () => $(`[data-testid="${TID_SETTINGS_PAGE}"]`);
 const replyLanguageInput = () => $(`[data-testid="${TID_SETTINGS_REPLY_LANGUAGE_INPUT}"]`);

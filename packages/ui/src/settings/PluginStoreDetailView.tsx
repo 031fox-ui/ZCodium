@@ -59,7 +59,11 @@ import {
   buildInstalledPluginDisplayGroups,
   describeResultToDisplayGroups,
 } from "@/settings/pluginManagedResourceGroups.js";
-import type { PluginComponentDisplayGroup } from "@/settings/PluginComponentGroups.js";
+import {
+  PluginComponentDetailDialog,
+  type PluginComponentDisplayGroup,
+  type PluginComponentDisplayItem,
+} from "@/settings/PluginComponentGroups.js";
 import { resolveBuiltInPluginComponentDescription } from "@/settings/pluginBuiltInDescriptions.js";
 import type { PluginDescribeEntry } from "@/store/pluginManagementStore.js";
 
@@ -464,8 +468,9 @@ function HeroSection({
 }
 
 function ComponentSection({ group }: { group: PluginComponentDisplayGroup }) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const Icon = SECTION_ICONS[group.kind];
+  const [selected, setSelected] = useState<PluginComponentDisplayItem | null>(null);
   return (
     <section data-testid="plugin-store-component-section" data-component-kind={group.kind}>
       <div className="flex items-baseline gap-2 border-b border-border pb-2">
@@ -476,27 +481,49 @@ function ComponentSection({ group }: { group: PluginComponentDisplayGroup }) {
       </div>
       <ul className="mt-1 divide-y divide-border/60">
         {group.items.map((componentItem) => (
-          <li key={componentItem.name} className="flex min-w-0 items-center gap-3 py-2.5">
-            <span
-              aria-hidden="true"
-              className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface text-foreground-subtle"
+          <li key={componentItem.name} className="min-w-0">
+            <button
+              type="button"
+              aria-label={intl.formatMessage(
+                { id: "settings.plugins.detail.componentDetail.open" },
+                { name: componentItem.name },
+              )}
+              className="flex w-full min-w-0 items-center gap-3 py-2.5 text-start transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
+              onClick={() => setSelected(componentItem)}
             >
-              <Icon className="size-4" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-ui-base font-medium text-foreground">
-                {componentItem.name}
-              </div>
-              {componentItem.description ? (
-                <div className="mt-0.5 line-clamp-1 text-ui-base text-foreground-subtle">
-                  {resolveBuiltInPluginComponentDescription(componentItem.name, group.kind, intl) ??
-                    componentItem.description}
+              <span
+                aria-hidden="true"
+                className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface text-foreground-subtle"
+              >
+                <Icon className="size-4" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-ui-base font-medium text-foreground">
+                  {componentItem.name}
                 </div>
-              ) : null}
-            </div>
+                {componentItem.description ? (
+                  <div className="mt-0.5 line-clamp-1 text-ui-base text-foreground-subtle">
+                    {resolveBuiltInPluginComponentDescription(
+                      componentItem.name,
+                      group.kind,
+                      intl,
+                      locale,
+                    ) ?? componentItem.description}
+                  </div>
+                ) : null}
+              </div>
+            </button>
           </li>
         ))}
       </ul>
+      <PluginComponentDetailDialog
+        kind={group.kind}
+        item={selected}
+        open={selected !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      />
     </section>
   );
 }
@@ -708,4 +735,3 @@ function PluginStoreExtensionNotice({ item }: { item: StorePluginItem }) {
     </section>
   );
 }
-

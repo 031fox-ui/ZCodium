@@ -376,6 +376,8 @@ export interface AppSettings {
   stickyWorkProcessHeaderEnabled?: boolean;
   /** 思考 / 工具调用等可折叠块展开时头部吸顶；默认开启。 */
   stickyExpandableBlockHeaderEnabled?: boolean;
+  /** 自定义修改：单会话子代理并行数量上限；0 = 不限。每轮开始时下发，下一轮生效。 */
+  subagentMaxParallel?: number;
   /** 新建或冷恢复时读取；已有 Runtime 保持原策略。 */
   toolSearchMode?: AppToolSearchMode;
   /** 新建或冷恢复 Session 是否启用 Memory；默认关闭。 */

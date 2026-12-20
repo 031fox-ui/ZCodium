@@ -2446,7 +2446,23 @@ export function createLocalServices(options: {
       };
     },
     ...(!isDesktopAttachedRemote
-      ? { readSubagentRuntimeConfig: subagentsService.readRuntimeConfig }
+      ? {
+          // 子代理快照按轮读取；把「子代理并行数量」随快照下发，改设置后下一轮即生效，
+          // 运行中的子代理不被回收。0 表示不限，保持旧协议形状（不下发字段）。
+          readSubagentRuntimeConfig: async (workspace: {
+            workspacePath: string;
+            workspaceIdentity?: string;
+          }) => {
+            const [snapshot, settings] = await Promise.all([
+              subagentsService.readRuntimeConfig(workspace),
+              settingService.get(),
+            ]);
+            const maxParallel = settings.subagentMaxParallel ?? 0;
+            return snapshot.kind === "ready" && maxParallel > 0
+              ? { ...snapshot, maxParallel }
+              : snapshot;
+          },
+        }
       : {}),
     ...(isDesktopAttachedRemote
       ? { sessionRuntimePreferencesAuthority: "external" as const }

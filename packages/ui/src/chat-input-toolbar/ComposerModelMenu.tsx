@@ -79,7 +79,7 @@ export function ComposerThoughtIndicator({
   const { label, empty, progress } = getComposerThoughtDisplay(options);
   return (
     <>
-      {/* 原“—”看起来像已选档位；档位为空改为与自主模式同色的 i 图标，收起态与档位文字一起收起。 */}
+      {/* 原「—」看起来像已选档位；档位为空改为与自主模式同色的 i 图标，收起态与档位文字一起收起。 */}
       {label !== undefined || empty ? (
         <span
           className="shrink-0 text-foreground-subtle group-data-[composer-compact=true]/combined:hidden"
@@ -152,7 +152,7 @@ export function ComposerModelMenu({
   const currentIndex = options.levels.findIndex((level) => level.value === options.value);
   const { label } = getComposerThoughtDisplay(options);
   // 档位为空或浏览其他分组时没有当前档位：标题、无障碍文字显示占位文案，不画滑块。
-  // 旧版显示“—”且滑块停在首格，看起来像已选第一档。
+  // 旧版显示「—」且滑块停在首格，看起来像已选第一档。
   const thoughtSelected = currentGroupSelected && label !== undefined;
   const effortValue = thoughtSelected ? label : options.effortPlaceholderLabel;
   const catalogPending = groups.length === 0 && Boolean(normalizedValue);

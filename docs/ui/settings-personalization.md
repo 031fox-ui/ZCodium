@@ -1,9 +1,9 @@
-# 设置页“个性化”（用户自定义指令）
+# 设置页「个性化」（用户自定义指令）
 
 ## 背景
 
 用户自定义指令（Personalization）：用户写一段全局指令，Agent 在后续所有会话中都遵守。
-落点是设置页“Agent 能力”分组的第一项“个性化”，图标 `User`，点击后单层直达编辑器，
+落点是设置页「Agent 能力」分组的第一项「个性化」，图标 `User`，点击后单层直达编辑器，
 不经过列表入口 → 二级编辑页的跳转。
 
 本功能由上游 ZCode 的同名能力移植而来，路径与命名按 ZCodium 的本机数据根调整：
@@ -39,27 +39,27 @@
   （`packages/shared/src/userInstructions.ts`，100KB，CLI adapter 使用同一常量）。
   `saveUserInstructions` 超限抛 `user_instructions_too_large`（稳定错误码，最终防线，
   防其他 RPC 调用方绕过 UI）；UI 显示 UTF-8 字节计数（`x KB / 100 KB`），超限阻断保存并提示，
-  防止“保存成功但 Agent 静默截断”的误判。
+  防止「保存成功但 Agent 静默截断」的误判。
 - **仅桌面本地入口**渲染编辑器（`isDesktop`）：手机远控的 base services 可能归属远程 Source——
   `remoteWorkspaceServiceCollection` 会把远程 Source 的 `settingService` 注册进该 workspace 的服务集合，
-  文件路径不是跨机器身份，编辑会写错机器。Web 端只显示“前往本地桌面端设置”的指引，不发起读写。
+  文件路径不是跨机器身份，编辑会写错机器。Web 端只显示「前往本地桌面端设置」的指引，不发起读写。
   桌面端激活远程 workspace 时编辑的仍是本机文件（远程 agent 的指令文件属于远端机器，本功能不覆盖）。
 
 ## UI 行为
 
-- 侧栏“Agent 能力”组第一项，位于“记忆”之前。
-- 外部布局：标题（设置页框架渲染）→ 说明（`text-ui-base text-foreground-subtle`，不显示“了解更多”入口）
+- 侧栏「Agent 能力」组第一项，位于「记忆」之前。
+- 外部布局：标题（设置页框架渲染）→ 说明（`text-ui-base text-foreground-subtle`，不显示「了解更多」入口）
   → 编辑器直接铺在页面背景上（无卡片包裹），编辑器下方是保存/取消操作区。
   编辑器用 `SettingsFormTextarea`（`border-input-border` 灰色框线，浅色主题下清晰可见）。
-- **显式“保存/取消”**：保存（主按钮，仅脏态且未超限可用）+ 取消（ghost，丢弃修改恢复基线）；
-  `Ctrl/Cmd+S` 与保存按钮等价（阻止浏览器保存对话框）。脏态显示“有未保存的修改”。
+- **显式「保存/取消」**：保存（主按钮，仅脏态且未超限可用）+ 取消（ghost，丢弃修改恢复基线）；
+  `Ctrl/Cmd+S` 与保存按钮等价（阻止浏览器保存对话框）。脏态显示「有未保存的修改」。
 - **表单状态所有权在组件外的模块级 store**：草稿、基线、在途保存状态收口在
   `PersonalizationSection.tsx` 的模块级 zustand store，避免保存中切走分区导致组件卸载、
   草稿没有存活 owner 而无法重试。store 卸载不失活：重进分区时若文件内容仍等于基线则恢复草稿，
   文件被外部改动时文件优先。
 - **双层失效边界**：`generation` 绑定 `settingService` 实例身份（连接边界），实例变化整体重置、
   旧连接在途回调失效；`loadRequestId` 标记每次读取（请求边界），迟到的旧读取不得覆盖已保存的基线。
-- **读取态**：读取成功前编辑器禁用；读取失败展示失败文案与“重试”按钮，不得把读取失败当空文件
+- **读取态**：读取成功前编辑器禁用；读取失败展示失败文案与「重试」按钮，不得把读取失败当空文件
   建立草稿基线。首次进入文件不存在不是错误，textarea 为空、直接可编辑。
 - 编辑器自然语言指令不用等宽字体。
 
@@ -82,7 +82,7 @@ CLI 每会话 ──读取──► ~/.zcodium/AGENTS.md（注入 Request User C
   文件缺失时读取为空；保存落盘后读取一致；超限抛 `user_instructions_too_large`；
   目录缺失时保存可创建。
 - E2E（`packages/desktop/test/e2e/settings/agent/settings-personalization.test.ts`）：
-  - “个性化”是“Agent 能力”组第一项；
+  - 「个性化」是「Agent 能力」组第一项；
   - 点击后直接出现编辑器（无二级页、无卡片）；
   - 首次进入时即使文件不存在也显示空编辑器；输入不创建文件，保存后才落盘；
   - 离开再进入分区内容回显（文件为唯一事实源）；取消丢弃修改、文件不变；

@@ -365,6 +365,8 @@ export const TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH = "settings-sticky-work-pro
 /** 自定义修改中“思考与工具块展开时头部吸顶”开关 */
 export const TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH =
   "settings-sticky-expandable-block-switch";
+/** 自定义修改中“子代理并行数量”选择器 */
+export const TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT = "settings-subagent-max-parallel-select";
 /** 常规设置中的数据存储路径只读输入框 */
 export const TID_SETTINGS_DATA_BASE_DIR_INPUT = "settings-data-base-dir-input";
 /** 常规设置中的数据存储路径目录选择按钮 */
@@ -480,6 +482,8 @@ export const TID_MCP_OPEN_AUTHORIZATION_BUTTON = "mcp-open-authorization-button"
 export const TID_SUBAGENT_ROW = "subagent-row";
 /** 内置子智能体模型选择控件（动态后缀为子智能体名称） */
 export const TID_SUBAGENT_BUILT_IN_MODEL_TRIGGER = "subagent-built-in-model-trigger";
+/** 子智能体只读详情弹窗（内置/插件等不可编辑条目点击查看） */
+export const TID_SUBAGENT_DETAIL_DIALOG = "subagent-detail-dialog";
 /** 设置页使用统计顶层 tab（动态后缀为 usage tab id） */
 export const TID_SETTINGS_USAGE_TAB = "settings-usage-tab";
 /** 侧边栏头像菜单剩余额度子菜单入口 */

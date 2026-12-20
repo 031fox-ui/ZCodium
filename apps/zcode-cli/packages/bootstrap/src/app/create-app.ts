@@ -22,6 +22,7 @@ import {
   AgentRuntime,
   PermissionService,
   buildPluginReferenceCatalog,
+  normalizeAgentProfiles,
   type AmendWorkflowRunSettingsInput,
   type ResumeSessionResult,
 } from "@zcode/core";
@@ -100,6 +101,7 @@ import { OFFICIAL_VISUALIZE_PLUGIN_ID } from "./official-plugin-definitions.js";
 import { resolveZCodeCustomCommandPrompt } from "../custom-command-prompt.js";
 import { resolveZCodeBuiltinPromptCommand } from "../builtin-prompt-command.js";
 import { collectDisabledPaths } from "../skill-command-overrides.js";
+import { subagentProfilesFromSnapshot } from "../runtime-subagents/index.js";
 import {
   loadPluginAgentTemplates,
   resolvePluginAgentProfiles,
@@ -212,13 +214,21 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       cliStorageRoot,
       resolveZCodeRuntimeEnv(options.env ?? process.env) === "development",
     );
-    const zcodeSubagentProfileOutcome = await loadZCodeAgentProfiles({
-      // 附加目录只扩展能力发现；配置、Hook、MCP 等仍由 workingDirectory 链装配。
-      additionalDirectories: options.additionalDirectories,
-      logger,
-      storageRoot,
-      workingDirectory,
+    // 初始化与父轮必须使用同一 Host 来源：Host 在场时以它下发的快照为准，
+    // 避免 CLI storage.dir 读到另一份定义，导致桌面端设置里的模型覆盖首轮就消失。
+    const hostSubagentSnapshot = await options.readSubagentRuntimeConfig?.({
+      signal: new AbortController().signal,
+      traceContext,
     });
+    const zcodeSubagentProfileOutcome = hostSubagentSnapshot
+      ? subagentProfilesFromSnapshot(hostSubagentSnapshot)
+      : await loadZCodeAgentProfiles({
+          // 附加目录只扩展能力发现；配置、Hook、MCP 等仍由 workingDirectory 链装配。
+          additionalDirectories: options.additionalDirectories,
+          logger,
+          storageRoot,
+          workingDirectory,
+        });
     const zcodeSubagentProfiles = zcodeSubagentProfileOutcome.profiles;
     const pluginOutcome = resolveStartupPlugins({
       cliStorageRoot,
@@ -235,15 +245,19 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       logger,
       plugins: pluginOutcome.plugins,
     });
-    const pluginSubagentProfiles = resolvePluginAgentProfiles(
-      {
-        logger,
-        plugins: pluginOutcome.plugins,
-        reservedProfileNames: zcodeSubagentProfiles.map((profile) => profile.name),
-        modelSelectionOverrides: zcodeSubagentProfileOutcome.pluginAgentModelSelectionOverrides,
-      },
-      pluginTemplates,
-    ).profiles;
+    const pluginSubagentProfiles =
+      hostSubagentSnapshot?.kind === "built-in-fallback"
+        ? []
+        : resolvePluginAgentProfiles(
+            {
+              logger,
+              plugins: pluginOutcome.plugins,
+              reservedProfileNames: zcodeSubagentProfiles.map((profile) => profile.name),
+              modelSelectionOverrides:
+                zcodeSubagentProfileOutcome.pluginAgentModelSelectionOverrides,
+            },
+            pluginTemplates,
+          ).profiles;
     const pluginRuntimeFeatures = resolvePluginRuntimeFeatures(pluginOutcome);
     const builtInMcpServers = resolveBuiltInNodeReplMcpServers({
       pluginOutcome,
@@ -748,6 +762,49 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       currentSelection: () => getRuntime().getSessionModelSelection(),
     });
     runtime = new AgentRuntime(sessionId, runtimeConfig, {
+      // 每轮开始重新向 Host 拉取子代理定义快照：设置页修改子代理模型/启停后，
+      // 已对话会话的下一轮即生效，不必重启；运行中的子代理保留生成时已解析的配置。
+      ...(options.readSubagentRuntimeConfig
+        ? {
+            loadAgentDefinitions: async (input) => {
+              const snapshot = await options.readSubagentRuntimeConfig!(input);
+              const parsed = subagentProfilesFromSnapshot(snapshot);
+              const pluginProfiles =
+                snapshot.kind === "built-in-fallback"
+                  ? []
+                  : resolvePluginAgentProfiles(
+                      {
+                        logger,
+                        plugins: pluginOutcome.plugins,
+                        reservedProfileNames: parsed.profiles.map((profile) => profile.name),
+                        modelSelectionOverrides: parsed.pluginAgentModelSelectionOverrides,
+                      },
+                      pluginTemplates,
+                    ).profiles;
+              return {
+                activeAgents: normalizeAgentProfiles(
+                  [
+                    ...(options.runtimeConfig?.subagents?.profiles ?? []),
+                    ...parsed.profiles,
+                    ...pluginProfiles,
+                  ],
+                  {
+                    builtInModelSelectionOverrides: {
+                      ...parsed.builtInModelSelectionOverrides,
+                      ...options.runtimeConfig?.subagents?.builtInModelSelectionOverrides,
+                    },
+                  },
+                ),
+                // 自定义修改「子代理并行数量」：随每轮快照下发，修改后下一轮生效。
+                ...(snapshot.kind === "ready" &&
+                typeof snapshot.maxParallel === "number" &&
+                snapshot.maxParallel > 0
+                  ? { maxParallel: snapshot.maxParallel }
+                  : {}),
+              };
+            },
+          }
+        : {}),
       // 主代理的模型请求过治理器的 observer：立即放行，但让治理器看见它的 429 / 成功。
       modelRequestAdmission: workflowConcurrencyGovernor.observer(),
       eventStore: options.eventStore ?? createInMemorySessionEventStore(),

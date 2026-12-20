@@ -1616,9 +1616,13 @@ export const ConversationAssistantTextActions = memo(function ConversationAssist
       ) : null}
       {decodeLabel ? (
         <span className="inline-flex select-none items-center gap-0.5 text-ui-sm text-foreground-subtlest">
+          {/* 颜色与同处文字一致：父级 text-foreground-subtlest 会经 lucide 颜色插件
+              给 svg 再叠一层 opacity（--lucide-subtlest-opacity），而 fill 又取当前色
+              （本身已是带 alpha 的混合色），二次衰减后图标比文字淡。这里显式关闭该层
+              滤镜，让实心闪电直接用与文字相同的颜色。 */}
           <ZapIcon
             aria-hidden
-            className="size-3.5 shrink-0"
+            className="size-3.5 shrink-0 [--lucide-filter:none]"
             style={{ fill: "currentColor" }}
             strokeWidth={0}
           />

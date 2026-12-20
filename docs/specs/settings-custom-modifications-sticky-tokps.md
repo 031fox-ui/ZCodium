@@ -14,7 +14,8 @@
 ### 自定义修改分区
 
 - 位于「Agent 能力」分组首位，其后依次为个性化、行为与工具、…（`settingsPageConfig.ts` 的 `BASE_SETTINGS_SECTIONS` 顺序决定）。
-- 纯 UI 展示偏好，不写入 CLI/runtime 协议。
+- 三个开关：两个吸顶开关 + 「子代理并行数量」下拉（后者见 `conversation-and-subagent-live-fixes-2026-12.md`）。
+- 两个吸顶为纯 UI 展示偏好；子代理并行数量经 Host 子代理快照下发 CLI（每轮生效）。
 
 ### 任务过程头部吸顶（`stickyWorkProcessHeaderEnabled`，默认 true）
 
@@ -45,10 +46,10 @@
 - `packages/shared/src/validationAppSettings.ts`：两个吸顶布尔的唯一 schema 默认值（完整 schema `.default(true)`、patch schema `.optional()`）。
 - `packages/shared/src/protocol.ts`：`AppSettings` 两个可选布尔。
 - `packages/ui/src/lib/settingsNavigation.ts` + `packages/ui/src/settings/settingsPageConfig.ts`：新增 `customModifications` 分区与顺序。
-- `packages/ui/src/settings/CustomModificationsSection.tsx`：分区 UI（两个 `SettingsRow + Switch`）。
+- `packages/ui/src/settings/AgentBehaviorSection.tsx`：分区 UI（`CustomModificationsSection` 内联在这里，arch 策略下不新增文件）。
 - `packages/ui/src/SettingsPage.tsx`：读取两项、handler、渲染分区。
 - `packages/ui/src/v4/SessionPane.tsx` + `conversationRowContext.ts`：`useSettings()` 读取 → `rowContext` 下行。
-- `packages/ui/src/hooks/StickyExpandedHeader.tsx`：Provider + `useStickyExpandedHeader` + 纯函数 `computeStickyTranslateOffset`。
+- `packages/ui/src/components/ui/collapsible.tsx`：`StickyExpandedHeaderProvider` + `useStickyExpandedHeader` + 纯函数 `computeStickyTranslateOffset`（同样内联）。
 - 头部/块归属：任务过程 `ConversationTurnGroup.tsx`（`AssistantHistoryStatus` + 两处 `Collapsible` `data-sticky-block`）；思考 `reasoning.tsx`（`Reasoning` 根 + `ReasoningTrigger`）；工具 `ToolLayout.tsx`（根）+ `ToolSummaryRow.tsx`（trigger）。
 
 ## 验收

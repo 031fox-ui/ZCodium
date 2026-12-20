@@ -6,6 +6,7 @@ import {
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
   TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH,
+  TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT,
   type ZCodeInteractionBehavior,
 } from "@zcode/shared";
 import { TID_SETTINGS_REPLY_LANGUAGE_INPUT } from "@zcode/shared/test-ids";
@@ -27,12 +28,15 @@ import { logger } from "@/logger.js";
 import { DynamicWorkflowModeSetting } from "@/settings/DynamicWorkflowModeSetting.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
-// 交互行为可选项与“常规”迁移前保持一致（queue 排队 / guide 引导）。
+// 交互行为可选项与「常规」迁移前保持一致（queue 排队 / guide 引导）。
 const ZCODE_INTERACTION_BEHAVIOR_OPTIONS: readonly ZCodeInteractionBehavior[] = ["queue", "guide"];
+
+// 子代理并行数量候选：0 = 不限（默认，保持既有行为），其余为单会话同时运行上限。
+const SUBAGENT_MAX_PARALLEL_VALUES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 8, 10];
 
 /**
  * 行为与工具分区（spec：docs/i18n/agent-reply-language.md、docs/ui/settings-sidebar-layout.md）。
- * 对齐官方 v4.2 的 AgentBehaviorSectionContent：把运行行为类设置从“常规”集中到这里。
+ * 对齐官方 v4.2 的 AgentBehaviorSectionContent：把运行行为类设置从「常规」集中到这里。
  * 卡片1：增强 Find/Grep；卡片2：回复语言、交互行为、AskUserQuestion 自动解决、
  * Dynamic Workflow 用户模式、模型 IO 全量保留、显示思考、显示待办。
  */
@@ -165,7 +169,7 @@ export function AgentBehaviorSection({
             />
           }
         />
-        {/* docs/dynamic-workflow/launch.md“The user's choice”：服务端未提供时整行不渲染。 */}
+        {/* docs/dynamic-workflow/launch.md「The user's choice」：服务端未提供时整行不渲染。 */}
         {hasServices ? <DynamicWorkflowModeSetting /> : null}
         <SettingsRow
           label={intl.formatMessage({ id: "settings.modelIoFullRetention" })}
@@ -361,11 +365,15 @@ export function CustomModificationsSection({
   onStickyWorkProcessHeaderEnabledChange,
   stickyExpandableBlockHeaderEnabled,
   onStickyExpandableBlockHeaderEnabledChange,
+  subagentMaxParallel,
+  onSubagentMaxParallelChange,
 }: {
   stickyWorkProcessHeaderEnabled: boolean;
   onStickyWorkProcessHeaderEnabledChange: (enabled: boolean) => Promise<void>;
   stickyExpandableBlockHeaderEnabled: boolean;
   onStickyExpandableBlockHeaderEnabledChange: (enabled: boolean) => Promise<void>;
+  subagentMaxParallel: number;
+  onSubagentMaxParallelChange: (value: number) => Promise<void>;
 }) {
   const { intl } = useZCodeIntl();
 
@@ -403,6 +411,36 @@ export function CustomModificationsSection({
                 void onStickyExpandableBlockHeaderEnabledChange(checked);
               }}
             />
+          }
+        />
+        {/* 0 = 不限，保持既有行为；非 0 时同一会话最多同时运行该数量的子代理。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.subagentMaxParallel" })}
+          description={intl.formatMessage({ id: "settings.subagentMaxParallelDescription" })}
+          control={
+            <Select
+              value={String(subagentMaxParallel)}
+              onValueChange={(value) => {
+                void onSubagentMaxParallelChange(Number(value));
+              }}
+            >
+              <SelectTrigger
+                aria-label={intl.formatMessage({ id: "settings.subagentMaxParallel" })}
+                className="w-24"
+                data-testid={TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SUBAGENT_MAX_PARALLEL_VALUES.map((value) => (
+                  <SelectItem key={value} value={String(value)}>
+                    {value === 0
+                      ? intl.formatMessage({ id: "settings.subagentMaxParallelUnlimited" })
+                      : String(value)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           }
         />
       </SettingsGroupCard>

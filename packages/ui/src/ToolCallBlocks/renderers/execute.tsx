@@ -79,6 +79,20 @@ export function getExecuteSecondaryText(input: unknown): string | undefined {
   return undefined;
 }
 
+/**
+ * 摘要行文本：模型常给 Bash 写 description（一句话说明在干什么）。优先显示它，
+ * 没有时再回退到真实命令，避免摘要里只剩一串命令看不出意图。展开态仍显示真实命令。
+ */
+export function getExecuteSummaryText(input: unknown): string | undefined {
+  if (typeof input === "object" && input !== null && !Array.isArray(input)) {
+    const description = readFirstStringField(input as Record<string, unknown>, ["description"]);
+    if (description) {
+      return description;
+    }
+  }
+  return getExecuteSecondaryText(input);
+}
+
 function readFirstStringField(
   record: Record<string, unknown>,
   keys: readonly string[],
@@ -270,7 +284,7 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
   const { intl } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, isOfficeMode = false } = context;
   const { toolCall } = toolCallNode;
-  const secondaryText = getExecuteSecondaryText(toolCall.input);
+  const secondaryText = getExecuteSummaryText(toolCall.input);
   const contentParts = getExecuteContentParts(toolCall.input);
   const outputText = extractExecuteResultText(toolCall.output);
   const rawOutputText = isPlainRecord(toolCall.raw)

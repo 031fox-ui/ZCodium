@@ -1,0 +1,99 @@
+# 2026-12 会话交互与子代理实时性修复
+
+## 背景
+
+一批围绕会话时间线、子代理配置实时性和设置页详情的修复：
+
+1. 子智能体会话底部渐变遮罩（CSS `mask-image`）只影响绘制、不拦截命中，离底时能点穿到后面的消息。
+2. 工具调用摘要直接显示 `command`，模型写的 `description`（一句话说明在干什么）被忽略。
+3. 工具结果输出框高度上限只有 5 行，阅读长输出困难。
+4. 窗口/系统缩放（DPI）变化时视口高度改变会让时间线离开底部，只能手动划回。
+5. 修改子代理模型只能重启应用才生效；自定义设置缺少「子代理并行数量」。
+6. 编辑历史消息后重发仍使用被编辑轮的旧模型，不跟随底部模型选择器。
+7. 会话轮末钩子图标弹层只显示事件名，看不到具体执行了哪个钩子。
+8. 插件详情、子智能体、钩子设置的条目无法点击查看详情；内建设计技能缺中文描述。
+
+## 产品规则
+
+### 底部吸底稳定性（zoom / viewport reflow）
+
+- 处于跟随态（贴底）时，缩放、DPI 或面板布局引起的 reflow 不得撤销跟随：Chromium 会先按新布局重新钳制 `scrollTop` 并派发 `scroll`，再派发 `resize` / `ResizeObserver`。
+- `handleScroll` 在用户输入、程序化滚动之外增加判定：`clientHeight` 与最近一次已账目视口高度不一致 ⇒ 该 scroll 是 reflow 产物，按「布局」来源处理（`isViewportGeometryReflow`）。
+- 跟随中监听 `window.resize` / `visualViewport.resize`，一开始就登记布局 guard，让整批 reflow scroll 都按布局处理；最终由 scroll 容器的 ResizeObserver 重新贴底。
+- 用户真实输入（wheel/touch/键盘/滚动条 pointer 意图）永远优先，不受上述规则影响。
+
+### 底部遮罩拦截点击
+
+- 时间线底部淡出遮罩区域在「离底、无 composer dock」时渲染一个与遮罩同高的透明拦截层（`data-v4-message-mask-guard`），只拦点击，滚轮/触摸仍冒泡。
+- 层级低于回到底部按钮（z-30）与 composer dock（z-20）；贴底或存在 composer dock 时不渲染。
+
+### 工具调用摘要
+
+- 执行工具（Bash 等）摘要行优先使用 `input.description`，没有时回退真实命令（`getExecuteSummaryText`）；展开态仍显示真实命令。单条与合并组（execute-group）一致，主会话/子代理共用同一渲染路径。
+
+### 工具结果高度
+
+- `ExecuteOutput` 高度上限 10lh（原 5lh 翻倍），短内容自适应，结束时保留阅读状态。
+
+### 子代理配置实时生效
+
+- CLI 创建时优先使用 Host 下发的子代理快照（`readSubagentRuntimeConfig`），Host 缺席才回退 CLI 磁盘 loader；`built-in-fallback` 不注入插件子代理。
+- 每轮开始把 Host 快照装入 AgentRuntime（`loadAgentDefinitions`）：设置页修改子代理模型/启停后，已对话会话的下一轮即生效，不必重启。运行中的子代理保留生成时已解析的配置。
+
+### 子代理并行数量（`subagentMaxParallel`，0 = 不限）
+
+- 设置位于「自定义修改」分区，取值 0/1/2/3/4/5/6/8/10；0 表示不限，保持既有行为。
+- Host 在每轮子代理快照里下发 `maxParallel`（0 时不带字段；ready schema 可选，兼容旧 Host）。
+- CLI `createExploreSubagentPort` 持有 per-parent-session 席位闸门（`createSubagentSeatGate`）：前台与后台子代理都占用一个席位，直到该子代理执行真正结束（转后台不释放）；超限按 FIFO 排队，等待可被父 turn/工具取消；上限每次 acquire 现读快照 ⇒ 修改后下一轮生效，运行中的子代理不被中断。
+- 上游未设置时不改变任何行为。
+
+### 编辑消息重发跟随最新模型
+
+- UI 在 `editUserQuery` 中携带 Composer 当前 `modelSelection`；CLI 的 canonical intent 重放优先采用它（旧客户端不传时回退历史轮 intent 的模型）。
+- 加速 Provider 的 Selection 必须与同轮 `modelExecution` 成对，单独出现时不采用（沿用既有 highspeed 回退规则）。
+- 模型切换消息沿用常规 `setModel` 的 pending marker：编辑期间切换模型后重发，marker 在重发轮开始时注入并渲染于这条编辑消息之前。
+
+### 钩子详情
+
+- 会话轮末钩子弹层首行显示执行安全名（`displayName`：插件名 · 脚本/可执行文件），次行显示事件与工具上下文，右侧保留来源、耗时与状态/阻断原因。
+- 设置页钩子条目：插件 Hook、可导入 Hook 与只读（上游 zcode.json）Hook 点击打开详情弹窗（事件、匹配器、运行方式、命令、shell、后台、超时、状态消息、来源文件、启用态）；可编辑 Hook 点击仍进入编辑表单（表单本身即完整详情）。
+
+### 设置页条目详情
+
+- 插件详情（已安装弹窗与商店详情共用 `PluginComponentGroups`）：mcp/技能/命令/hooks/agents 条目可点击；弹窗显示类型徽标、完整名称、完整描述；有内建翻译时默认显示翻译并提供「原文 / 翻译」切换；hook 条目在有 `hookDetails` 时补充事件/匹配器/类型/命令/后台/超时/来源。
+- 子智能体设置：不可编辑条目（内置/插件/工作区）点击查看只读详情（作用域、来源、状态、模型、工具、技能、权限模式、轮数、所属插件、文件路径、诊断、系统提示词）；可编辑用户条目点击仍进入表单。
+- 内建设计插件 `design-resources` 的 82 个技能新增中文描述映射（`DESIGN_SKILL_DESCRIPTION_ZH`，仅 zh-CN；en-US/fa-IR 显示原文）。
+
+### 设计插件钩子超时
+
+- `design-plugin/hooks/hooks.json` 的 `timeoutMs` 由 5000 调整为 20000：与官方一致，但 Windows Git Bash 冷启动经常超过 5s，导致内置钩子超时；`onError: "allow"` 已保证失败不阻断，调高只减少误报。
+
+## 所有权与接口
+
+- 时间线：`packages/ui/src/v4/ConversationTimeline.tsx` 管滚动来源与 guard；`timelineScrollAnchor.ts` 提供纯函数 `isViewportGeometryReflow`。
+- 遮罩拦截：`ConversationTimeline.tsx` 根节点底部透明层。
+- 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText`，`execute-group.tsx` 复用。
+- 子代理快照：Host `packages/services/src/node.ts`（`readSubagentRuntimeConfig` 合并设置）；CLI `bootstrap/app/create-app.ts`（启动快照 + 每轮 loader）；`core/subagent/definitions.ts` 的 `AgentDefinitionsSnapshot.maxParallel` 与同文件席位闸门 `createSubagentSeatGate`；`core/subagent/runner.ts` 前台/后台入口占用席位。
+- 设置：`validationAppSettings.ts`（`subagentMaxParallel` 唯一默认值 0）、`protocol.ts`、`subagent-runtime-config.ts`（ready 快照可选 `maxParallel`）、`test-ids.ts`。
+- 编辑重发：UI `SessionPane.handleEdit`；CLI `zcode-protocol-v4/commands/handlers/canonical-intent-replay.ts`。
+- 钩子弹层：`ui/v4/ConversationHookDetailsAction.tsx`（数据来自 `HookExecutionProjection.displayName` 等既有安全字段，不新增命令/路径到 wire）。
+- 设置详情：`ui/settings/PluginComponentGroups.tsx`、`PluginStoreDetailView.tsx`、`SubagentsSection.tsx`、`HooksList.tsx`；翻译映射并入 `ui/src/lib/builtinSkillI18n.ts`（`DESIGN_SKILL_DESCRIPTION_ZH`），`pluginBuiltInDescriptions.ts` 复用。
+
+## 验收
+
+- 跟随态下缩放窗口/切换系统缩放：视图保持贴底，不出现需手动划回的离底状态。
+- 子智能体会话离底时点击渐隐区不会命中后面消息；滚轮仍可滚动。
+- Bash 调用带 description 时摘要显示 description，展开仍显示真实命令；结果框最高 10 行。
+- 修改子代理模型（内置/插件）后，在已打开会话直接发下一条消息即用新模型；运行中的子代理不被中断。
+- 「子代理并行数量」设为 N 后，下一轮起同一会话最多 N 个子代理同时运行，其余排队；改回不限后不再限制。
+- 编辑历史消息、切换底部模型后重发：本轮用新模型，并在编辑消息之前出现模型切换标记。
+- 钩子弹层能看到具体钩子名（插件 · 脚本）；设置页插件/只读钩子可点开详情。
+- 插件详情的技能详情可切换原文/翻译；设计技能在中文下显示中文描述。
+- `pnpm typecheck`、`pnpm lint`、`pnpm architecture:check --changed` 与相关单测通过。
+
+## 风险与边界
+
+- 席位闸门只在同一父会话内计数；跨会话不共享上限。
+- 并行数量以「子代理执行结束」为释放点：后台子代理运行期间持续占位，长任务可能让后续子代理排队。
+- 只读分享时间线不接入吸底与遮罩拦截修复。
+- fa-IR 不维护：设计技能与新增 i18n 键在波斯语下回退原文/键名。

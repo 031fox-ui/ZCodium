@@ -279,9 +279,13 @@ export class AgentRuntime {
     Object.assign(this.config, resolveExecutionState(config));
     const definitions = createTurnAgentDefinitions(
       deps.getAgentDefinitions ??
-        createAgentDefinitionsReader(this.config.subagents?.profiles ?? [], {
-          builtInModelSelectionOverrides: this.config.subagents?.builtInModelSelectionOverrides,
-        }),
+        createAgentDefinitionsReader(
+          this.config.subagents?.profiles ?? [],
+          {
+            builtInModelSelectionOverrides: this.config.subagents?.builtInModelSelectionOverrides,
+          },
+          { maxParallel: this.config.subagents?.maxParallel },
+        ),
       deps.loadAgentDefinitions,
     );
     // Host 每轮加载的快照会替代启动配置；在统一读取出口补齐 Memory 工具，

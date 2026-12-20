@@ -11,7 +11,11 @@ import type {
   ZCodePluginsDescribeResult,
 } from "@zcode/shared";
 import { isPluginCommand, isUserCommand, ZCODE_COMMAND_AGENT_SOURCE } from "@zcode/shared";
-import type { PluginComponentDisplayGroup } from "@/settings/PluginComponentGroups.js";
+import type {
+  PluginComponentDisplayGroup,
+  PluginComponentDisplayItem,
+  PluginComponentHookDetail,
+} from "@/settings/PluginComponentGroups.js";
 
 export interface ResourceGroups<TLocal, TPlugin> {
   local: TLocal[];
@@ -52,6 +56,47 @@ export function describeResultToDisplayGroups(
 }
 
 /**
+ * 把协议 hookDetails 投影为展示用的 hook 明细子集（只带弹窗需要的字段）。
+ * async/timeoutMs/matcher 缺失时省略，不伪造默认值。
+ */
+export function toPluginComponentHookDetail(
+  detail: NonNullable<ZCodePluginInfo["hookDetails"]>[number],
+): PluginComponentHookDetail {
+  return {
+    event: detail.event,
+    ...(detail.matcher !== undefined ? { matcher: detail.matcher } : {}),
+    type: detail.type,
+    command: detail.command,
+    ...(detail.async !== undefined ? { async: detail.async } : {}),
+    ...(detail.timeoutMs !== undefined ? { timeoutMs: detail.timeoutMs } : {}),
+    sourcePath: detail.sourcePath,
+  };
+}
+
+/**
+ * hook 组件名与 hookDetails 的匹配：组件名来自 hook 事件名（CLI 的
+ * listPluginHookEventNames 只枚举事件），因此优先按 event 全等匹配，
+ * 再退回大小写不敏感的包含关系（事件名可能是 `PreToolUse`、组件名可能是 `pre-tool-use`）。
+ * 一条明细被多个组件共享时每个组件都能拿到；匹配不到就不带明细，不猜测。
+ */
+export function matchHookDetailForComponent(
+  name: string,
+  hookDetails: readonly NonNullable<ZCodePluginInfo["hookDetails"]>[number][] | undefined,
+): PluginComponentHookDetail | undefined {
+  if (!hookDetails || hookDetails.length === 0) return undefined;
+  const exact = hookDetails.find((detail) => detail.event === name);
+  if (exact) return toPluginComponentHookDetail(exact);
+  const normalizedName = name.toLowerCase();
+  const loose = hookDetails.find((detail) => {
+    const event = detail.event.toLowerCase();
+    return (
+      event === normalizedName || event.includes(normalizedName) || normalizedName.includes(event)
+    );
+  });
+  return loose ? toPluginComponentHookDetail(loose) : undefined;
+}
+
+/**
  * 把 plugins/list 下发的权威 components（名称+描述）映射为共享展示分组，逻辑与
  * describeResultToDisplayGroups 一致：按固定顺序排序、省略空分组、数量取 items.length。
  *
@@ -59,6 +104,9 @@ export function describeResultToDisplayGroups(
  * UI 侧 join（skillsService 结果按 pluginName 过滤）。两数据源分离导致停用插件整组消失、
  * 启用插件只有数量没有名称。现在 CLI 已对插件根目录做权威枚举并随 list 下发 components，
  * 这里直接用它，彻底去掉脆弱的 join。
+ *
+ * hook 组额外把 plugin.hookDetails 按事件名挂到对应组件项上，详情弹窗据此展示
+ * event/matcher/type/command/async/timeoutMs/sourcePath。
  */
 export function buildInstalledPluginDisplayGroups(
   plugin: ZCodePluginInfo,
@@ -69,10 +117,17 @@ export function buildInstalledPluginDisplayGroups(
     byKind.set(group.kind, {
       kind: group.kind,
       count: group.items.length,
-      items: group.items.map((item) => ({
-        name: item.name,
-        ...(item.description ? { description: item.description } : {}),
-      })),
+      items: group.items.map((item): PluginComponentDisplayItem => {
+        const hookDetail =
+          group.kind === "hook"
+            ? matchHookDetailForComponent(item.name, plugin.hookDetails)
+            : undefined;
+        return {
+          name: item.name,
+          ...(item.description ? { description: item.description } : {}),
+          ...(hookDetail ? { hookDetail } : {}),
+        };
+      }),
     });
   }
   return COMPONENT_KIND_ORDER.map((kind) => byKind.get(kind)).filter(

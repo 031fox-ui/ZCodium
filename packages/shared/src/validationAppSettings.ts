@@ -580,6 +580,11 @@ const appSettingsObjectSchema = z.object({
   stickyWorkProcessHeaderEnabled: z.boolean().default(true),
   /** 思考 / 工具调用等可折叠块展开时头部吸顶；默认开启。 */
   stickyExpandableBlockHeaderEnabled: z.boolean().default(true),
+  /**
+   * 自定义修改：单个会话内同时运行的子代理数量上限。0 = 不限（沿用既有行为），默认 0。
+   * 每轮开始时由 Host 快照下发给 CLI，修改后下一轮生效；运行中的子代理不受影响。
+   */
+  subagentMaxParallel: z.number().int().min(0).max(50).default(0),
   toolSearchMode: appToolSearchModeSchema.default("off"),
   onboardingOccupation: appSettingsOccupationSchema.nullish(),
   proactiveSuggestionsEnabled: z.boolean().optional(),
@@ -688,6 +693,7 @@ export const appSettingsPatchSchema = z.object({
   agentAlwaysBackgroundEnabled: z.boolean().optional(),
   stickyWorkProcessHeaderEnabled: z.boolean().optional(),
   stickyExpandableBlockHeaderEnabled: z.boolean().optional(),
+  subagentMaxParallel: z.number().int().min(0).max(50).optional(),
   toolSearchMode: appToolSearchModeSchema.optional(),
   onboardingOccupation: z
     .enum([

@@ -4,7 +4,7 @@ import zhCN from "../src/i18n/locales/zh-CN.js";
 import { mapSkillsToMentionItemsForTest } from "../src/mentions/providers/skillsMentionProvider.js";
 import type { IntlInstance } from "../src/i18n/IntlProvider.js";
 
-// 用真实 locale 文件构造 intl，让测试覆盖“技能名 → i18n 键 → locale 值”的完整解析链路，
+// 用真实 locale 文件构造 intl，让测试覆盖「技能名 → i18n 键 → locale 值」的完整解析链路，
 // 与运行时 useZCodeIntl 行为一致。
 function intlFor(messages: Record<string, string>): IntlInstance {
   return {

@@ -2765,6 +2765,10 @@ const zhCN: Record<string, string> = {
   "settings.stickyExpandableBlockHeader": "思考与工具块展开时头部吸顶",
   "settings.stickyExpandableBlockHeaderDescription":
     "展开思考、工具调用等可折叠块后，标题栏会固定在顶部，向下翻看时也能随时收起。",
+  "settings.subagentMaxParallel": "子代理并行数量",
+  "settings.subagentMaxParallelDescription":
+    "单个会话中同时运行的子代理数量上限。修改后从下一条消息开始生效；正在运行的子代理不会被中断。",
+  "settings.subagentMaxParallelUnlimited": "不限",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription":
     "Agent 用这个语言回复。留空时跟随对话语言。",
@@ -2772,7 +2776,7 @@ const zhCN: Record<string, string> = {
     "例如：简体中文、English、Português (Brasil)",
   "settings.replyLanguageSaveError": "保存回复语言失败，请查看日志",
   "settings.replyLanguageLocalOnly":
-    "回复语言只能在本机桌面端设置，请在本机打开“行为与工具”设置。",
+    "回复语言只能在本机桌面端设置，请在本机打开「行为与工具」设置。",
   "settings.personalization.title": "个性化",
   "settings.personalization.description":
     "添加自定义指令来个性化 Agent 的回复，指令会应用到你本机 Agent 的后续会话；远程设备需单独配置。",
@@ -4599,7 +4603,7 @@ const zhCN: Record<string, string> = {
   "settings.skills.builtIn.webGuiTester.description":
     "使用会话中可用的浏览器自动化工具，以纯 GUI、黑盒方式交互式测试 Web 前端：模拟真实用户点击、文本输入、滚动等操作；使用截图进行视觉验证，并用只读 DOM 检查交叉验证；最终生成测试报告。适用于验证 Web 功能是否正常、复现前端 bug、检查交互反馈和布局样式，或对页面进行探索性测试。",
   "settings.skills.builtIn.visualize.description":
-    "在对话中直接创建可视化与交互工具。主动用于展示事物如何运作；探索“会发生什么”“会如何变化”或“帮我理解”；比较或检查；创建模拟、地图、图表、图形和模型。静态科学图表使用标准工具。",
+    "在对话中直接创建可视化与交互工具。主动用于展示事物如何运作；探索「会发生什么」「会如何变化」或「帮我理解」；比较或检查；创建模拟、地图、图表、图形和模型。静态科学图表使用标准工具。",
   "settings.skills.builtIn.pluginCreator.description":
     "创建或更新 ZCode 插件源码和本地测试市场，然后引导用户在应用中添加、安装、更新并试用。适用于新建插件或修改现有插件的能力、清单或本地分发。",
   "settings.skills.builtIn.restoreLegacySessions.description":
@@ -4825,6 +4829,14 @@ const zhCN: Record<string, string> = {
   "settings.subagents.scope.plugin": "插件",
   "settings.subagents.scope.workspace": "工作区",
   "settings.subagents.scope.label": "作用域",
+  "settings.subagents.scope.user": "用户",
+  "settings.subagents.detail.source": "来源",
+  "settings.subagents.detail.status": "状态",
+  "settings.subagents.detail.plugin": "所属插件",
+  "settings.subagents.detail.path": "文件路径",
+  "settings.subagents.detail.diagnostics": "诊断",
+  "settings.subagents.detail.systemPrompt": "系统提示词",
+  "settings.subagents.detail.systemPromptEmpty": "内置行为，没有单独的系统提示词。",
   "settings.subagents.filter.all": "全部",
   "settings.subagents.filter.enabled": "已启用",
   "settings.subagents.filter.disabled": "已停用",
@@ -5136,6 +5148,19 @@ const zhCN: Record<string, string> = {
   "settings.plugins.detail.component.mcp": "MCP 服务器",
   "settings.plugins.detail.component.lsp": "LSP 服务器",
   "settings.plugins.detail.component.unknown": "暂无组件信息",
+  "settings.plugins.detail.componentDetail.title": "组件详情",
+  "settings.plugins.detail.componentDetail.open": "查看 {name} 的详情",
+  "settings.plugins.detail.componentDetail.descriptionMode": "描述语言",
+  "settings.plugins.detail.componentDetail.original": "原文",
+  "settings.plugins.detail.componentDetail.translated": "翻译",
+  "settings.plugins.detail.componentDetail.noDescription": "暂无描述",
+  "settings.plugins.detail.componentDetail.event": "事件",
+  "settings.plugins.detail.componentDetail.matcher": "匹配器",
+  "settings.plugins.detail.componentDetail.type": "类型",
+  "settings.plugins.detail.componentDetail.command": "命令",
+  "settings.plugins.detail.componentDetail.async": "异步",
+  "settings.plugins.detail.componentDetail.timeout": "超时",
+  "settings.plugins.detail.componentDetail.sourcePath": "来源路径",
   "settings.plugins.detail.configuration": "配置",
   "settings.plugins.detail.hooks": "Hooks",
   "settings.plugins.detail.hook.async": "异步",
@@ -5363,6 +5388,7 @@ const zhCN: Record<string, string> = {
   "settings.hooks.type.command": "Shell 命令",
   "settings.hooks.matcher": "匹配器",
   "settings.hooks.command": "命令",
+  "settings.hooks.sourcePath": "来源文件",
   "settings.hooks.timeout": "超时时间（秒）",
   "settings.hooks.searchPlaceholder": "搜索钩子...",
   "settings.hooks.searchEmpty": "没有匹配的钩子。",
