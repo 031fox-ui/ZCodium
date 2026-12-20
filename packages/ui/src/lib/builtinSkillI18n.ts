@@ -345,6 +345,35 @@ export function resolveSkillDisplayDescription(
   return skill.description;
 }
 
+/**
+ * 个别内建技能的 SKILL.md description 是中英双语（官方设计根技能），直接作为「原文」
+ * 会把中文译文重复显示一遍。这里按技能名 + 双语前缀识别，给出纯英文原文；未命中时
+ * 原文即 SKILL.md description（同名用户/第三方技能不会被误改）。en-US 的 i18n 文案与
+ * 这里的英文保持一致，英文界面下不出现无意义的切换。
+ */
+const BUILT_IN_SKILL_ORIGINAL_OVERRIDES: Record<
+  string,
+  { bilingualPrefix: string; original: string }
+> = {
+  design: {
+    bilingualPrefix: "设计工作流：",
+    original:
+      "Design workflow for workspace deliverables: HTML design files, interactive prototypes and HTML slide decks, including UI/UX, color, brand and design review. Not for in-chat interactive views or mockups (visualize plugin) or .pptx generation (call the presentations plugin when a pptx is needed).",
+  },
+};
+
+/** 详情弹窗「原文」侧的展示文本：双语原文按技能名收敛为纯英文，其余原样返回。 */
+export function resolveSkillOriginalDescription(skill: {
+  name: string;
+  description?: string;
+}): string {
+  const override = BUILT_IN_SKILL_ORIGINAL_OVERRIDES[skill.name];
+  if (override && skill.description?.startsWith(override.bilingualPrefix)) {
+    return override.original;
+  }
+  return skill.description ?? "";
+}
+
 function isOfficialBuiltinSkill(skill: SkillDisplayCandidate): boolean {
   if (skill.scope !== "plugin") {
     return false;

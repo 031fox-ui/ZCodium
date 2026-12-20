@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { ZCodePluginComponentKind } from "@zcode/shared";
 import { cn } from "@/components/lib/utils.js";
 import { Badge } from "@/components/ui/badge.js";
-import { Button } from "@/components/ui/button.js";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { resolveSkillOriginalDescription } from "@/lib/builtinSkillI18n.js";
 import { resolveBuiltInPluginComponentDescription } from "@/settings/pluginBuiltInDescriptions.js";
 
 /** hook 组件明细：与协议 hookDetails 的子集对齐，只在调用方提供时展示。 */
@@ -13,8 +13,13 @@ export interface PluginComponentHookDetail {
   matcher?: string;
   type: "command" | "process";
   command: string;
+  args?: string[];
   async?: boolean;
+  shell?: true | string;
+  /** 协议可能下发毫秒或秒，按存在字段展示对应单位。 */
   timeoutMs?: number;
+  timeout?: number;
+  statusMessage?: string;
   sourcePath: string;
 }
 
@@ -182,9 +187,15 @@ function PluginComponentDetailBody({
 }) {
   const { intl, locale } = useZCodeIntl();
   const localized = resolveBuiltInPluginComponentDescription(item.name, kind, intl, locale);
+  // 「原文」对双语内建技能收敛为纯英文，避免切到原文时中英两段同时出现。
+  const original =
+    kind === "skill"
+      ? resolveSkillOriginalDescription(item)
+      : (item.description ??
+        intl.formatMessage({ id: "settings.plugins.detail.componentDetail.noDescription" }));
   const [showOriginal, setShowOriginal] = useState(false);
-  const hasToggle = localized !== null && localized !== item.description;
-  const description = hasToggle && !showOriginal ? localized : item.description;
+  const hasToggle = localized !== null && localized !== original;
+  const description = hasToggle && !showOriginal ? localized : original;
   const hookDetail = item.hookDetail;
 
   return (
@@ -195,39 +206,14 @@ function PluginComponentDetailBody({
       </div>
 
       {hasToggle ? (
-        <div
-          className="flex items-center gap-1"
-          role="group"
-          aria-label={intl.formatMessage({
-            id: "settings.plugins.detail.componentDetail.descriptionMode",
-          })}
-        >
-          <Button
-            type="button"
-            size="sm"
-            variant={showOriginal ? "default" : "outline"}
-            aria-pressed={showOriginal}
-            onClick={() => setShowOriginal(true)}
-          >
-            {intl.formatMessage({ id: "settings.plugins.detail.componentDetail.original" })}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={showOriginal ? "outline" : "default"}
-            aria-pressed={!showOriginal}
-            onClick={() => setShowOriginal(false)}
-          >
-            {intl.formatMessage({ id: "settings.plugins.detail.componentDetail.translated" })}
-          </Button>
-        </div>
+        <DescriptionLanguageToggle showOriginal={showOriginal} onChange={setShowOriginal} />
       ) : null}
 
       <p
         className="whitespace-pre-wrap break-words text-ui-base text-foreground-subtle"
         data-testid="plugin-component-detail-description"
       >
-        {description ??
+        {description ||
           intl.formatMessage({ id: "settings.plugins.detail.componentDetail.noDescription" })}
       </p>
 
@@ -236,44 +222,110 @@ function PluginComponentDetailBody({
           className="space-y-2 border-t border-border pt-3"
           data-testid="plugin-component-hook-detail"
         >
+          {/* 字段与文案和「钩子设置页」条目详情保持一致，避免同一钩子两处说法不同。 */}
           <ComponentDetailRow
-            label={intl.formatMessage({ id: "settings.plugins.detail.componentDetail.event" })}
+            label={intl.formatMessage({ id: "settings.hooks.event" })}
             value={hookDetail.event}
           />
-          {hookDetail.matcher ? (
-            <ComponentDetailRow
-              label={intl.formatMessage({ id: "settings.plugins.detail.componentDetail.matcher" })}
-              value={hookDetail.matcher}
-            />
-          ) : null}
           <ComponentDetailRow
-            label={intl.formatMessage({ id: "settings.plugins.detail.componentDetail.type" })}
-            value={hookDetail.type}
+            label={intl.formatMessage({ id: "settings.hooks.matcher" })}
+            value={
+              hookDetail.matcher?.trim()
+                ? hookDetail.matcher
+                : intl.formatMessage({ id: "settings.hooks.matchAll" })
+            }
           />
           <ComponentDetailRow
-            label={intl.formatMessage({ id: "settings.plugins.detail.componentDetail.command" })}
-            value={hookDetail.command}
+            label={intl.formatMessage({ id: "settings.hooks.type" })}
+            value={intl.formatMessage({ id: `settings.hooks.type.${hookDetail.type}` })}
           />
-          {hookDetail.async !== undefined ? (
+          <ComponentDetailRow
+            label={intl.formatMessage({ id: "settings.hooks.command" })}
+            value={[hookDetail.command, ...(hookDetail.args ?? [])].join(" ")}
+          />
+          {hookDetail.shell ? (
             <ComponentDetailRow
-              label={intl.formatMessage({ id: "settings.plugins.detail.componentDetail.async" })}
-              value={String(hookDetail.async)}
+              label={intl.formatMessage({ id: "settings.hooks.shell" })}
+              value={
+                hookDetail.shell === true
+                  ? intl.formatMessage({ id: "settings.hooks.shellPlaceholder" })
+                  : hookDetail.shell
+              }
             />
           ) : null}
-          {hookDetail.timeoutMs !== undefined ? (
+          {hookDetail.async ? (
             <ComponentDetailRow
-              label={intl.formatMessage({ id: "settings.plugins.detail.componentDetail.timeout" })}
-              value={`${hookDetail.timeoutMs}ms`}
+              label={intl.formatMessage({ id: "settings.hooks.async" })}
+              value={intl.formatMessage({ id: "settings.hooks.enabled" })}
+            />
+          ) : null}
+          {hookDetail.timeoutMs !== undefined || hookDetail.timeout !== undefined ? (
+            <ComponentDetailRow
+              label={intl.formatMessage({ id: "settings.hooks.timeout" })}
+              value={
+                hookDetail.timeoutMs !== undefined
+                  ? `${hookDetail.timeoutMs}ms`
+                  : `${hookDetail.timeout}s`
+              }
+            />
+          ) : null}
+          {hookDetail.statusMessage?.trim() ? (
+            <ComponentDetailRow
+              label={intl.formatMessage({ id: "settings.hooks.statusMessage" })}
+              value={hookDetail.statusMessage}
             />
           ) : null}
           <ComponentDetailRow
-            label={intl.formatMessage({
-              id: "settings.plugins.detail.componentDetail.sourcePath",
-            })}
+            label={intl.formatMessage({ id: "settings.hooks.sourcePath" })}
             value={hookDetail.sourcePath}
           />
         </dl>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * 「原文 / 翻译」分段开关：两个选项收在同一个胶囊容器里，当前项实心高亮；
+ * 插件组件详情与技能详情共用，保证两处切换控件外观一致。
+ */
+export function DescriptionLanguageToggle({
+  showOriginal,
+  onChange,
+}: {
+  showOriginal: boolean;
+  onChange: (showOriginal: boolean) => void;
+}) {
+  const { intl } = useZCodeIntl();
+  const options = [
+    { id: "settings.descriptionLanguage.original", original: true },
+    { id: "settings.descriptionLanguage.translated", original: false },
+  ] as const;
+  return (
+    <div
+      className="inline-flex items-center rounded-full border border-border bg-surface p-0.5"
+      role="group"
+      aria-label={intl.formatMessage({ id: "settings.descriptionLanguage.toggleLabel" })}
+    >
+      {options.map((option) => {
+        const active = option.original === showOriginal;
+        return (
+          <button
+            key={option.id}
+            type="button"
+            aria-pressed={active}
+            className={cn(
+              "rounded-full px-2.5 py-0.5 text-ui-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
+              active
+                ? "bg-foreground text-background"
+                : "text-foreground-subtle hover:text-foreground",
+            )}
+            onClick={() => onChange(option.original)}
+          >
+            {intl.formatMessage({ id: option.id })}
+          </button>
+        );
+      })}
     </div>
   );
 }

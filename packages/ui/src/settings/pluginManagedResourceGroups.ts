@@ -57,7 +57,7 @@ export function describeResultToDisplayGroups(
 
 /**
  * 把协议 hookDetails 投影为展示用的 hook 明细子集（只带弹窗需要的字段）。
- * async/timeoutMs/matcher 缺失时省略，不伪造默认值。
+ * matcher/args/async/shell/timeoutMs/timeout/statusMessage 缺失时省略，不伪造默认值。
  */
 export function toPluginComponentHookDetail(
   detail: NonNullable<ZCodePluginInfo["hookDetails"]>[number],
@@ -67,8 +67,12 @@ export function toPluginComponentHookDetail(
     ...(detail.matcher !== undefined ? { matcher: detail.matcher } : {}),
     type: detail.type,
     command: detail.command,
+    ...(detail.args && detail.args.length > 0 ? { args: detail.args } : {}),
     ...(detail.async !== undefined ? { async: detail.async } : {}),
+    ...(detail.shell !== undefined ? { shell: detail.shell } : {}),
     ...(detail.timeoutMs !== undefined ? { timeoutMs: detail.timeoutMs } : {}),
+    ...(detail.timeout !== undefined ? { timeout: detail.timeout } : {}),
+    ...(detail.statusMessage !== undefined ? { statusMessage: detail.statusMessage } : {}),
     sourcePath: detail.sourcePath,
   };
 }

@@ -65,6 +65,7 @@ import {
 import {
   buildStoreItems,
   needsPluginUpdate,
+  resolveItemDisplayName,
   resolveManagedPluginDisplay,
   resolvePluginDisplayName,
   updatePluginsSerially,
@@ -704,7 +705,9 @@ function PluginList({
   );
 
   if (selectedPlugin && selectedStoreItem && targetServiceResolution.rpcReady) {
-    const pluginBreadcrumbLabel = resolvePluginDisplayName(selectedStoreItem, locale);
+    // 详情面包屑与实际展示名一致：无 listing 的内置插件（如 node-repl-host）走内置本地化表，
+    // 不能回退到 manifest 的英文 slug。
+    const pluginBreadcrumbLabel = resolveItemDisplayName(selectedStoreItem, locale);
     const pluginsBreadcrumbLabel = intl.formatMessage({
       id: "settings.plugins.title",
     });
