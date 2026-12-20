@@ -111,7 +111,7 @@ export function EditToolCallBlock(context: ToolCallBlockRenderContext) {
             clickable: Boolean(onOpenCodeViewer),
             basePath: context.workspacePath,
             onClick: openFilePreview,
-            // 编辑失败时只把被编辑的文件名改红；图标、逗号与详情路径保持原色。
+            // 编辑失败时文件名与所在路径一起改红；图标、逗号与 diff 计数保持原色。
             ...(isFailed ? { fileNameClassName: "text-destructive" } : {}),
           })
         : null,
@@ -120,9 +120,13 @@ export function EditToolCallBlock(context: ToolCallBlockRenderContext) {
   const secondaryText = useMemo(
     () =>
       rawFileSummaries.length === 1
-        ? renderFilePath(rawFileSummaries[0]?.filePath, context.workspacePath)
+        ? renderFilePath(
+            rawFileSummaries[0]?.filePath,
+            context.workspacePath,
+            isFailed ? "text-destructive" : undefined,
+          )
         : undefined,
-    [context.workspacePath, rawFileSummaries],
+    [context.workspacePath, isFailed, rawFileSummaries],
   );
   const totalChangeStat = useMemo(
     () =>
@@ -403,8 +407,9 @@ function EditFileSummaryBlock({
     [isFailed, onOpenCodeViewer, openFilePreview, summary, workspacePath],
   );
   const secondaryText = useMemo(
-    () => renderFilePath(summary.filePath, workspacePath),
-    [summary.filePath, workspacePath],
+    () =>
+      renderFilePath(summary.filePath, workspacePath, isFailed ? "text-destructive" : undefined),
+    [isFailed, summary.filePath, workspacePath],
   );
   const diffCount = useMemo(
     () =>
