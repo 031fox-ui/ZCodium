@@ -35,7 +35,7 @@ interface DiscoverResult {
   diagnostics: SkillDiagnostic[];
 }
 
-interface ParsedFrontmatter {
+export interface ParsedFrontmatter {
   hasFrontmatter: boolean;
   name: string;
   description: string;
@@ -306,7 +306,8 @@ async function appendSkillsAuditLog(params: {
   );
 }
 
-function readFrontmatter(content: string): ParsedFrontmatter {
+/** 解析 SKILL.md frontmatter；导出供单测覆盖 YAML 注释截断等宽松回退分支。 */
+export function readFrontmatter(content: string): ParsedFrontmatter {
   // SKILL.md 可能来自 Windows 或其他工具链，换行符不一定是 \n。
   // 先统一换行，再把 frontmatter 字段交给 YAML 解析，兼容多行 description。
   const normalized = content.replace(/\r\n|\r/g, "\n");
@@ -477,7 +478,10 @@ function hasYamlUnsafeLooseInlineField(frontmatterText: string): boolean {
     ) {
       continue;
     }
-    if (rawValue.includes(": ")) {
+    // YAML 里未加引号的 ` #` 是注释起点（如设计技能的 ` — #0a0c10 黑底...`），
+    // 严格解析只保留注释前的半句；CLI/agent 侧按整行读取，两边展示因此不一致。
+    // 与 `: ` 同样直接采用宽松字段，保证设置页与模型看到同一份描述。
+    if (rawValue.includes(": ") || rawValue.includes(" #")) {
       return true;
     }
   }
