@@ -2769,6 +2769,15 @@ const zhCN: Record<string, string> = {
   "settings.subagentMaxParallelDescription":
     "单个会话中同时运行的子代理数量上限。修改后从下一条消息开始生效；正在运行的子代理不会被中断。",
   "settings.subagentMaxParallelUnlimited": "不限",
+  "settings.toolCallSummaryMode": "工具调用摘要",
+  "settings.toolCallSummaryModeDescription":
+    "会话中工具调用摘要显示的内容。描述是模型写的一句话说明，指令是实际执行的命令。",
+  "settings.toolCallSummaryMode.description": "优先显示描述",
+  "settings.toolCallSummaryMode.command": "显示指令",
+  "settings.toolCallSummaryMode.both": "描述 + 指令",
+  "settings.showApproxTokenCount": "显示约计 token 数",
+  "settings.showApproxTokenCountDescription":
+    "在思考过程和读取工具结果后显示 ≈ token 数（本地粗略估算，不是服务端计数）。",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription":
     "Agent 用这个语言回复。留空时跟随对话语言。",
@@ -5714,6 +5723,7 @@ const zhCN: Record<string, string> = {
   "chat.preparing": "准备中...",
   "chat.remoteGenerating": "另一台设备正在发送消息...",
   "chat.reasoning.thinking": "正在思考",
+  "chat.reasoning.thinkingWithDuration": "正在思考 {seconds}秒",
   "chat.reasoning.thought": "思考",
   "chat.reasoning.durationFewSeconds": "持续了几秒",
   "chat.reasoning.durationSeconds": "持续了 {seconds} 秒",

@@ -39,6 +39,8 @@ interface ToolLayoutProps {
   expandedPrimaryText?: ReactNode;
   secondaryText?: ReactNode;
   expandedSecondaryText?: ReactNode;
+  /** 摘要正文后的固定小尾巴（如 token 数）；窄宽度下优先保留，正文先截断。 */
+  summaryTrailing?: ReactNode;
   summaryContentSeparator?: ReactNode;
   animateSummaryContent?: boolean;
   disableSummaryContentAnimation?: boolean;
@@ -83,6 +85,7 @@ function ToolLayoutComponent({
   expandedPrimaryText,
   secondaryText,
   expandedSecondaryText,
+  summaryTrailing,
   summaryContentSeparator,
   animateSummaryContent = false,
   disableSummaryContentAnimation = false,
@@ -337,6 +340,7 @@ function ToolLayoutComponent({
         separator={summaryContentSeparator}
         showIcon={showIcon}
         sourceLabel={sourceLabel}
+        summaryTrailing={summaryTrailing}
         statusNode={statusNode}
         title={summaryTitle}
         toggleAriaLabel={intl.formatMessage({

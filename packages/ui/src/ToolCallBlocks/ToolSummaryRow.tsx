@@ -42,6 +42,8 @@ interface ToolSummaryRowProps {
   prioritizePrimaryText?: boolean;
   secondaryText?: ReactNode;
   separator?: ReactNode;
+  /** 摘要正文后的固定小尾巴（如 token 数）；窄宽度下保持可见，正文先截断。 */
+  summaryTrailing?: ReactNode;
   showIcon: boolean;
   sourceLabel?: ReactNode;
   statusNode?: ReactNode;
@@ -113,6 +115,7 @@ function SummaryContent({
   secondaryText,
   separator,
   statusNode,
+  summaryTrailing,
 }: Pick<
   ToolSummaryRowProps,
   | "animateContent"
@@ -126,10 +129,15 @@ function SummaryContent({
   | "secondaryText"
   | "separator"
   | "statusNode"
+  | "summaryTrailing"
 >) {
-  const hasSummaryContent = [primaryText, secondaryText, diffCount, statusNode].some(
-    (node) => node != null && node !== false && node !== "",
-  );
+  const hasSummaryContent = [
+    primaryText,
+    secondaryText,
+    diffCount,
+    summaryTrailing,
+    statusNode,
+  ].some((node) => node != null && node !== false && node !== "");
 
   // 展开态可能主动清空摘要，但渲染空 flex 容器的话，标题行的 gap
   // 会在“类别—空容器—箭头”之间计算两次，视觉上形成一块异常大的空白。
@@ -152,7 +160,14 @@ function SummaryContent({
         contentRefreshVersion={contentRefreshVersion}
         primaryText={primaryText}
         secondaryText={secondaryText}
-        trailingText={diffCount}
+        trailingText={
+          diffCount != null || summaryTrailing != null ? (
+            <>
+              {diffCount}
+              {summaryTrailing}
+            </>
+          ) : undefined
+        }
         enabled={animateContent && !isExpanded}
         disableAnimation={disableContentAnimation}
       />

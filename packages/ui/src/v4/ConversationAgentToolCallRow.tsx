@@ -78,6 +78,8 @@ export function ConversationAgentToolCallRow({
         theme={context.theme}
         codePreviewSettings={context.codePreviewSettings}
         showTodoToolCalls={context.messageStreamShowTodos === true}
+        toolCallSummaryMode={context.toolCallSummaryMode}
+        showApproxTokenCount={context.showApproxTokenCount !== false}
         onOpenCodeViewer={context.onOpenCodeViewer}
         onOpenFileLink={context.onOpenFileLink}
         onOpenBrowserUrl={context.onOpenBrowserUrl}

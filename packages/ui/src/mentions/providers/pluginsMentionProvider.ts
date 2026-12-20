@@ -14,6 +14,10 @@ import { usePluginReferenceCatalog } from "@/hooks/usePluginReferenceCatalog.js"
 import { usePluginStoreOrder } from "@/hooks/usePluginStoreOrder.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import {
+  resolveBuiltinPluginLocalizedDescription,
+  resolveBuiltinPluginLocalizedName,
+} from "@/settings/pluginStoreListing.js";
 
 export interface PluginMentionLabels {
   conflictReason: string;
@@ -66,17 +70,24 @@ export function mapPluginCatalogToMentionItemsForTest(
         id: `plugin:${entry.pluginId}`,
         category: "plugins" as const,
         label: entry.name,
-        displayLabel: resolvePluginDisplayName(
-          {
-            name: entry.name,
-            listing: {
-              displayName: entry.displayName,
-              displayNameI18n: entry.displayNameI18n,
+        displayLabel:
+          resolveBuiltinPluginLocalizedName(entry.pluginId, locale) ??
+          resolvePluginDisplayName(
+            {
+              name: entry.name,
+              listing: {
+                displayName: entry.displayName,
+                displayNameI18n: entry.displayNameI18n,
+              },
             },
-          },
-          locale,
-        ),
-        description: resolveLocalizedText(locale, entry.description, entry.descriptionI18n) ?? "",
+            locale,
+          ),
+        // 无 market listing 的内置插件（如 node-repl-host）只有 manifest 英文文案，
+        // 与设置页一样走内置本地化表，避免 @ 面板出现英文名/描述。
+        description:
+          resolveBuiltinPluginLocalizedDescription(entry.pluginId, locale) ??
+          resolveLocalizedText(locale, entry.description, entry.descriptionI18n) ??
+          "",
         value: entry.pluginId,
         markdown: buildPluginMentionMarkdown(entry.name, entry.pluginId),
         keywords: [

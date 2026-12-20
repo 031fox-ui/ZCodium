@@ -16,6 +16,7 @@ import type {
   UsageEntitlementSnapshot,
   UserInfo,
   ZCodeInteractionBehavior,
+  ToolCallSummaryMode,
   OfficialServiceKey,
 } from "@zcode/shared";
 import { normalizeOfficialServiceSwitches } from "@zcode/shared";
@@ -672,6 +673,8 @@ export function SettingsPage({
   const stickyExpandableBlockHeaderEnabled =
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
   const subagentMaxParallel = sharedSettings?.subagentMaxParallel ?? 0;
+  const toolCallSummaryMode = sharedSettings?.toolCallSummaryMode ?? "description";
+  const showApproxTokenCount = sharedSettings?.showApproxTokenCount !== false;
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
@@ -894,6 +897,18 @@ export function SettingsPage({
   const handleSubagentMaxParallelChange = useCallback(
     async (value: number) => {
       await updateSharedSettings({ subagentMaxParallel: value });
+    },
+    [updateSharedSettings],
+  );
+  const handleToolCallSummaryModeChange = useCallback(
+    async (value: ToolCallSummaryMode) => {
+      await updateSharedSettings({ toolCallSummaryMode: value });
+    },
+    [updateSharedSettings],
+  );
+  const handleShowApproxTokenCountChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ showApproxTokenCount: enabled });
     },
     [updateSharedSettings],
   );
@@ -1534,6 +1549,10 @@ export function SettingsPage({
                             }
                             subagentMaxParallel={subagentMaxParallel}
                             onSubagentMaxParallelChange={handleSubagentMaxParallelChange}
+                            toolCallSummaryMode={toolCallSummaryMode}
+                            onToolCallSummaryModeChange={handleToolCallSummaryModeChange}
+                            showApproxTokenCount={showApproxTokenCount}
+                            onShowApproxTokenCountChange={handleShowApproxTokenCountChange}
                           />
                         ) : activeSection === "personalization" ? (
                           <ServiceProvider services={localHostServices}>

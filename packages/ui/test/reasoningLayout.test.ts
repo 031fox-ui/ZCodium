@@ -63,6 +63,7 @@ function renderReasoningContent(
   reasoningProps: Partial<ComponentProps<typeof Reasoning>> = {},
   contentProps: Partial<ComponentProps<typeof ReasoningContent>> = {},
   locale: "zh-CN" | "en-US" = "zh-CN",
+  triggerProps: Partial<ComponentProps<typeof ReasoningTrigger>> = {},
 ) {
   return renderToStaticMarkup(
     createElement(
@@ -80,7 +81,7 @@ function renderReasoningContent(
             createElement(
               Reasoning,
               { className: "w-full", defaultOpen: true, ...reasoningProps },
-              createElement(ReasoningTrigger, { streamingText: content }),
+              createElement(ReasoningTrigger, { streamingText: content, ...triggerProps }),
               createElement(ReasoningContent, contentProps, content),
             ),
           ),
@@ -208,19 +209,54 @@ describe("Reasoning layout", () => {
     expect(resolveReasoningStreamingSummary(" \n\t ")).toBeNull();
   });
 
-  it("shows elapsed duration instead of the inline summary while streaming is expanded", () => {
+  it("shows the live duration with gradient while streaming is expanded", () => {
     const html = renderReasoningContent("正在分析输入。", {
       defaultOpen: true,
       duration: 7,
       isStreaming: true,
     });
 
-    expect(html).toContain("思考");
-    expect(html).not.toContain("思考过程");
-    expect(html).toContain("持续了 7 秒");
+    // 流式期间头部始终是“正在思考 N秒”（收起/展开一致），不再显示完成态文案。
+    expect(html).toContain("正在思考 7秒");
+    expect(html).toContain("animated-gradient-text");
+    expect(html).not.toContain("持续了 7 秒");
     expect(html).toContain('data-state="open"');
-    expect(html).not.toContain("animated-gradient-text");
     expect(html).not.toContain('data-reasoning-streaming-line="true"');
+  });
+
+  it("appends the approximate token estimate to streaming and completed labels when enabled", () => {
+    const streamingHtml = renderReasoningContent(
+      "abcd".repeat(100),
+      { defaultOpen: false, duration: 3, isStreaming: true },
+      {},
+      "zh-CN",
+      { showTokenCount: true },
+    );
+    expect(streamingHtml).toContain("正在思考 3秒");
+    expect(streamingHtml).toContain("≈ 100 tok");
+
+    const completedHtml = renderReasoningContent(
+      "中文".repeat(50),
+      { defaultOpen: false, duration: 5, isStreaming: false },
+      {},
+      "zh-CN",
+      { showTokenCount: true },
+    );
+    expect(completedHtml).toContain("持续了 5 秒");
+    expect(completedHtml).toContain("≈ 100 tok");
+  });
+
+  it("omits the approximate token suffix when the setting is off", () => {
+    const html = renderReasoningContent(
+      "思考内容",
+      { defaultOpen: false, duration: 5, isStreaming: false },
+      {},
+      "zh-CN",
+      { showTokenCount: false },
+    );
+
+    expect(html).not.toContain("≈");
+    expect(html).not.toContain(" tok");
   });
 
   it("renders the English duration directly without a leading preposition", () => {

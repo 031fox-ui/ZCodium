@@ -7,6 +7,9 @@ import {
   TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
   TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH,
   TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT,
+  TID_SETTINGS_TOOL_CALL_SUMMARY_MODE_SELECT,
+  TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH,
+  type ToolCallSummaryMode,
   type ZCodeInteractionBehavior,
 } from "@zcode/shared";
 import { TID_SETTINGS_REPLY_LANGUAGE_INPUT } from "@zcode/shared/test-ids";
@@ -33,6 +36,9 @@ const ZCODE_INTERACTION_BEHAVIOR_OPTIONS: readonly ZCodeInteractionBehavior[] = 
 
 // 子代理并行数量候选：0 = 不限（默认，保持既有行为），其余为单会话同时运行上限。
 const SUBAGENT_MAX_PARALLEL_VALUES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 8, 10];
+
+// 工具调用摘要：description 优先模型简述（默认，保持既有行为），command 优先真实命令，both 两者都显示。
+const TOOL_CALL_SUMMARY_MODES: readonly ToolCallSummaryMode[] = ["description", "command", "both"];
 
 /**
  * 行为与工具分区（spec：docs/i18n/agent-reply-language.md、docs/ui/settings-sidebar-layout.md）。
@@ -367,6 +373,10 @@ export function CustomModificationsSection({
   onStickyExpandableBlockHeaderEnabledChange,
   subagentMaxParallel,
   onSubagentMaxParallelChange,
+  toolCallSummaryMode,
+  onToolCallSummaryModeChange,
+  showApproxTokenCount,
+  onShowApproxTokenCountChange,
 }: {
   stickyWorkProcessHeaderEnabled: boolean;
   onStickyWorkProcessHeaderEnabledChange: (enabled: boolean) => Promise<void>;
@@ -374,6 +384,10 @@ export function CustomModificationsSection({
   onStickyExpandableBlockHeaderEnabledChange: (enabled: boolean) => Promise<void>;
   subagentMaxParallel: number;
   onSubagentMaxParallelChange: (value: number) => Promise<void>;
+  toolCallSummaryMode: ToolCallSummaryMode;
+  onToolCallSummaryModeChange: (value: ToolCallSummaryMode) => Promise<void>;
+  showApproxTokenCount: boolean;
+  onShowApproxTokenCountChange: (enabled: boolean) => Promise<void>;
 }) {
   const { intl } = useZCodeIntl();
 
@@ -441,6 +455,47 @@ export function CustomModificationsSection({
                 ))}
               </SelectContent>
             </Select>
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.toolCallSummaryMode" })}
+          description={intl.formatMessage({ id: "settings.toolCallSummaryModeDescription" })}
+          control={
+            <Select
+              value={toolCallSummaryMode}
+              onValueChange={(value) => {
+                void onToolCallSummaryModeChange(value as ToolCallSummaryMode);
+              }}
+            >
+              <SelectTrigger
+                aria-label={intl.formatMessage({ id: "settings.toolCallSummaryMode" })}
+                className="w-32"
+                data-testid={TID_SETTINGS_TOOL_CALL_SUMMARY_MODE_SELECT}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {TOOL_CALL_SUMMARY_MODES.map((mode) => (
+                  <SelectItem key={mode} value={mode}>
+                    {intl.formatMessage({ id: `settings.toolCallSummaryMode.${mode}` })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.showApproxTokenCount" })}
+          description={intl.formatMessage({ id: "settings.showApproxTokenCountDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.showApproxTokenCount" })}
+              checked={showApproxTokenCount}
+              data-testid={TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH}
+              onCheckedChange={(checked) => {
+                void onShowApproxTokenCountChange(checked);
+              }}
+            />
           }
         />
       </SettingsGroupCard>

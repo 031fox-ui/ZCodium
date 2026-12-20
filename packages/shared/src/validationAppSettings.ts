@@ -585,6 +585,10 @@ const appSettingsObjectSchema = z.object({
    * 每轮开始时由 Host 快照下发给 CLI，修改后下一轮生效；运行中的子代理不受影响。
    */
   subagentMaxParallel: z.number().int().min(0).max(50).default(0),
+  /** 工具调用摘要：description = 优先简述；command = 优先命令；both = 简述在前命令在后。 */
+  toolCallSummaryMode: z.enum(["description", "command", "both"]).default("description"),
+  /** 自定义修改：在思考过程与读取工具结果上显示约计 token 数；默认开启。 */
+  showApproxTokenCount: z.boolean().default(true),
   toolSearchMode: appToolSearchModeSchema.default("off"),
   onboardingOccupation: appSettingsOccupationSchema.nullish(),
   proactiveSuggestionsEnabled: z.boolean().optional(),
@@ -694,6 +698,8 @@ export const appSettingsPatchSchema = z.object({
   stickyWorkProcessHeaderEnabled: z.boolean().optional(),
   stickyExpandableBlockHeaderEnabled: z.boolean().optional(),
   subagentMaxParallel: z.number().int().min(0).max(50).optional(),
+  toolCallSummaryMode: z.enum(["description", "command", "both"]).optional(),
+  showApproxTokenCount: z.boolean().optional(),
   toolSearchMode: appToolSearchModeSchema.optional(),
   onboardingOccupation: z
     .enum([

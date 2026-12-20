@@ -5,6 +5,7 @@ import {
   FOLDER_FILE_ICON_SRC,
   resolveFileDisplayDescriptor,
 } from "@/lib/fileDisplay.js";
+import { estimateApproximateTokenCount } from "@/lib/tokenNumberFormat.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolLayout } from "../ToolLayout.js";
 import { ToolSnapshotFieldNotice } from "@/ToolCallBlocks/ToolSnapshotFieldNotice.js";
@@ -251,11 +252,54 @@ export function ReadFileChip({
   );
 }
 
+/**
+ * 读取结果正文：只用它估算「模型读到了多少 tok」，不影响摘要展示。
+ * 兼容 string / {output|text} / content[{type:'text',text}] 三类常见输出形状。
+ */
+function extractReadResultText(output: unknown): string {
+  if (typeof output === "string") {
+    return output;
+  }
+  if (!isPlainRecord(output)) {
+    return "";
+  }
+  const direct = readStringField(output, ["output", "text"]);
+  if (direct) {
+    return direct;
+  }
+  const parts: string[] = [];
+  for (const item of Array.isArray(output.content) ? output.content : []) {
+    if (typeof item === "string") {
+      parts.push(item);
+      continue;
+    }
+    if (!isPlainRecord(item)) {
+      continue;
+    }
+    const nestedContent = isPlainRecord(item.content) ? item.content : null;
+    const text =
+      (nestedContent && readStringField(nestedContent, ["text"])) ??
+      readStringField(item, ["text"]);
+    if (text) {
+      parts.push(text);
+    }
+  }
+  return parts.join("\n");
+}
+
 export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
   const { intl } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, onOpenCodeViewer } = context;
   const { toolCall } = toolCallNode;
   const summary = buildReadSummary(toolCall);
+  // 读取工具给模型读了多少 tok：本地粗略估算，设置关闭时不计算。
+  const approxTokens = useMemo(
+    () =>
+      context.showApproxTokenCount === false
+        ? 0
+        : estimateApproximateTokenCount(extractReadResultText(toolCall.output)),
+    [context.showApproxTokenCount, toolCall.output],
+  );
   const canOpenPreview = summary?.entryType === "file" && Boolean(onOpenCodeViewer);
   const openFilePreview = useCallback(() => {
     if (!summary || summary.entryType !== "file" || !onOpenCodeViewer) {
@@ -292,6 +336,14 @@ export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
         primaryText={primaryText}
         prioritizePrimaryText
         secondaryText={summary ? renderFilePath(summary.filePath) : undefined}
+        // 窄宽度下文件名/路径先截断，数字保持可见（shrink-0）。
+        summaryTrailing={
+          approxTokens > 0 ? (
+            <span className="shrink-0 whitespace-nowrap text-foreground-subtlest">
+              · ≈ {approxTokens} tok
+            </span>
+          ) : undefined
+        }
         statusLabel={statusLabel}
         statusTooltip={toolCall.status === "failed" ? errorText : undefined}
         showFailureStatus={toolCall.status === "failed"}

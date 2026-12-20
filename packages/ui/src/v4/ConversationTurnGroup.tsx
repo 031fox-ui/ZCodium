@@ -264,6 +264,8 @@ function ConversationExploreGroupRow({
         theme={context.theme}
         codePreviewSettings={context.codePreviewSettings}
         showTodoToolCalls={context.messageStreamShowTodos === true}
+        toolCallSummaryMode={context.toolCallSummaryMode}
+        showApproxTokenCount={context.showApproxTokenCount !== false}
         onOpenCodeViewer={context.onOpenCodeViewer}
         onOpenFileLink={context.onOpenFileLink}
         onOpenBrowserUrl={context.onOpenBrowserUrl}
@@ -323,6 +325,8 @@ function ConversationToolGroupRow({
         theme={context.theme}
         codePreviewSettings={context.codePreviewSettings}
         showTodoToolCalls={context.messageStreamShowTodos === true}
+        toolCallSummaryMode={context.toolCallSummaryMode}
+        showApproxTokenCount={context.showApproxTokenCount !== false}
         onOpenCodeViewer={context.onOpenCodeViewer}
         onOpenFileLink={context.onOpenFileLink}
         onOpenBrowserUrl={context.onOpenBrowserUrl}
@@ -381,6 +385,8 @@ function ConversationCuaGroupRow({
         theme={context.theme}
         codePreviewSettings={context.codePreviewSettings}
         showTodoToolCalls={context.messageStreamShowTodos === true}
+        toolCallSummaryMode={context.toolCallSummaryMode}
+        showApproxTokenCount={context.showApproxTokenCount !== false}
         onOpenCodeViewer={context.onOpenCodeViewer}
         onOpenFileLink={context.onOpenFileLink}
         onOpenBrowserUrl={context.onOpenBrowserUrl}

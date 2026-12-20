@@ -2937,6 +2937,15 @@ const enUS: Record<string, string> = {
   "settings.subagentMaxParallelDescription":
     "Maximum number of subagents running at the same time in one session. Changes take effect from the next message; running subagents are not interrupted.",
   "settings.subagentMaxParallelUnlimited": "Unlimited",
+  "settings.toolCallSummaryMode": "Tool call summary",
+  "settings.toolCallSummaryModeDescription":
+    "What tool call summaries show in conversations. Description is the model's one-line explanation; command is the actual command.",
+  "settings.toolCallSummaryMode.description": "Prefer description",
+  "settings.toolCallSummaryMode.command": "Show command",
+  "settings.toolCallSummaryMode.both": "Description + command",
+  "settings.showApproxTokenCount": "Show approximate token count",
+  "settings.showApproxTokenCountDescription":
+    "Show an approximate token count after reasoning and read results (local rough estimate, not a server count).",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The Agent replies in this language. Leave blank to follow the conversation language.",
@@ -6048,6 +6057,7 @@ const enUS: Record<string, string> = {
   "chat.preparing": "Preparing...",
   "chat.remoteGenerating": "Another device is sending a message...",
   "chat.reasoning.thinking": "Thinking",
+  "chat.reasoning.thinkingWithDuration": "Thinking for {seconds}s",
   "chat.reasoning.thought": "Thought",
   "chat.reasoning.durationFewSeconds": "a few seconds",
   "chat.reasoning.durationSeconds": "{seconds} seconds",
