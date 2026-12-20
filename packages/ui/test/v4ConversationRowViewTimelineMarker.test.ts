@@ -113,13 +113,32 @@ describe("ConversationRowView timeline marker contract", () => {
         type: "compact",
         status: "success",
         origin: "manual",
+        outputTokens: 456,
         tokensPerSecond: 28.4,
       },
     });
     expect(completed).toContain("上下文已压缩");
+    expect(completed).toContain("≈ 456 tok");
     expect(completed).toContain("28.4 tok/s");
     expect(completed).toContain("lucide-zap");
-    expect(completed).not.toContain("≈");
+    // 先显示 ≈ tok，再显示平均 tok/s。
+    expect(completed.indexOf("≈ 456 tok")).toBeLessThan(completed.indexOf("28.4 tok/s"));
+
+    const speedOnly = renderMarker({
+      rowId: 22,
+      turnId: "turn-compact-done-legacy",
+      createdAt: 1_700_000_010_000,
+      createdAtSeq: 11,
+      kind: "timelineMarker",
+      marker: {
+        type: "compact",
+        status: "success",
+        origin: "manual",
+        tokensPerSecond: 28.4,
+      },
+    });
+    expect(speedOnly).toContain("28.4 tok/s");
+    expect(speedOnly).not.toContain("≈");
   });
 
   it("不同供应商的同名模型使用供应商名称展示完整切换身份", () => {

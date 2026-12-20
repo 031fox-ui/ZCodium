@@ -19,7 +19,6 @@ import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
-  CircleAlertIcon,
   CircleCheckBigIcon,
   CircleIcon,
   EllipsisIcon,
@@ -1661,7 +1660,7 @@ function EndedSubagentDirectoryRow({
 
 function StatusSummaryMetric({ children, icon }: { children: ReactNode; icon: ReactNode }) {
   return (
-    <div className="flex h-8 w-max max-w-full min-w-0 items-center gap-1.5 text-ui-base text-[var(--color-foreground)]">
+    <div className="flex h-8 w-max max-w-full min-w-0 items-center gap-1.5 pl-2 pr-3 text-ui-base text-[var(--color-foreground)]">
       <span className="relative size-4 shrink-0">
         <span className="absolute inset-0 transition-opacity group-hover:opacity-0 group-focus-visible:opacity-0">
           {icon}
@@ -1731,16 +1730,14 @@ function getCompletedPlanItem(plan: ConversationStatusPanelModel["plan"]) {
 }
 
 function StatusSummaryRow({
-  endedActivityCount,
-  failedActivityCount,
+  endedWorkflowRunCount,
   gitWorktreeChangeSummary,
   model,
   onOpenWorkflowSection,
   onVariantChange,
 }: {
-  /** 已结束活动总数（子代理 + 工作流 + 终端）；目录回调缺失时由宿主给 0。 */
-  endedActivityCount: number;
-  failedActivityCount: number;
+  /** 已结束 run 的目录计数；宿主给 0 表示目录入口不可渲染（缺会话或缺回调）。 */
+  endedWorkflowRunCount: number;
   gitWorktreeChangeSummary?: { added: number; removed: number } | null;
   model: ConversationStatusPanelModel;
   /** 胶囊显示着工作流时，点击展开要同时打开的「工作流」分区。 */
@@ -1835,40 +1832,28 @@ function StatusSummaryRow({
       icon={<RunningSummaryIcon className="size-4 text-[var(--color-foreground)]" />}
     >
       {/* 产品规则：终端 / 智能体的实时计数只能在没有 Goal/Todo/Git 等主状态时兜底，
-          避免胶囊把主状态和输入框已展示的实时计数重复拼接。官方 4.2 口径把状态词放在
-          左侧、计数放右侧，与底部的活动胶囊一致。 */}
+          避免胶囊把主状态和输入框已展示的实时计数重复拼接。 */}
       <span className="shrink-0">
-        {intl.formatMessage({ id: "chat.capsule.activity.running" })}
+        {hasRunningSubagent
+          ? formatRunningSubagentCount(intl.formatMessage, runningCount)
+          : formatRunningCount(intl.formatMessage, runningCount)}
       </span>
-      <span className="shrink-0 text-[var(--color-foreground-subtle)]">{runningCount}</span>
-      {failedActivityCount > 0 ? (
-        <span className="flex shrink-0 items-center gap-0.5 text-ui-sm text-[var(--color-foreground-subtle)]">
-          <span aria-hidden>·</span>
-          <CircleAlertIcon className="size-3 text-[var(--color-destructive)]" aria-hidden />
-          {failedActivityCount}
-        </span>
-      ) : null}
     </StatusSummaryMetric>
-  ) : endedActivityCount > 0 ? (
+  ) : endedWorkflowRunCount > 0 ? (
     // 胶囊的兜底链止步于「活动计数」，而面板级的卸载闸门（!hasContent &&
     // !canRenderEndedWorkflows）为了保住 run 目录入口，会在**只剩已结束 run**时仍保留
     // 整个壳——工作区无 Git 变更时 workflow 一结束，胶囊各分支全 null，只剩一条 2px
     // 空壳线（与 goal notSatisfied 那次是同一个失效形状）。这里补上最低优先级的终态
-    // 分支：官方 4.2 的「已结束 + 计数 + 失败数」口径。
+    // 分支：图标沿用 Workflow 域，文案与 Workflows 分区页脚同 key，点开即展开面板。
     <StatusSummaryMetric
-      icon={<ActivityIcon className="size-4 text-[var(--color-foreground-subtle)]" />}
+      icon={<Workflow className="size-4 text-[var(--color-foreground-subtle)]" />}
     >
-      <span className="shrink-0">
-        {intl.formatMessage({ id: "chat.capsule.activity.finished" })}
+      <span className="min-w-0 truncate">
+        {intl.formatMessage({ id: "chat.statusPanel.endedWorkflows" })}
       </span>
-      <span className="shrink-0 text-[var(--color-foreground-subtle)]">{endedActivityCount}</span>
-      {failedActivityCount > 0 ? (
-        <span className="flex shrink-0 items-center gap-0.5 text-ui-sm text-[var(--color-foreground-subtle)]">
-          <span aria-hidden>·</span>
-          <CircleAlertIcon className="size-3 text-[var(--color-destructive)]" aria-hidden />
-          {failedActivityCount}
-        </span>
-      ) : null}
+      <span className="shrink-0 text-[var(--color-foreground-subtle)]">
+        {endedWorkflowRunCount}
+      </span>
     </StatusSummaryMetric>
   ) : null;
 
@@ -1881,7 +1866,7 @@ function StatusSummaryRow({
       <button
         type="button"
         aria-label={expandLabel}
-        className="group inline-flex h-8 w-max max-w-full cursor-pointer items-center rounded-full border-[0.5px] border-[var(--color-input-border)] bg-[var(--color-input)] pl-2 pr-3 text-left text-[var(--color-foreground)] shadow-sm backdrop-blur-md transition-colors hover:bg-[var(--color-menu-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-input-border-focused)]"
+        className="group inline-flex w-max max-w-full cursor-pointer flex-col items-stretch text-left text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-menu-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-input-border-focused)]"
         onClick={() => {
           // 展开后看到的不能比胶囊还少：胶囊显示着工作流，就连同「工作流」分区一起打开——
           // 哪怕读者先前手动折过它（点胶囊就是「给我看这个」）。
@@ -1915,6 +1900,7 @@ function ConversationStatusPanelImpl({
   parentSessionId,
   isWebRemoteControl = false,
   isMobileViewport = false,
+  layoutMode = "none",
   summaryPanelVariantOverride,
   onVariantChange,
   terminalSectionOpen,
@@ -2015,20 +2001,6 @@ function ConversationStatusPanelImpl({
     onVariantChange?.("mini");
   }, [onVariantChange]);
 
-  // 已结束活动计数走官方 4.2 口径：子代理、工作流、终端三类汇总；失败数只认本轮可见的
-  // 失败工作/被错误终止的 run，不把历史失败混进来。
-  const endedBashCount = backgroundWorks.filter(
-    (work) => work.kind === "bash" && work.status !== "running",
-  ).length;
-  const failedActivityCount =
-    backgroundWorks.filter(
-      (work) => (work.kind === "bash" || work.kind === "subagent") && work.status === "failed",
-    ).length + workflowRuns.filter((run) => run.status === "errored").length;
-  const endedActivityCount =
-    (canRenderEndedAgents ? endedSubagentCount : 0) +
-    (canRenderEndedWorkflows ? endedWorkflowRunCount : 0) +
-    endedBashCount;
-
   // `model.hasContent` 只认**活的**内容（模型手上的投影都是活状态），所以「只剩历史」的
   // 会话会连整个胶囊一起消失——而那正是重启后打开一条旧对话的样子，run 目录的入口于是又没了。
   // 已结束的 run 因此单独开这道门。（Agents 的已结束行有同一个洞：`endedSubagentCount` 也
@@ -2040,9 +2012,14 @@ function ConversationStatusPanelImpl({
   return (
     <div
       className={cn(
-        // 官方 4.2 把状态胶囊从右上角移到输入框上方：与回到底部按钮、输入框同一列，
-        // 展开的详情卡向上浮出，不挤占消息区高度。
-        "pointer-events-none relative flex w-full min-w-0 justify-center px-3 pb-4",
+        "pointer-events-none absolute top-0 z-20 pt-4",
+        // 旧 ChatView 的 inline 面板直接钉在右侧，正文列通过独立 translate 让位。
+        // v4 若继续用 inset-x-0 + justify-end，会让面板容器宽铺满并改变宽屏下的横向对齐。
+        layoutMode === "inline"
+          ? "right-4"
+          : layoutMode === "auto"
+            ? "inset-x-0 flex justify-end px-4 @min-[1280px]/conversation:left-auto @min-[1280px]/conversation:right-4 @min-[1280px]/conversation:px-0"
+            : "inset-x-0 flex justify-end px-4",
         className,
       )}
     >
@@ -2064,176 +2041,178 @@ function ConversationStatusPanelImpl({
         data-running-agent-count={model.runningSubagentWorks.length}
         data-running-workflow-count={model.runningWorkflowRuns.length}
         data-ended-workflow-count={endedWorkflowRunCount}
-        className="pointer-events-auto relative flex w-max max-w-full flex-col items-end text-[var(--color-foreground)]"
+        className={cn(
+          "pointer-events-auto relative overflow-hidden rounded-2xl border border-[var(--color-popover-border)] bg-[var(--color-popover)] text-[var(--color-foreground)] shadow-md transition-[border-radius,padding,background-color,box-shadow] duration-300 ease-in-out",
+          // 胶囊宽度只由 CSS 决定：w-max 跟随摘要内容，上限以 conversation 容器（100cqw）为基准。
+          // Bug 原因：过去由 ResizeObserver 量出摘要宽度写进 CSS 变量（为了给宽度做插值动画，
+          // 而 shell 早已不过渡宽度），测量值会比内容晚一次渲染、上限又按窗口宽度（100vw）算——
+          // 两者都能让文字落到胶囊外面。
+          variant === "mini"
+            ? "inline-flex max-h-8.5 w-max max-w-[min(20rem,calc(100cqw-2rem))] flex-col"
+            : variant === "panel"
+              ? "flex max-h-[min(64dvh,32rem)] w-80 max-w-[calc(100cqw-2rem)] flex-col"
+              : "inline-flex max-h-8.5 w-max max-w-[min(20rem,calc(100cqw-2rem))] flex-col @min-[1280px]/conversation:max-h-[min(64dvh,32rem)] @min-[1280px]/conversation:w-80",
+        )}
       >
         {variant !== "mini" ? (
           <div
             className={cn(
-              // 详情卡向上浮出：宽度与高度上限沿用旧面板，滚动仍由内层内容区承担。
-              "absolute bottom-full start-1/2 z-30 mb-2 flex max-h-[min(64dvh,32rem)] w-80 max-w-[calc(100cqw-2rem)] -translate-x-1/2 flex-col overflow-hidden rounded-2xl border border-[var(--color-popover-border)] bg-[var(--color-popover)] text-[var(--color-foreground)] shadow-md rtl:translate-x-1/2",
+              "absolute right-3 top-3 z-10 items-center gap-1",
               variant === "auto" ? "hidden @min-[1280px]/conversation:flex" : "flex",
             )}
           >
-            <div
-              className={cn(
-                "absolute right-3 top-3 z-10 items-center gap-1",
-                variant === "auto" ? "hidden @min-[1280px]/conversation:flex" : "flex",
-              )}
-            >
-              <DropdownMenu>
-                <ControlHintTooltip title={panelMenuLabel} side="left">
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="size-6"
-                      aria-label={panelMenuLabel}
-                    >
-                      <EllipsisIcon className="size-3.5" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </ControlHintTooltip>
-                <DropdownMenuContent align="end" side="bottom" className="w-44">
-                  <DropdownMenuRadioGroup
-                    value={panelModeValue}
-                    onValueChange={handlePanelModeChange}
+            <DropdownMenu>
+              <ControlHintTooltip title={panelMenuLabel} side="left">
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="size-6"
+                    aria-label={panelMenuLabel}
                   >
-                    <DropdownMenuRadioItem value="auto">
-                      {intl.formatMessage({
-                        id: "chat.summaryPanel.displayModeAuto",
-                      })}
-                    </DropdownMenuRadioItem>
-                  </DropdownMenuRadioGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <ControlHintTooltip
-                title={intl.formatMessage({ id: "chat.summaryPanel.showMini" })}
-                side="left"
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="size-6"
-                  aria-label={intl.formatMessage({
-                    id: "chat.summaryPanel.showMini",
-                  })}
-                  onClick={handleCollapseToMini}
-                >
-                  <Minimize2Icon className="size-3.5" />
-                </Button>
+                    <EllipsisIcon className="size-3.5" />
+                  </Button>
+                </DropdownMenuTrigger>
               </ControlHintTooltip>
-            </div>
-            {/* 单个区块限高后，多区块同时展开仍可能超过 shell；外层必须提供
-              第二层兜底滚动，保证后续区块标题和操作始终可达，不能继续直接裁切。 */}
-            <div
-              className={cn(
-                "min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2",
-                variant === "auto" ? "hidden @min-[1280px]/conversation:flex" : "flex",
-              )}
+              <DropdownMenuContent align="end" side="bottom" className="w-44">
+                <DropdownMenuRadioGroup
+                  value={panelModeValue}
+                  onValueChange={handlePanelModeChange}
+                >
+                  <DropdownMenuRadioItem value="auto">
+                    {intl.formatMessage({
+                      id: "chat.summaryPanel.displayModeAuto",
+                    })}
+                  </DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <ControlHintTooltip
+              title={intl.formatMessage({ id: "chat.summaryPanel.showMini" })}
+              side="left"
             >
-              {canRenderGit ? (
-                <GitStatusSection
-                  model={model}
-                  gitSummary={gitSummary}
-                  gitWorktreeReviewSourceId={gitWorktreeReviewSourceId}
-                  workspacePath={workspacePath}
-                  workspaceIdentity={workspaceIdentity}
-                  activeTaskChangeSummary={activeTaskChangeSummary}
-                  onRefreshGit={onRefreshGit}
-                  onOpenGitReview={onOpenGitReview}
-                  separated={false}
-                  useVerticalFloatingPanels={useVerticalFloatingPanels}
-                />
-              ) : null}
-              {canRenderGoal ? (
-                <GoalStatusSection
-                  model={model}
-                  separated={canRenderGit}
-                  onPauseGoal={onPauseGoal}
-                  onResumeGoal={onResumeGoal}
-                />
-              ) : null}
-              {canRenderSessionPlans ? (
-                <SessionPlansStatusSection
-                  model={model}
-                  parentSessionId={parentSessionId}
-                  onOpenPlanDetail={onOpenPlanDetail}
-                  separated={canRenderGit || canRenderGoal}
-                />
-              ) : null}
-              {canRenderPlan ? (
-                <PlanStatusSection
-                  model={model}
-                  popoverSide={useVerticalFloatingPanels ? "bottom" : "left"}
-                  separated={canRenderGit || canRenderGoal || canRenderSessionPlans}
-                />
-              ) : null}
-              {canRenderTerminals ? (
-                <BackgroundWorkStatusSection
-                  onOpenBackgroundBash={onOpenBackgroundBash}
-                  section="terminal"
-                  title={intl.formatMessage({ id: "chat.statusPanel.terminals" })}
-                  works={model.runningBashWorks}
-                  open={terminalSectionOpen}
-                  onOpenChange={onTerminalSectionOpenChange}
-                  separated={
-                    canRenderGit || canRenderGoal || canRenderSessionPlans || canRenderPlan
-                  }
-                  onCancelBackgroundWork={onCancelBackgroundWork}
-                />
-              ) : null}
-              {canRenderWorkflows ? (
-                <WorkflowStatusSection
-                  title={intl.formatMessage({ id: "chat.statusPanel.workflows" })}
-                  runs={model.runningWorkflowRuns}
-                  endedRunCount={canRenderEndedWorkflows ? endedWorkflowRunCount : 0}
-                  open={workflowSectionOpen}
-                  onOpenChange={onWorkflowSectionOpenChange}
-                  separated={
-                    canRenderGit ||
-                    canRenderGoal ||
-                    canRenderSessionPlans ||
-                    canRenderPlan ||
-                    canRenderTerminals
-                  }
-                  parentSessionId={parentSessionId}
-                  onCancelBackgroundWork={onCancelBackgroundWork}
-                  onOpenWorkflowRun={onOpenWorkflowRun}
-                  onOpenDirectory={onOpenWorkflowRunDirectory}
-                />
-              ) : null}
-              {canRenderAgents ? (
-                <SubagentStatusSection
-                  title={intl.formatMessage({ id: "chat.statusPanel.agents" })}
-                  subagents={model.runningSubagentWorks}
-                  endedSubagentCount={canRenderEndedAgents ? endedSubagentCount : 0}
-                  onCancelBackgroundWork={onCancelBackgroundWork}
-                  open={agentSectionOpen}
-                  onOpenChange={onAgentSectionOpenChange}
-                  separated={
-                    canRenderGit ||
-                    canRenderGoal ||
-                    canRenderSessionPlans ||
-                    canRenderPlan ||
-                    canRenderTerminals ||
-                    canRenderWorkflows
-                  }
-                  parentSessionId={parentSessionId}
-                  rootSessionId={rootSessionId}
-                  onOpenSubagentSession={onOpenSubagentSession}
-                  onOpenSubagentDirectory={onOpenSubagentDirectory}
-                />
-              ) : null}
-            </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-6"
+                aria-label={intl.formatMessage({
+                  id: "chat.summaryPanel.showMini",
+                })}
+                onClick={handleCollapseToMini}
+              >
+                <Minimize2Icon className="size-3.5" />
+              </Button>
+            </ControlHintTooltip>
+          </div>
+        ) : null}
+        {variant !== "mini" ? (
+          // 单个区块限高后，多区块同时展开仍可能超过 shell；外层必须提供
+          // 第二层兜底滚动，保证后续区块标题和操作始终可达，不能继续直接裁切。
+          <div
+            className={cn(
+              "min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto p-2",
+              variant === "auto" ? "hidden @min-[1280px]/conversation:flex" : "flex",
+            )}
+          >
+            {canRenderGit ? (
+              <GitStatusSection
+                model={model}
+                gitSummary={gitSummary}
+                gitWorktreeReviewSourceId={gitWorktreeReviewSourceId}
+                workspacePath={workspacePath}
+                workspaceIdentity={workspaceIdentity}
+                activeTaskChangeSummary={activeTaskChangeSummary}
+                onRefreshGit={onRefreshGit}
+                onOpenGitReview={onOpenGitReview}
+                separated={false}
+                useVerticalFloatingPanels={useVerticalFloatingPanels}
+              />
+            ) : null}
+            {canRenderGoal ? (
+              <GoalStatusSection
+                model={model}
+                separated={canRenderGit}
+                onPauseGoal={onPauseGoal}
+                onResumeGoal={onResumeGoal}
+              />
+            ) : null}
+            {canRenderSessionPlans ? (
+              <SessionPlansStatusSection
+                model={model}
+                parentSessionId={parentSessionId}
+                onOpenPlanDetail={onOpenPlanDetail}
+                separated={canRenderGit || canRenderGoal}
+              />
+            ) : null}
+            {canRenderPlan ? (
+              <PlanStatusSection
+                model={model}
+                popoverSide={useVerticalFloatingPanels ? "bottom" : "left"}
+                separated={canRenderGit || canRenderGoal || canRenderSessionPlans}
+              />
+            ) : null}
+            {canRenderTerminals ? (
+              <BackgroundWorkStatusSection
+                onOpenBackgroundBash={onOpenBackgroundBash}
+                section="terminal"
+                title={intl.formatMessage({ id: "chat.statusPanel.terminals" })}
+                works={model.runningBashWorks}
+                open={terminalSectionOpen}
+                onOpenChange={onTerminalSectionOpenChange}
+                separated={canRenderGit || canRenderGoal || canRenderSessionPlans || canRenderPlan}
+                onCancelBackgroundWork={onCancelBackgroundWork}
+              />
+            ) : null}
+            {canRenderWorkflows ? (
+              <WorkflowStatusSection
+                title={intl.formatMessage({ id: "chat.statusPanel.workflows" })}
+                runs={model.runningWorkflowRuns}
+                endedRunCount={canRenderEndedWorkflows ? endedWorkflowRunCount : 0}
+                open={workflowSectionOpen}
+                onOpenChange={onWorkflowSectionOpenChange}
+                separated={
+                  canRenderGit ||
+                  canRenderGoal ||
+                  canRenderSessionPlans ||
+                  canRenderPlan ||
+                  canRenderTerminals
+                }
+                parentSessionId={parentSessionId}
+                onCancelBackgroundWork={onCancelBackgroundWork}
+                onOpenWorkflowRun={onOpenWorkflowRun}
+                onOpenDirectory={onOpenWorkflowRunDirectory}
+              />
+            ) : null}
+            {canRenderAgents ? (
+              <SubagentStatusSection
+                title={intl.formatMessage({ id: "chat.statusPanel.agents" })}
+                subagents={model.runningSubagentWorks}
+                endedSubagentCount={canRenderEndedAgents ? endedSubagentCount : 0}
+                onCancelBackgroundWork={onCancelBackgroundWork}
+                open={agentSectionOpen}
+                onOpenChange={onAgentSectionOpenChange}
+                separated={
+                  canRenderGit ||
+                  canRenderGoal ||
+                  canRenderSessionPlans ||
+                  canRenderPlan ||
+                  canRenderTerminals ||
+                  canRenderWorkflows
+                }
+                parentSessionId={parentSessionId}
+                rootSessionId={rootSessionId}
+                onOpenSubagentSession={onOpenSubagentSession}
+                onOpenSubagentDirectory={onOpenSubagentDirectory}
+              />
+            ) : null}
           </div>
         ) : null}
         <div
           aria-hidden={variant === "panel"}
           className={cn(
-            // 胶囊宽度只由 CSS 决定，上限以 conversation 容器（100cqw）为基准。
-            "w-max max-w-[min(20rem,calc(100cqw-2rem))] transition-opacity duration-150",
+            "w-max max-w-full transition-opacity duration-150",
             variant === "mini"
               ? "pointer-events-auto relative visible opacity-100"
               : variant === "panel"
@@ -2243,10 +2222,9 @@ function ConversationStatusPanelImpl({
         >
           <StatusSummaryRow
             model={model}
-            // 与页脚同一道门（canRenderEndedWorkflows / canRenderEndedAgents）：缺会话或缺回调时
-            // 目录打不开，胶囊也就不该报一个点了没反应的数。
-            endedActivityCount={endedActivityCount}
-            failedActivityCount={failedActivityCount}
+            // 与页脚同一道门（canRenderEndedWorkflows）：缺会话或缺回调时目录打不开，
+            // 胶囊也就不该报一个点了没反应的数。
+            endedWorkflowRunCount={canRenderEndedWorkflows ? endedWorkflowRunCount : 0}
             gitWorktreeChangeSummary={gitWorktreeChangeSummary}
             onOpenWorkflowSection={handleOpenWorkflowSection}
             onVariantChange={onVariantChange}

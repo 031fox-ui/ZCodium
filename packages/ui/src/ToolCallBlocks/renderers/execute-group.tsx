@@ -4,7 +4,11 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolCallBlock } from "@/ToolCallBlocks.js";
 import { ToolLayout } from "@/ToolCallBlocks/ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "@/ToolCallBlocks/shared.js";
-import { getExecuteSummaryText } from "@/ToolCallBlocks/renderers/execute.js";
+import {
+  ExecuteSummaryContent,
+  getExecuteSummaryParts,
+  getExecuteSummaryText,
+} from "@/ToolCallBlocks/renderers/execute.js";
 
 const EXECUTE_GROUP_ICON = (
   <SquareTerminalIcon className="size-4 shrink-0 text-foreground-subtle" />
@@ -55,6 +59,10 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
     !isOfficeMode && latestChild
       ? getExecuteSummaryText(latestChild.toolCall.input, context.toolCallSummaryMode)
       : undefined;
+  const latestSummary =
+    !isOfficeMode && latestChild
+      ? getExecuteSummaryParts(latestChild.toolCall.input, context.toolCallSummaryMode)
+      : undefined;
   const runningActionLabel = latestCommand
     ? intl.formatMessage({ id: "chat.toolCall.execute.running" })
     : undefined;
@@ -67,12 +75,14 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
   );
   const runningSecondaryText = useMemo(
     () =>
-      latestCommand ? (
+      latestSummary ? (
         // Tailwind v4 preflight 会给 code 默认 mono 字体，
         // 不显式指定时运行态命令会和 execute/explore 收起态的 sans 约定不一致。
-        <code className="min-w-0 truncate font-sans">{latestCommand}</code>
+        <code className="min-w-0 truncate font-sans">
+          <ExecuteSummaryContent parts={latestSummary} failed={false} />
+        </code>
       ) : undefined,
-    [latestCommand],
+    [latestSummary],
   );
   const completedSummary = formatCompletedSummary(
     intl,

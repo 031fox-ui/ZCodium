@@ -789,7 +789,10 @@ function ConversationWorkSegmentFlow({
     setHistoryOpen(segment.assistantHistoryDefaultOpen);
   }, [segment.assistantHistoryDefaultOpen, segment.key]);
 
-  const shouldShowHistoryStatus = segment.workStatus !== undefined;
+  // 运行中的「工作中 x分x秒」只在底部 ChatLoading 显示；顶部历史状态条留给完成/中断/失败态，
+  // 避免活跃轮次同时出现两个计时。
+  const shouldShowHistoryStatus =
+    segment.workStatus !== undefined && segment.workStatus.state !== "running";
   const firstAssistantFlowItemIndex = segment.flowItems.findIndex(
     (item) => item.kind !== "userInput",
   );
@@ -1210,9 +1213,7 @@ function ConversationBackgroundResultWork({
   useEffect(() => {
     setBackgroundHistoryOpen(unit.assistantHistoryDefaultOpen);
   }, [unit.assistantHistoryDefaultOpen, unit.key]);
-  const backgroundHistoryExpanded = unit.assistantHistoryDefaultOpen
-    ? true
-    : backgroundHistoryOpen;
+  const backgroundHistoryExpanded = unit.assistantHistoryDefaultOpen ? true : backgroundHistoryOpen;
   const backgroundHistorySegment: ConversationTurnWorkSegment = {
     key: unit.key,
     flowItems: [],

@@ -74,7 +74,9 @@ describe("ExecuteGroupToolCallBlock", () => {
     expect(html).not.toContain("2 个命令");
     expect(html).toContain(">·</span>");
     expect(enHtml).toContain('<span class="shrink-0 text-foreground-subtle">Running</span>');
-    expect(enHtml).toContain('<code class="min-w-0 truncate font-sans">pnpm test</code>');
+    expect(enHtml).toContain(
+      '<code class="min-w-0 truncate font-sans"><span class="text-foreground-subtlest">pnpm test</span></code>',
+    );
     expect(html).toContain("relative inline-flex min-w-0 items-center gap-2 overflow-hidden");
   });
 

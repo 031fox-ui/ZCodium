@@ -20,7 +20,7 @@ function renderChatLoading(props: { initialElapsedMs?: number } = {}) {
 }
 
 describe("ChatLoading", () => {
-  it("底部显示「工作中 + 计时」，不再只有旋转图标", () => {
+  it("底部显示「工作中 + 计时」，图标沿用旧版旋转加载", () => {
     const html = renderChatLoading();
 
     expect(html).toContain("工作中");
@@ -29,7 +29,7 @@ describe("ChatLoading", () => {
     expect(html).toContain('data-zcode-chat-loading-animate="true"');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-label="加载中..."');
-    expect(html).not.toContain("animate-spin");
+    expect(html).toContain("animate-spin");
   });
 
   it("从投影工时续算计时，不把已工作的时间清零", () => {

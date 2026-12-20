@@ -20,7 +20,8 @@
 - 请求成功时用 provider usage 的真实 `outputTokens` 与解码时长计算平均 tok/s：解码时长 = 首个流式 delta → 请求结束；非流式回退拿不到首 chunk 时退回请求总时长（含 prefill）。
 - 结果写入完成 payload：`outputTokens`、`generationDurationMs`、`tokensPerSecond`（均为可选字段）。
 - 完成态同时持久化到 `context_compaction` timeline part 与 legacy compaction part，冷恢复后仍能显示吞吐。
-- UI 成功态在「上下文已压缩」后显示 `⚡ N tok/s`，复用 assistant 回复的速度指示器样式（实心闪电 + `text-foreground-subtlest`，`[--lucide-filter:none]` 避免二次变淡）；失败、中断、跳过不显示。
+- UI 成功态在「上下文已压缩」后先显示本次压缩的输出 `≈ N tok`，再显示 `⚡ N tok/s`（中间留一个间距），复用 assistant 回复的速度指示器样式（实心闪电 + `text-foreground-subtlest`，`[--lucide-filter:none]` 避免二次变淡）；失败、中断、跳过不显示。
+- `≈ N tok` 读取 marker 的 `outputTokens`；仅有速度字段的旧快照只显示 `⚡ N tok/s`，不伪造 token 数。
 - 终态事件必须排在所有进度事件之后（等待进度链清空），否则迟到的 running 事件会覆盖已完成的 marker。
 - 所有新字段可选：旧 CLI / 旧快照缺省时 UI 不渲染后缀。
 
@@ -31,13 +32,13 @@
 
 ## 验收场景
 
-- 压缩运行中：marker 显示「正在压缩上下文 ≈ N tok」，约每 500ms 递增；完成后显示「上下文已压缩 ⚡ N tok/s」。
+- 压缩运行中：marker 显示「正在压缩上下文 ≈ N tok」，约每 500ms 递增；完成后显示「上下文已压缩 ≈ N tok ⚡ N tok/s」。
 - 旧会话（无进度/吞吐字段）：marker 正常显示，无后缀、不报错。
 - MCP 成功结果：摘要尾部出现 `≈ N tok`；`showApproxTokenCount` 关闭后消失。
 
 ## 测试与验证
 
-- `packages/ui/test/v4ConversationRowViewTimelineMarker.test.ts`：运行中 ≈ tok、完成 ⚡ tok/s、无进度不渲染。
+- `packages/ui/test/v4ConversationRowViewTimelineMarker.test.ts`：运行中 ≈ tok、完成 ≈ tok + ⚡ tok/s 顺序、旧快照仅 tok/s、无进度不渲染。
 - `packages/ui/test/toolCallBlocks.test.ts`：MCP 摘要 ≈ tok 与设置关闭。
 - `apps/zcode-cli/packages/core/tests/runtime-compact.test.ts`：压缩事件序列不因进度事件改变（进度不落盘）。
 - `apps/zcode-cli/packages/bootstrap/tests`：product-projection / transcript-hydration / event-normalizer / cold-event-merge 回归。
