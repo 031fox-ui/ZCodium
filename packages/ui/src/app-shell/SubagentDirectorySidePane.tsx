@@ -1,16 +1,21 @@
 import { memo, useEffect, useMemo, useState } from "react";
-import type { ZCodeSessionEndedSubagent } from "@zcode/shared";
+import {
+  ZCODE_AGENT_PROVIDER,
+  type AgentColor,
+  type ZCodeSessionEndedSubagent,
+} from "@zcode/shared";
 import type { RunningSubagentSummary } from "@zcode/shared/zcode-protocol-v4";
 import { WorkflowAgentFace } from "@/components/workflow-timeline/WorkflowAgentFace.js";
 import { Button } from "@/components/ui/button.js";
 import { useSessionSubagents } from "@/hooks/useSessionSubagents.js";
+import { useSubagents } from "@/hooks/useSubagents.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import type {
   OpenScopedSubagentSideTabRequest,
   SubagentDirectorySidePaneTab,
 } from "@/lib/workspaceSidePane.js";
 import { formatTaskRelativeTime } from "@/lib/taskListItemPresentation.js";
-import { resolveSubagentWorkflowColor } from "@/lib/subagentColors.js";
+import { findConfiguredSubagentColor, resolveSubagentWorkflowColor } from "@/lib/subagentColors.js";
 import type { PaneWorkspaceScope } from "@/v4/paneLayoutStore.js";
 import type { SessionLease } from "@/v4/sessionDataLayer.js";
 import { V4PaneConversationProvider, useV4Conversation } from "@/v4/V4ConversationContext.js";
@@ -36,7 +41,13 @@ export function buildSubagentDirectoryOpenRequest(
   };
 }
 
-function DirectoryFace({ item }: { item: DirectoryItem }) {
+function DirectoryFace({
+  configuredColor,
+  item,
+}: {
+  configuredColor?: AgentColor;
+  item: DirectoryItem;
+}) {
   // 头像状态与目录行的状态词同源：成功给完成徽标，失败给沮丧脸，
   // 取消/丢失保持中性等待，运行、等待、阻塞分别对应运行与等待表情。
   const faceStatus =
@@ -54,16 +65,18 @@ function DirectoryFace({ item }: { item: DirectoryItem }) {
       status={faceStatus}
       idle={item.status === "cancelled" || item.status === "lost"}
       showCompletionMark={item.status === "success"}
-      color={resolveSubagentWorkflowColor(item.subagentType)}
+      color={resolveSubagentWorkflowColor(item.subagentType, configuredColor)}
       className="size-5"
     />
   );
 }
 
 const DirectoryRow = memo(function DirectoryRow({
+  configuredColor,
   item,
   onOpen,
 }: {
+  configuredColor?: AgentColor;
   item: DirectoryItem;
   onOpen: (item: DirectoryItem) => void;
 }) {
@@ -77,7 +90,7 @@ const DirectoryRow = memo(function DirectoryRow({
     >
       {/* 按首行行高居中，避免固定顶部偏移导致头像随字号变化错位。 */}
       <span className="flex h-[1lh] w-5 shrink-0 items-center justify-center">
-        <DirectoryFace item={item} />
+        <DirectoryFace configuredColor={configuredColor} item={item} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-2">
@@ -132,6 +145,11 @@ const SubagentDirectoryContents = memo(function SubagentDirectoryContents({
 }) {
   const { intl } = useZCodeIntl();
   const { layer } = useV4Conversation();
+  const { agents: configuredAgents } = useSubagents(
+    tab.workspacePath,
+    ZCODE_AGENT_PROVIDER,
+    tab.workspaceIdentity,
+  );
   const [lease, setLease] = useState<SessionLease | null>(null);
   const projection = useConversationProjection(lease);
   const subagents = projection.snapshot?.subagents;
@@ -168,7 +186,12 @@ const SubagentDirectoryContents = memo(function SubagentDirectoryContents({
           </h3>
           {running.length > 0 ? (
             running.map((item) => (
-              <DirectoryRow key={item.childSessionId} item={item} onOpen={handleOpen} />
+              <DirectoryRow
+                key={item.childSessionId}
+                configuredColor={findConfiguredSubagentColor(configuredAgents, item.subagentType)}
+                item={item}
+                onOpen={handleOpen}
+              />
             ))
           ) : (
             <p className="px-3 py-3 text-ui-base text-foreground-subtlest">
@@ -182,7 +205,12 @@ const SubagentDirectoryContents = memo(function SubagentDirectoryContents({
             {intl.formatMessage({ id: "subagentDirectory.ended" })} · {endedTotal}
           </h3>
           {directory.ended.items.map((item) => (
-            <DirectoryRow key={item.childSessionId} item={item} onOpen={handleOpen} />
+            <DirectoryRow
+              key={item.childSessionId}
+              configuredColor={findConfiguredSubagentColor(configuredAgents, item.subagentType)}
+              item={item}
+              onOpen={handleOpen}
+            />
           ))}
           {directory.ended.nextCursor ? (
             <div className="px-3 pt-2">

@@ -388,7 +388,7 @@ export const ReasoningTrigger = memo(
         <span className="inline-flex items-center gap-2">
           {/* 完成态“思考”单独使用 semibold，比同列工具类型标签更粗。
               统一为 medium，保持对话时间线的视觉层级一致。 */}
-          <span className="font-medium text-foreground-subtlest">
+          <span className="font-medium text-foreground-subtle">
             {intl.formatMessage({ id: "chat.reasoning.thought" })}
           </span>
           <span className="font-normal text-foreground-subtlest">·</span>
@@ -399,7 +399,7 @@ export const ReasoningTrigger = memo(
         </span>
       ) : (
         <span className="inline-flex items-center gap-2">
-          <span className="font-medium text-foreground-subtlest">
+          <span className="font-medium text-foreground-subtle">
             {intl.formatMessage({ id: "chat.reasoning.thought" })}
           </span>
           <span className="font-normal text-foreground-subtlest">·</span>
@@ -439,7 +439,7 @@ export const ReasoningTrigger = memo(
             {streamingSummary ? (
               <span
                 ref={streamingSummaryRef}
-                className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-foreground-subtle"
+                className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-foreground-subtlest"
                 data-reasoning-streaming-mask={isStreamingSummaryOverflowing ? "both" : "none"}
                 data-reasoning-streaming-line="true"
                 data-reasoning-streaming-roll="true"

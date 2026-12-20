@@ -49,6 +49,15 @@ vi.mock("@/GitBranchSwitcher.js", () => ({
   },
 }));
 
+vi.mock("@/hooks/useSubagents.js", () => ({
+  useSubagents: () => ({
+    agents: [
+      { id: "built-in:built-in:general-purpose", name: "general-purpose", color: "blue" },
+      { id: "built-in:built-in:Explore", name: "Explore", color: "cyan" },
+    ],
+  }),
+}));
+
 vi.mock("@/components/ui/dropdown-menu.js", () => ({
   DropdownMenu: ({ children }: { children: ReactNode }) =>
     createElement("div", { "data-testid": "mock-dropdown" }, children),
@@ -1521,8 +1530,26 @@ describe("ConversationStatusPanel", () => {
     expect(agentSection).toContain("chat.statusPanel.runningAgentsValuePlural 2");
     expect(agentSection).not.toContain("chat.summaryPanel.runningBackgroundTasksMiniValuePlural 2");
     expect(agentSection).toContain("data-subagent-avatar");
+    expect(agentSection).toContain("--wf-face-body:#54B9A6");
     expect(zhCN["chat.statusPanel.runningAgentsValuePlural"]).toBe("{count} 运行");
     expect(enUS["chat.statusPanel.runningAgentsValuePlural"]).toBe("{count} running");
+  });
+
+  it("uses configured agent colors in Agent rows instead of name hashes", async () => {
+    const html = await renderStatusPanel({
+      gitSummary: null,
+      gitWorktreeChangeSummary: null,
+      summaryPanelVariantOverride: "panel",
+      runningSubagents: [
+        runningSubagent({ childSessionId: "agent-general", subagentType: "general-purpose" }),
+      ],
+      agentSectionOpen: true,
+    });
+    const agentSection = html.slice(html.indexOf('data-status-section="agent"'));
+
+    // general-purpose 的配置色是蓝色；名字散列会得到红色，不能回退到散列。
+    expect(agentSection).toContain("--wf-face-body:#3C82F6");
+    expect(agentSection).not.toContain("--wf-face-body:#EA4045");
   });
 
   it("renders active elapsed, pause control, and every iteration action/status", async () => {

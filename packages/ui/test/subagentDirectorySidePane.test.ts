@@ -8,6 +8,15 @@ vi.mock("@/components/ui/button.js", () => ({
     createElement("button", props, children),
 }));
 
+vi.mock("@/hooks/useSubagents.js", () => ({
+  useSubagents: () => ({
+    agents: [
+      { id: "built-in:built-in:general-purpose", name: "general-purpose", color: "blue" },
+      { id: "built-in:built-in:Explore", name: "Explore", color: "cyan" },
+    ],
+  }),
+}));
+
 vi.mock("@/hooks/useSessionSubagents.js", () => ({
   useSessionSubagents: () => ({
     error: null,
@@ -97,6 +106,22 @@ describe("SubagentDirectorySidePane", () => {
     expect(html).toContain("Provider request failed");
     expect(html).toContain("subagentDirectory.status.failed");
     expect(html).toContain("subagentDirectory.showMore");
+  });
+
+  it("uses configured agent colors instead of name hashes", async () => {
+    const { SubagentDirectorySidePane } = await import("@/app-shell/SubagentDirectorySidePane.js");
+    const html = renderToStaticMarkup(
+      createElement(SubagentDirectorySidePane, {
+        tab,
+        onOpenSubagentSession: vi.fn(),
+      }),
+    );
+
+    // general-purpose 显式配置为蓝色；Explore 配置为青色。两者若走名字散列会得到红/绿。
+    expect(html).toContain("--wf-face-body:#3C82F6");
+    expect(html).toContain("--wf-face-body:#54B9A6");
+    expect(html).not.toContain("--wf-face-body:#EA4045");
+    expect(html).not.toContain("--wf-face-body:#5BC67A");
   });
 
   it("builds a scoped detail request that preserves remote workspace identity", async () => {
