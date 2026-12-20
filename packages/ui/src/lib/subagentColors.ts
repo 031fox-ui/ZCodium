@@ -27,13 +27,10 @@ export const SUBAGENT_WORKFLOW_COLOR: Record<AgentColor, string> = {
 export const SUBAGENT_COLOR_CLASS: Record<AgentColor, string> = {
   blue: "bg-sky-300 text-sky-900 dark:bg-sky-400/32 dark:text-sky-50",
   cyan: "bg-cyan-300 text-cyan-900 dark:bg-cyan-400/32 dark:text-cyan-50",
-  green:
-    "bg-emerald-300 text-emerald-900 dark:bg-emerald-400/32 dark:text-emerald-50",
-  orange:
-    "bg-orange-300 text-orange-900 dark:bg-orange-400/32 dark:text-orange-50",
+  green: "bg-emerald-300 text-emerald-900 dark:bg-emerald-400/32 dark:text-emerald-50",
+  orange: "bg-orange-300 text-orange-900 dark:bg-orange-400/32 dark:text-orange-50",
   pink: "bg-pink-300 text-pink-900 dark:bg-pink-400/32 dark:text-pink-50",
-  purple:
-    "bg-violet-300 text-violet-900 dark:bg-violet-400/32 dark:text-violet-50",
+  purple: "bg-violet-300 text-violet-900 dark:bg-violet-400/32 dark:text-violet-50",
   red: "bg-rose-300 text-rose-900 dark:bg-rose-400/32 dark:text-rose-50",
   yellow: "bg-amber-300 text-amber-900 dark:bg-amber-300/32 dark:text-amber-50",
 };
@@ -61,13 +58,35 @@ export function resolveSubagentColorFromName(name: string): AgentColor {
   return SUBAGENT_COLORS[hash % SUBAGENT_COLORS.length] ?? "blue";
 }
 
+/** 能提供配置色的 Agent 定义；目录/状态面板只依赖这三个字段，避免耦合完整 AgentSummary。 */
+export interface SubagentColorLookupEntry {
+  id: string;
+  name: string;
+  color?: AgentColor;
+}
+
+/**
+ * 配置色查找：按 subagentType 匹配 Agent 名称或稳定 id。
+ * 目录行与状态面板没有 profileSnapshot，只能靠工作区 Agent 配置取色；匹配不到时才由调用方
+ * 回退名字散列，保证与标签页、会话工具卡的身份色一致（内置 general-purpose 是显式蓝色）。
+ */
+export function findConfiguredSubagentColor(
+  agents: readonly SubagentColorLookupEntry[],
+  subagentType: string | undefined,
+): AgentColor | undefined {
+  const key = subagentType?.trim().toLowerCase();
+  if (!key) {
+    return undefined;
+  }
+  return agents.find(
+    (agent) => agent.name.trim().toLowerCase() === key || agent.id.trim().toLowerCase() === key,
+  )?.color;
+}
+
 /**
  * 头像机身色：显式配置优先，缺席时按代理名散列。
  * 选择器、头像和名称必须共用同一份配置色，不能各自取色。
  */
-export function resolveSubagentWorkflowColor(
-  name: string,
-  configuredColor?: AgentColor,
-): string {
+export function resolveSubagentWorkflowColor(name: string, configuredColor?: AgentColor): string {
   return SUBAGENT_WORKFLOW_COLOR[configuredColor ?? resolveSubagentColorFromName(name)];
 }

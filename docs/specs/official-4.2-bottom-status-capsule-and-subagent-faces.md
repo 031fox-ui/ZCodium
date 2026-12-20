@@ -16,6 +16,7 @@
 - ChatLoading 图标回退旧版旋转加载（`LoaderIcon` + `animate-spin text-foreground-subtle`），「工作中 + 计时」保留。
 - 运行中轮次顶部不再显示「工作中 x分x秒」：顶部历史状态条只在完成 / 中断 / 失败态出现，运行中只保留底部 ChatLoading 的计时，避免同一轮出现两个计时。
 - 官方胶囊专用文案（`chat.capsule.activity.*`、`chat.capsule.activityLabel`）随回退删除，不再保留未使用的键。
+- 思考折叠态恢复旧配色：「思考」标签与 `≈ N tok` 使用 `text-foreground-subtle`，耗时与流式思考内容预览使用 `text-foreground-subtlest`。
 
 ## 产品规则
 
@@ -42,6 +43,7 @@
 ### 子代理身份头像
 
 - 颜色解析统一走 `resolveSubagentWorkflowColor(name, configuredColor?)`：优先配置色 `AgentColor`，否则按名字散列（`resolveSubagentColorFromName`），映射到 `SUBAGENT_WORKFLOW_COLOR` 九色。
+- 子代理目录与右上角状态面板的 Agent 行没有 `profileSnapshot`，必须先用 `findConfiguredSubagentColor(agents, subagentType)` 按名称或稳定 id 匹配工作区 Agent 配置色，再交给 `resolveSubagentWorkflowColor`；匹配不到才回退散列。内置 `general-purpose` 配置为蓝色、`Explore` 为青色，禁止只用散列取色（散列会把前者算成红色）。
 - 会话块（`ToolCallBlocks/renderers/agent.tsx`）：`WorkflowAgentFace`（size-4）加彩色名称；状态映射 `pendingApproval`/`inputStreaming` → pending、`running` → running、`success` → done（显示完成勾选）、`error` → failed、其余 → pending。`context.showIcon === false` 时仍不显示头像。
 - 状态面板子代理列表行首显示同一头像，运行中为 running，其余按状态展示；与名称颜色一致。
 - 子智能体目录（`SubagentDirectorySidePane`）行首显示头像：success → done + 完成勾选、running → running、failed → failed、cancelled/lost → idle、waiting/blocked → 默认。
@@ -72,7 +74,8 @@
 ## 测试
 
 - `packages/ui/test/chatLoading.test.ts`：“底部显示「工作中 + 计时」，图标沿用旧版旋转加载”、“从投影工时续算计时”。
-- `packages/ui/test/v4ConversationStatusPanel.test.ts`：右上角定位与布局模式、`data-subagent-avatar`。
+- `packages/ui/test/subagentDirectorySidePane.test.ts`：目录行使用配置色（general-purpose 蓝、Explore 青），不落散列红/绿。
+- `packages/ui/test/v4ConversationStatusPanel.test.ts`：右上角定位与布局模式、Agent 行配置色、`data-subagent-avatar`。
 - `packages/ui/test/agentToolCallBlock.test.ts`：子代理头像与 `--wf-face-body` 颜色变量。
 - `packages/ui/test/executeSummary.test.ts`：摘要模式、「描述 + 指令」下命令与分隔符的淡色、失败红色不叠加淡色。
 - `packages/ui/test/v4ConversationTurnGroup.test.ts`：ChatLoading 槽位断言、运行中不渲染顶部历史状态。

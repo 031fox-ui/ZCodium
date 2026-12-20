@@ -37,9 +37,11 @@ import {
   TID_CHAT_SUMMARY_PANEL,
   TID_V4_BACKGROUND_WORK_CANCEL,
   TID_V4_BACKGROUND_WORK_ITEM,
+  ZCODE_AGENT_PROVIDER,
   testId,
 } from "@zcode/shared";
 import type {
+  AgentColor,
   GitChangeSourceId,
   GitRepositorySummary,
   ZCodeSessionRunningSubagent,
@@ -55,7 +57,8 @@ import type {
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
 import { WorkflowAgentFace } from "@/components/workflow-timeline/WorkflowAgentFace.js";
-import { resolveSubagentWorkflowColor } from "@/lib/subagentColors.js";
+import { useSubagents } from "@/hooks/useSubagents.js";
+import { findConfiguredSubagentColor, resolveSubagentWorkflowColor } from "@/lib/subagentColors.js";
 import { RUN_STATUS_DOT } from "@/components/workflow-graph/run-status-presentation.js";
 import { WorkflowRunRail } from "@/components/workflow-run-line/WorkflowRunRail.js";
 import { foldWorkflowRunRail } from "@/lib/workflowRunLine.js";
@@ -1440,6 +1443,7 @@ function SubagentStatusSection({
   onOpenSubagentSession,
   open,
   parentSessionId,
+  resolveConfiguredColor,
   rootSessionId,
   separated,
   title,
@@ -1452,6 +1456,7 @@ function SubagentStatusSection({
   onOpenSubagentSession?: (request: OpenSubagentSideTabRequest) => void;
   open?: boolean;
   parentSessionId?: string;
+  resolveConfiguredColor?: (subagentType: string) => AgentColor | undefined;
   rootSessionId?: string;
   separated: boolean;
   title: string;
@@ -1545,7 +1550,10 @@ function SubagentStatusSection({
                   avatarIndex={undefined}
                   name={subagent.subagentType}
                   status={subagent.status === "running" ? "running" : undefined}
-                  color={resolveSubagentWorkflowColor(subagent.subagentType)}
+                  color={resolveSubagentWorkflowColor(
+                    subagent.subagentType,
+                    resolveConfiguredColor?.(subagent.subagentType),
+                  )}
                   className="size-4 min-h-4! min-w-4!"
                 />
               </span>
@@ -1962,6 +1970,17 @@ function ConversationStatusPanelImpl({
   const useVerticalFloatingPanels = isWebRemoteControl && isMobileViewport;
   const panelModeValue = isVariantAutomatic ? "auto" : variant;
   const { intl } = useZCodeIntl();
+  // 目录行与标签页必须共用同一份身份色：内置 general-purpose 显式配置为蓝色，
+  // 只按名字散列会得到红色，与标签页和会话工具卡不一致。
+  const { agents: configuredAgents } = useSubagents(
+    workspacePath,
+    ZCODE_AGENT_PROVIDER,
+    workspaceIdentity,
+  );
+  const resolveConfiguredSubagentColor = useCallback(
+    (subagentType: string) => findConfiguredSubagentColor(configuredAgents, subagentType),
+    [configuredAgents],
+  );
   const panelMenuLabel = intl.formatMessage({
     id: "chat.summaryPanel.displayMode",
   });
@@ -2202,6 +2221,7 @@ function ConversationStatusPanelImpl({
                   canRenderWorkflows
                 }
                 parentSessionId={parentSessionId}
+                resolveConfiguredColor={resolveConfiguredSubagentColor}
                 rootSessionId={rootSessionId}
                 onOpenSubagentSession={onOpenSubagentSession}
                 onOpenSubagentDirectory={onOpenSubagentDirectory}

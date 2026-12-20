@@ -193,7 +193,7 @@ describe("Reasoning layout", () => {
     expect(html).toContain('data-reasoning-streaming-text="true"');
     expect(html).toContain('data-reasoning-streaming-roll="true"');
     expect(html).toMatch(
-      /class="[^"]*\btext-foreground-subtle\b[^>]*data-reasoning-streaming-mask=/,
+      /class="[^"]*\btext-foreground-subtlest\b[^>]*data-reasoning-streaming-mask=/,
     );
   });
 
