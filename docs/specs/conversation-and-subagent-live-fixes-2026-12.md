@@ -12,6 +12,10 @@
 6. 编辑历史消息后重发仍使用被编辑轮的旧模型，不跟随底部模型选择器。
 7. 会话轮末钩子图标弹层只显示事件名，看不到具体执行了哪个钩子。
 8. 插件详情、子智能体、钩子设置的条目无法点击查看详情；内建设计技能缺中文描述。
+9. 工具调用失败（非正常退出/报错）时摘要仍用普通灰色，无法一眼定位失败工具；编辑文件失败时文件名也不醒目。
+10. 「添加上下文」（@ 面板）里的内置插件仍显示 manifest 英文名/描述（如 `Node Repl Host`）。
+11. 回复语言提醒词没有明确要求工具调用短描述（如 `Build Windows unpacked desktop app`）也使用目标语言。
+12. 工具摘要只能固定优先描述，无法切换为显示指令或两者都显示；思考头部没有实时秒数；无法查看思考/读取的约数 token 量。
 
 ## 产品规则
 
@@ -29,7 +33,17 @@
 
 ### 工具调用摘要
 
-- 执行工具（Bash 等）摘要行优先使用 `input.description`，没有时回退真实命令（`getExecuteSummaryText`）；展开态仍显示真实命令。单条与合并组（execute-group）一致，主会话/子代理共用同一渲染路径。
+- 执行工具（Bash 等）摘要行按设置 `toolCallSummaryMode` 显示：优先描述（默认，缺失回退指令）、指令、或 `描述 · 指令`；展开态仍显示真实命令。单条与合并组（execute-group）一致，主会话/子代理共用同一渲染路径。模式细节见 `settings-custom-modifications-sticky-tokps.md`。
+- 工具调用失败（`toolCall.status === "failed"`）时摘要文字用 `text-destructive`：执行工具把描述/指令染红；编辑工具只把文件名 span 染红。类型标签、图标与固定前缀保持原色。
+- 思考头部实时秒数与约数 token（`showApproxTokenCount`）同见上述设置 spec；读取工具摘要尾部追加 `· ≈ N tok`。
+
+### 添加上下文插件本地化
+
+- `@` 面板的插件条目与设置页共用同一解析：内置插件优先取 `resolveBuiltinPluginLocalizedName/Description`（如 `Node Repl Host` → 「Node REPL 宿主」），再回退 market listing 与 manifest 文案。无 market listing 的内置插件不再露出英文 manifest 描述。
+
+### 回复语言覆盖工具调用描述
+
+- 语言提醒词（system-reminder `language`）明确要求：解释、注释、沟通、以及为工具调用写的短动作描述（示例 `Build Windows unpacked desktop app`）都使用目标语言；技术术语、路径、命令与代码标识符保持原样。
 
 ### 工具结果高度
 
@@ -76,7 +90,9 @@
 
 - 时间线：`packages/ui/src/v4/ConversationTimeline.tsx` 管滚动来源与 guard；`timelineScrollAnchor.ts` 提供纯函数 `isViewportGeometryReflow`。
 - 遮罩拦截：`ConversationTimeline.tsx` 根节点底部透明层。
-- 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText`，`execute-group.tsx` 复用。
+- 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText(input, mode)`，`execute-group.tsx` 复用；失败染红在同一文件（secondaryText）与 `edit.tsx`（`fileNameClassName`）/`renderers.tsx`（`renderFileChip`）完成。
+- 添加上下文本地化：`packages/ui/src/mentions/providers/pluginsMentionProvider.ts`（复用 `pluginStoreListing.ts` 的内置名/描述解析）。
+- 回复语言：`apps/zcode-cli/packages/core/src/runtime/helpers/runtime-reminders.ts` 的 `buildLanguageReminderBody`；文档 `docs/i18n/agent-reply-language.md`。
 - 子代理快照：Host `packages/services/src/node.ts`（`readSubagentRuntimeConfig` 合并设置）；CLI `bootstrap/app/create-app.ts`（启动快照 + 每轮 loader）；`core/subagent/definitions.ts` 的 `AgentDefinitionsSnapshot.maxParallel` 与同文件席位闸门 `createSubagentSeatGate`；`core/subagent/runner.ts` 前台/后台入口占用席位。
 - 设置：`validationAppSettings.ts`（`subagentMaxParallel` 唯一默认值 0）、`protocol.ts`、`subagent-runtime-config.ts`（ready 快照可选 `maxParallel`）、`test-ids.ts`。
 - 编辑重发：UI `SessionPane.handleEdit`；CLI `zcode-protocol-v4/commands/handlers/canonical-intent-replay.ts`。
@@ -87,7 +103,10 @@
 
 - 跟随态下缩放窗口/切换系统缩放：视图保持贴底，不出现需手动划回的离底状态。
 - 子智能体会话离底时点击渐隐区不会命中后面消息；滚轮仍可滚动。
-- Bash 调用带 description 时摘要显示 description，展开仍显示真实命令；结果框最高 10 行。
+- Bash 调用带 description 时摘要按模式显示 description / 指令 / 两者，展开仍显示真实命令；结果框最高 10 行。
+- 失败的工具调用摘要文字变红：执行工具染红描述或指令，编辑工具只染红文件名；类型标签与图标颜色不变。
+- 在 `@` 面板搜索插件，`node-repl-host` 显示「Node REPL 宿主」及本地化描述（中文界面）。
+- 选择目标回复语言后，提醒词包含「工具调用短动作描述也用该语言」及 `Build Windows unpacked desktop app` 示例。
 - 修改子代理模型（内置/插件）后，在已打开会话直接发下一条消息即用新模型；运行中的子代理不被中断。
 - 「子代理并行数量」设为 N 后，下一轮起同一会话最多 N 个子代理同时运行，其余排队；改回不限后不再限制。
 - 编辑历史消息、切换底部模型后重发：本轮用新模型，并在编辑消息之前出现模型切换标记。

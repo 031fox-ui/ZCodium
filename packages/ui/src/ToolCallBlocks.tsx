@@ -104,6 +104,8 @@ function ToolCallBlockComponent({
   cuaGroupEvents,
   renderCuaAssistantMessage,
   renderCuaReasoning,
+  toolCallSummaryMode = "description",
+  showApproxTokenCount = true,
 }: {
   toolCallNode: TaskChatToolCallTreeNode;
   depth?: number;
@@ -153,6 +155,10 @@ function ToolCallBlockComponent({
   renderCuaReasoning?: (
     event: Extract<ConversationCuaGroupEvent, { kind: "reasoning" }>,
   ) => ReactNode;
+  /** 自定义修改：工具调用摘要显示模式；缺省按 description 处理。 */
+  toolCallSummaryMode?: ToolCallBlockRenderContext["toolCallSummaryMode"];
+  /** 自定义修改：在读取工具结果上显示约计 token 数；缺省开启。 */
+  showApproxTokenCount?: boolean;
 }) {
   const inheritedPluginUi = PluginUi.usePluginUiToolBinding(toolCallNode.toolCall.toolId);
   const pluginUi = providedPluginUi ?? inheritedPluginUi;
@@ -266,6 +272,8 @@ function ToolCallBlockComponent({
               animateDiffCountOnMount={animateDiffCountOnMount}
               streamingEntranceActive={streamingEntranceActive}
               streamingEntranceKeyPrefix={streamingEntranceKeyPrefix}
+              toolCallSummaryMode={toolCallSummaryMode}
+              showApproxTokenCount={showApproxTokenCount}
             />
           ))}
         </div>
@@ -287,6 +295,8 @@ function ToolCallBlockComponent({
       codePreviewSettings,
       toolPreviewCodeViewer,
       workspacePath,
+      toolCallSummaryMode,
+      showApproxTokenCount,
     ],
   );
 
@@ -310,6 +320,8 @@ function ToolCallBlockComponent({
       showTodoToolCalls,
       disableSummaryContentAnimation,
       animateDiffCountOnMount,
+      toolCallSummaryMode,
+      showApproxTokenCount,
       agentSummaryAction,
       authoritativeAgentType,
       onOpenCodeViewer: toolPreviewCodeViewer,
@@ -362,6 +374,8 @@ function ToolCallBlockComponent({
       theme,
       toolCallNode,
       toolPreviewCodeViewer,
+      toolCallSummaryMode,
+      showApproxTokenCount,
       workflowRun,
       workflowDraft,
       workspacePath,

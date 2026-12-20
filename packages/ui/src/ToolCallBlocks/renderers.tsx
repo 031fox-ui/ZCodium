@@ -68,17 +68,26 @@ export function renderFileChip({
   onClick,
   title,
   basePath,
+  fileNameClassName,
 }: {
   summary: RawToolCallFileSummary;
   clickable?: boolean;
   onClick?: () => void;
   title?: string;
   basePath?: string;
+  /** 只给文件名着色（如失败态红色）；图标与路径保持原样。 */
+  fileNameClassName?: string;
 }) {
   const descriptor = resolveFileDisplayDescriptor(summary.path, {
     basePath,
   });
   const chipTitle = title ?? getFileDisplayPath(summary.path, basePath);
+  const fileNameClass = fileNameClassName
+    ? `min-w-0 truncate ${fileNameClassName}`
+    : "min-w-0 truncate";
+  const clickableFileNameClass = fileNameClassName
+    ? fileNameClass
+    : `${fileNameClass} text-foreground-subtle`;
 
   if (clickable) {
     return (
@@ -96,7 +105,7 @@ export function renderFileChip({
         }}
       >
         <FileDisplayIcon src={descriptor.fileIconSrc} size={16} className="size-4 shrink-0" />
-        <span className="min-w-0 truncate text-foreground-subtle">{getPathLeaf(summary.path)}</span>
+        <span className={clickableFileNameClass}>{getPathLeaf(summary.path)}</span>
       </button>
     );
   }
@@ -107,7 +116,7 @@ export function renderFileChip({
       title={chipTitle}
     >
       <FileDisplayIcon src={descriptor.fileIconSrc} size={16} className="size-4 shrink-0" />
-      <span className="min-w-0 truncate">{getPathLeaf(summary.path)}</span>
+      <span className={fileNameClass}>{getPathLeaf(summary.path)}</span>
     </span>
   );
 }
@@ -155,6 +164,8 @@ export function renderJoinedFileChips(
     clickable?: boolean;
     onClick?: (summary: RawToolCallFileSummary) => void;
     basePath?: string;
+    /** 只给文件名着色（如失败态红色）；图标与路径保持原样。 */
+    fileNameClassName?: string;
   } = {},
 ) {
   return (
@@ -166,6 +177,7 @@ export function renderJoinedFileChips(
             summary,
             clickable: options.clickable,
             basePath: options.basePath,
+            fileNameClassName: options.fileNameClassName,
             onClick: options.onClick ? () => options.onClick?.(summary) : undefined,
           })}
         </span>

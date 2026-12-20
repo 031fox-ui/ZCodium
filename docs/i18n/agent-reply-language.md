@@ -76,7 +76,7 @@ CLI 主线程每次收集输入附件（轮首 / 完整工具批次后 / 纯文�
 
 ```text
 # Language
-Always respond in <Language>. Use <Language> for all explanations, comments, and communications with the user. Technical terms and code identifiers should remain in their original form.
+Always respond in <Language>. Use <Language> for all explanations, comments, and communications with the user, including short action descriptions you write for tool calls (for example "Build Windows unpacked desktop app"). Technical terms, file paths, commands, and code identifiers should remain in their original form.
 Maintain full orthographic correctness for <Language>, including all required diacritical marks, accents, and special characters. Never substitute accented characters with their ASCII equivalents (e.g., never write "nao" for "não", "fur" for "für", or "loeschen" for "löschen").
 ```
 

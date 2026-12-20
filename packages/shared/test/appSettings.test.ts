@@ -35,6 +35,23 @@ describe("app settings", () => {
     expect(appSettingsSchema.parse(reopened)).toEqual(reopened);
   });
 
+  it("defaults the tool summary mode and approximate token display", () => {
+    expect(appSettingsSchema.parse({})).toMatchObject({
+      toolCallSummaryMode: "description",
+      showApproxTokenCount: true,
+    });
+    expect(
+      appSettingsSchema.parse({ toolCallSummaryMode: "both", showApproxTokenCount: false }),
+    ).toMatchObject({ toolCallSummaryMode: "both", showApproxTokenCount: false });
+    expect(
+      appSettingsPatchSchema.parse({ toolCallSummaryMode: "command" }).toolCallSummaryMode,
+    ).toBe("command");
+    expect(appSettingsPatchSchema.parse({}).toolCallSummaryMode).toBeUndefined();
+    for (const mode of ["invalid", true, null]) {
+      expect(appSettingsPatchSchema.safeParse({ toolCallSummaryMode: mode }).success).toBe(false);
+    }
+  });
+
   it("defaults ToolSearch off and accepts only the three App modes", () => {
     expect(appSettingsSchema.parse({}).toolSearchMode).toBe("off");
     expect(appSettingsPatchSchema.parse({})).not.toHaveProperty("toolSearchMode");

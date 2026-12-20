@@ -62,6 +62,22 @@ describe("plugins mention provider mapping", () => {
     ).toBe("");
   });
 
+  it("localizes builtin plugins that have no marketplace listing (node-repl-host)", () => {
+    const plugin = entry({
+      pluginId: "node-repl-host@zcode-plugins-official",
+      name: "node-repl-host",
+      marketplace: "zcode-plugins-official",
+      description: "Shared node_repl runtime host for ZCode official capabilities.",
+    });
+    const zh = mapPluginCatalogToMentionItemsForTest([plugin], LABELS, "zh-CN")[0];
+    expect(zh?.displayLabel).toBe("Node REPL 宿主");
+    expect(zh?.description).toContain("node_repl 运行时宿主");
+    // 无内建翻译的语言回退清单描述，不产生空白条目。
+    const en = mapPluginCatalogToMentionItemsForTest([plugin], LABELS, "en-US")[0];
+    expect(en?.displayLabel).toBe("Node Repl Host");
+    expect(en?.description).toBe("Shared node_repl runtime host for ZCode official capabilities.");
+  });
+
   it("maps enabled catalog entries with the canonical plugin:// markdown carrier", () => {
     const items = mapPluginCatalogToMentionItemsForTest([entry({})], LABELS, "en-US");
     expect(items).toHaveLength(1);

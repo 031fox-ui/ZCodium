@@ -254,6 +254,12 @@ export interface ResourceUsageSnapshot {
   processes: ResourceUsageProcess[];
 }
 
+/**
+ * 工具调用摘要展示模式：description = 优先模型写的简述（缺省回退命令）；
+ * command = 优先真实命令；both = 简述在前、命令在后（缺一则回退另一项）。
+ */
+export type ToolCallSummaryMode = "description" | "command" | "both";
+
 export interface AppSettings {
   /**
    * 官方平台服务开关；缺省全部关闭（不连接官方平台）。
@@ -378,6 +384,10 @@ export interface AppSettings {
   stickyExpandableBlockHeaderEnabled?: boolean;
   /** 自定义修改：单会话子代理并行数量上限；0 = 不限。每轮开始时下发，下一轮生效。 */
   subagentMaxParallel?: number;
+  /** 自定义修改：工具调用摘要显示内容；默认优先显示模型写的 description。 */
+  toolCallSummaryMode?: ToolCallSummaryMode;
+  /** 自定义修改：在思考过程与读取工具结果上显示约计 token 数；默认开启。 */
+  showApproxTokenCount?: boolean;
   /** 新建或冷恢复时读取；已有 Runtime 保持原策略。 */
   toolSearchMode?: AppToolSearchMode;
   /** 新建或冷恢复 Session 是否启用 Memory；默认关闭。 */

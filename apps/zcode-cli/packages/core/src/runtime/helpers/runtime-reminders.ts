@@ -306,7 +306,7 @@ function escapeLanguage(language: string): string {
 
 function languageReminderBody(language: string): string {
   return [
-    `${LANGUAGE_REMINDER_HEAD}${language}. Use ${language} for all explanations, comments, and communications with the user. Technical terms and code identifiers should remain in their original form.`,
+    `${LANGUAGE_REMINDER_HEAD}${language}. Use ${language} for all explanations, comments, and communications with the user, including short action descriptions you write for tool calls (for example "Build Windows unpacked desktop app"). Technical terms, file paths, commands, and code identifiers should remain in their original form.`,
     `Maintain full orthographic correctness for ${language}, including all required diacritical marks, accents, and special characters. Never substitute accented characters with their ASCII equivalents (e.g., never write "nao" for "não", "fur" for "für", or "loeschen" for "löschen").`,
   ].join("\n");
 }

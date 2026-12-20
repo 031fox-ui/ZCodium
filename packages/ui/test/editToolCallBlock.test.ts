@@ -42,6 +42,31 @@ describe("getEditKindLabelMessageId", () => {
   });
 });
 
+describe("renderFileChip failure color", () => {
+  it.each([false, true])(
+    "colors only the filename span when fileNameClassName is set (clickable=%s)",
+    (clickable) => {
+      const html = renderToStaticMarkup(
+        renderFileChip({
+          summary: {
+            path: "/workspace/src/App.tsx",
+            actionLabel: "Edited",
+            operationKind: "update",
+            fileName: "App.tsx",
+            filePath: "/workspace/src/",
+            fileIconSrc: "/material-icons/typescript.svg",
+          },
+          clickable,
+          fileNameClassName: "text-destructive",
+        }),
+      );
+      expect(html).toMatch(/<span class="[^"]*\btext-destructive\b[^"]*">App\.tsx<\/span>/);
+      // 红色只加在文件名上，图标与路径不重复出现同一类名。
+      expect(html.match(/text-destructive/gu)).toHaveLength(1);
+    },
+  );
+});
+
 describe("renderFileChip", () => {
   it.each([false, true])("uses the subtle filename color (clickable=%s)", (clickable) => {
     const html = renderToStaticMarkup(

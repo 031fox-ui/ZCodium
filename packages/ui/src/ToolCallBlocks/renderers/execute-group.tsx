@@ -52,7 +52,9 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
   );
   const latestChild = latestActiveChild ?? childToolCalls.at(-1);
   const latestCommand =
-    !isOfficeMode && latestChild ? getExecuteSummaryText(latestChild.toolCall.input) : undefined;
+    !isOfficeMode && latestChild
+      ? getExecuteSummaryText(latestChild.toolCall.input, context.toolCallSummaryMode)
+      : undefined;
   const runningActionLabel = latestCommand
     ? intl.formatMessage({ id: "chat.toolCall.execute.running" })
     : undefined;

@@ -23,3 +23,19 @@ export function formatModelContextWindowLabel(contextWindow: number, _locale = "
   // 模型列表的容量 badge 是技术规格，不应随中文 locale 变成“万/亿”。
   return formatCompactTokenNumber("en-US", contextWindow);
 }
+
+/**
+ * 约计 token 数（不引入 tokenizer）：CJK 字符按 1 字 ≈ 1 token，其余按 4 字符 ≈ 1 token。
+ * 只用于「≈ xx tok」这类粗略展示，不代表服务端 usage。
+ */
+export function estimateApproximateTokenCount(text: string | null | undefined): number {
+  if (!text) {
+    return 0;
+  }
+  const cjkMatches = text.match(
+    /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uac00-\ud7af]/gu,
+  );
+  const cjkCount = cjkMatches?.length ?? 0;
+  const otherCount = Math.max(0, text.length - cjkCount);
+  return Math.round(cjkCount + otherCount / 4);
+}

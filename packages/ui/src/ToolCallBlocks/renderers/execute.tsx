@@ -1,4 +1,5 @@
 import { ExecuteCommand } from "@/ToolCallBlocks/renderers/ExecuteCommand.js";
+import type { ToolCallSummaryMode } from "@zcode/shared";
 import {
   bashOutputDisplaySchema,
   executionOutputPreviewSchema,
@@ -80,17 +81,26 @@ export function getExecuteSecondaryText(input: unknown): string | undefined {
 }
 
 /**
- * 摘要行文本：模型常给 Bash 写 description（一句话说明在干什么）。优先显示它，
- * 没有时再回退到真实命令，避免摘要里只剩一串命令看不出意图。展开态仍显示真实命令。
+ * 摘要行文本：模型常给 Bash 写 description（一句话说明在干什么）。默认优先显示它，
+ * 没有时再回退到真实命令；自定义修改可切换为优先命令，或「描述 · 命令」同时显示。
+ * 展开态仍显示真实命令。
  */
-export function getExecuteSummaryText(input: unknown): string | undefined {
-  if (typeof input === "object" && input !== null && !Array.isArray(input)) {
-    const description = readFirstStringField(input as Record<string, unknown>, ["description"]);
-    if (description) {
-      return description;
-    }
+export function getExecuteSummaryText(
+  input: unknown,
+  mode: ToolCallSummaryMode = "description",
+): string | undefined {
+  const description =
+    typeof input === "object" && input !== null && !Array.isArray(input)
+      ? readFirstStringField(input as Record<string, unknown>, ["description"])
+      : undefined;
+  const command = getExecuteSecondaryText(input);
+  if (mode === "command") {
+    return command ?? description;
   }
-  return getExecuteSecondaryText(input);
+  if (mode === "both") {
+    return description && command ? `${description} · ${command}` : (description ?? command);
+  }
+  return description ?? command;
 }
 
 function readFirstStringField(
@@ -284,7 +294,7 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
   const { intl } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, isOfficeMode = false } = context;
   const { toolCall } = toolCallNode;
-  const secondaryText = getExecuteSummaryText(toolCall.input);
+  const secondaryText = getExecuteSummaryText(toolCall.input, context.toolCallSummaryMode);
   const contentParts = getExecuteContentParts(toolCall.input);
   const outputText = extractExecuteResultText(toolCall.output);
   const rawOutputText = isPlainRecord(toolCall.raw)
@@ -306,8 +316,15 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
   const secondaryTextNode = useMemo(
     // 收起态 command 属于摘要正文，使用 UI sans 与同一行文案保持一致；
     // 展开后的完整命令仍保留 font-mono，便于阅读和复制技术内容。
-    () => <code className="truncate font-sans">{secondaryText}</code>,
-    [secondaryText],
+    // 失败时只把描述/命令文字改红：图标与左侧类别标签（固定文本）保持原色。
+    () => (
+      <code
+        className={`truncate font-sans${toolCall.status === "failed" ? " text-destructive" : ""}`}
+      >
+        {secondaryText}
+      </code>
+    ),
+    [secondaryText, toolCall.status],
   );
   const renderContent = useCallback(
     () => (

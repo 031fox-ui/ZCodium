@@ -14,8 +14,8 @@
 ### 自定义修改分区
 
 - 位于「Agent 能力」分组首位，其后依次为个性化、行为与工具、…（`settingsPageConfig.ts` 的 `BASE_SETTINGS_SECTIONS` 顺序决定）。
-- 三个开关：两个吸顶开关 + 「子代理并行数量」下拉（后者见 `conversation-and-subagent-live-fixes-2026-12.md`）。
-- 两个吸顶为纯 UI 展示偏好；子代理并行数量经 Host 子代理快照下发 CLI（每轮生效）。
+- 当前收纳：两个吸顶开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（后者见 `conversation-and-subagent-live-fixes-2026-12.md`）。
+- 它们都是纯 UI 展示偏好；只有子代理并行数量经 Host 子代理快照下发 CLI（每轮生效）。
 
 ### 任务过程头部吸顶（`stickyWorkProcessHeaderEnabled`，默认 true）
 
@@ -27,6 +27,20 @@
 
 - 展开任一 reasoning / tool-call 块后，其标题栏（trigger）以同样方式在所属块内吸顶。
 - 关闭开关后不吸顶。
+
+### 工具摘要显示模式（`toolCallSummaryMode`，默认 `description`）
+
+- `description`：优先显示模型写的 `input.description`，缺失时回退真实指令。
+- `command`：总是显示真实指令，缺失时回退描述。
+- `both`：`描述 · 指令`；缺一侧时只显示存在的一侧。
+- 只影响摘要行文字；展开态仍显示真实命令。`getExecuteSummaryText(input, mode)` 是唯一实现，单条执行与合并组（execute-group）共用。
+
+### 约数 token 显示（`showApproxTokenCount`，默认 true）
+
+- 思考块流式头部：`正在思考 N秒 · ≈ N tok`（秒数每秒刷新，收起/展开都显示）；完成后：`思考 · 持续了 N 秒 · ≈ N tok`。
+- 读取工具摘要尾部追加 `· ≈ N tok`；窗口变窄时后缀 `shrink-0` 优先保留，前面的路径文本先收缩。
+- 概算口径：CJK 字符按 1 字 ≈ 1 token，其余按 4 字符 ≈ 1 token；本地计算，不代表服务商 usage。
+- 关闭后思考头部与读取工具都不渲染 tok 后缀。
 
 ### 吸顶实现（技术约束）
 
@@ -43,18 +57,22 @@
 
 ## 所有权与接口
 
-- `packages/shared/src/validationAppSettings.ts`：两个吸顶布尔的唯一 schema 默认值（完整 schema `.default(true)`、patch schema `.optional()`）。
-- `packages/shared/src/protocol.ts`：`AppSettings` 两个可选布尔。
+- `packages/shared/src/validationAppSettings.ts`：吸顶布尔、`toolCallSummaryMode`、`showApproxTokenCount` 的唯一 schema 默认值（完整 schema `.default(...)`、patch schema `.optional()`）。
+- `packages/shared/src/protocol.ts`：`AppSettings` 对应可选字段（`ToolCallSummaryMode` 类型也定义在这里）。
 - `packages/ui/src/lib/settingsNavigation.ts` + `packages/ui/src/settings/settingsPageConfig.ts`：新增 `customModifications` 分区与顺序。
 - `packages/ui/src/settings/AgentBehaviorSection.tsx`：分区 UI（`CustomModificationsSection` 内联在这里，arch 策略下不新增文件）。
-- `packages/ui/src/SettingsPage.tsx`：读取两项、handler、渲染分区。
+- `packages/ui/src/SettingsPage.tsx`：读取各项、handler、渲染分区。
 - `packages/ui/src/v4/SessionPane.tsx` + `conversationRowContext.ts`：`useSettings()` 读取 → `rowContext` 下行。
+- `packages/ui/src/ToolCallBlocks.tsx` → `ToolCallBlockRenderContext`：把两项继续下发到各 renderer。
+- `packages/ui/src/lib/tokenNumberFormat.ts`：`estimateApproximateTokenCount` 唯一概算实现。
 - `packages/ui/src/components/ui/collapsible.tsx`：`StickyExpandedHeaderProvider` + `useStickyExpandedHeader` + 纯函数 `computeStickyTranslateOffset`（同样内联）。
 - 头部/块归属：任务过程 `ConversationTurnGroup.tsx`（`AssistantHistoryStatus` + 两处 `Collapsible` `data-sticky-block`）；思考 `reasoning.tsx`（`Reasoning` 根 + `ReasoningTrigger`）；工具 `ToolLayout.tsx`（根）+ `ToolSummaryRow.tsx`（trigger）。
 
 ## 验收
 
-- 「Agent 能力」组首项为「自定义修改」，其内两个开关默认开启；个性化紧随其后。
+- 「Agent 能力」组首项为「自定义修改」，其内两个吸顶开关与约数 token 开关默认开启，工具摘要模式默认「优先显示描述」；个性化紧随其后。
+- 切换工具摘要模式后，Bash 等执行工具摘要按所选模式显示描述/指令/两者；合并组同样生效。
+- 思考块流式时头部显示「正在思考 N秒」并逐秒递增；完成后显示「思考 · 持续了 N 秒 · ≈ N tok」（开启约数 token 时）；读取工具摘要尾部出现「· ≈ N tok」，窄窗口下数字仍可见；关闭开关后 tok 后缀消失。
 - 展开长「任务过程」并向下滚动：折叠条吸附视口顶部且可直接点击收起；关闭设置后不吸顶。历史轮（虚拟行）同样生效。
 - 展开长思考/工具块并滚动：标题栏吸附视口顶部；关闭设置后不吸顶。
 - 底部指示器仅显示「⚡ xx tok/s」，无 ↑prefill 段；闪电为实心、颜色与同处文字一致。

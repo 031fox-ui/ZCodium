@@ -1757,9 +1757,11 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
 const ReasoningRowView = memo(function ReasoningRowView({
   row,
   contentVariant,
+  showTokenCount,
 }: {
   row: ReasoningRow;
   contentVariant?: "default" | "nested";
+  showTokenCount?: boolean;
 }) {
   const streaming = row.state === "streaming";
   // 外观对齐旧 ThoughtBlock（旧版 chatMessageParts）：ai-elements Reasoning
@@ -1780,7 +1782,7 @@ const ReasoningRowView = memo(function ReasoningRowView({
         {...(durationSeconds !== undefined ? { duration: durationSeconds } : {})}
       >
         {/* 附件重构合并时误丢了 streamingText 接线，导致摘要组件仍在但永远收到空文本。 */}
-        <ReasoningTrigger streamingText={row.text} />
+        <ReasoningTrigger streamingText={row.text} showTokenCount={showTokenCount} />
         <div data-conversation-selectable="true">
           <ReasoningContent variant={contentVariant}>{row.text}</ReasoningContent>
         </div>
@@ -2158,6 +2160,8 @@ const ToolCallRowView = memo(function ToolCallRowView({
           theme={context.theme}
           codePreviewSettings={context.codePreviewSettings}
           showTodoToolCalls={context.messageStreamShowTodos === true}
+          toolCallSummaryMode={context.toolCallSummaryMode}
+          showApproxTokenCount={context.showApproxTokenCount !== false}
           onOpenCodeViewer={context.onOpenCodeViewer}
           onOpenFileLink={context.onOpenFileLink}
           onOpenBrowserUrl={context.onOpenBrowserUrl}
@@ -2307,7 +2311,11 @@ function ConversationRowViewImpl({
       // 关闭“显示思考过程”只隐藏每轮后续 reasoning；首条 reasoning
       // 是该轮最小必要思考提示，必须由 turn 全序派生的 rowId 保留下来。
       return isConversationReasoningRowVisible(row.rowId, context) ? (
-        <ReasoningRowView row={row} contentVariant={reasoningContentVariant} />
+        <ReasoningRowView
+          row={row}
+          contentVariant={reasoningContentVariant}
+          showTokenCount={context.showApproxTokenCount !== false}
+        />
       ) : null;
     case "turnHeader":
       return <TurnHeaderRowView row={row} />;

@@ -367,6 +367,11 @@ export const TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH =
   "settings-sticky-expandable-block-switch";
 /** 自定义修改中“子代理并行数量”选择器 */
 export const TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT = "settings-subagent-max-parallel-select";
+/** 自定义修改中“工具调用摘要显示”选择器 */
+export const TID_SETTINGS_TOOL_CALL_SUMMARY_MODE_SELECT = "settings-tool-call-summary-mode-select";
+/** 自定义修改中“显示约计 token 数”开关 */
+export const TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH =
+  "settings-show-approx-token-count-switch";
 /** 常规设置中的数据存储路径只读输入框 */
 export const TID_SETTINGS_DATA_BASE_DIR_INPUT = "settings-data-base-dir-input";
 /** 常规设置中的数据存储路径目录选择按钮 */

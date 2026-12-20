@@ -7,11 +7,17 @@
 "use client";
 
 import { useControllableState } from "@radix-ui/react-use-controllable-state";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger, useStickyExpandedHeader } from "../ui/collapsible.js";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  useStickyExpandedHeader,
+} from "../ui/collapsible.js";
 import { cn } from "../lib/utils.js";
 import { TID_CHAT_REASONING_CONTENT, TID_CHAT_REASONING_TRIGGER } from "@zcode/shared";
 import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { estimateApproximateTokenCount } from "@/lib/tokenNumberFormat.js";
 import { QueuedSummaryContent } from "@/ToolCallBlocks/QueuedSummaryContent.js";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
 import {
@@ -139,12 +145,8 @@ export const Reasoning = memo(
         startTimeRef.current = Date.now();
       }
 
-      // 收起态展示流式摘要，不需要为了隐藏的耗时每秒触发整块 reasoning 重渲染；
-      // 展开时再按同一个开始时间补算并持续更新时间。
-      if (!isOpen) {
-        return;
-      }
-
+      // 头部标签在流式期间实时显示“正在思考 N秒”，收起态也要每秒刷新耗时；
+      // 流式内容本身已在持续重渲染，定时器只在输出结束后清理，不产生额外空转。
       const updateDuration = () => {
         if (startTimeRef.current === null) {
           return;
@@ -155,7 +157,7 @@ export const Reasoning = memo(
       updateDuration();
       const durationTimer = window.setInterval(updateDuration, MS_IN_S);
       return () => window.clearInterval(durationTimer);
-    }, [isOpen, isStreaming, setDuration]);
+    }, [isStreaming, setDuration]);
 
     useEffect(() => {
       const previousAutoCollapseKey = previousAutoCollapseKeyRef.current;
@@ -239,6 +241,8 @@ export const Reasoning = memo(
 export type ReasoningTriggerProps = ComponentProps<typeof CollapsibleTrigger> & {
   getThinkingMessage?: (isStreaming: boolean, duration?: number) => ReactNode;
   streamingText?: string;
+  /** 由设置 showApproxTokenCount 下行；开启后在标签末尾追加“· ≈ N tok”约数。 */
+  showTokenCount?: boolean;
 };
 
 export function scrollReasoningSummaryToEnd(
@@ -290,6 +294,7 @@ export const ReasoningTrigger = memo(
     children,
     getThinkingMessage,
     streamingText = "",
+    showTokenCount = false,
     ...props
   }: ReasoningTriggerProps) => {
     const { isStreaming, isOpen, duration } = useReasoning();
@@ -298,6 +303,11 @@ export const ReasoningTrigger = memo(
       expanded: isOpen,
     });
     const { intl } = useZCodeIntl();
+    // 与读取工具的 token 概算同一口径；完成态仍用整段思考文本估算。
+    const approxTokens = useMemo(
+      () => (showTokenCount ? estimateApproximateTokenCount(streamingText) : 0),
+      [showTokenCount, streamingText],
+    );
     const streamingSummary =
       isStreaming && !isOpen ? resolveReasoningStreamingSummary(streamingText) : null;
     const streamingSummaryRef = useRef<HTMLSpanElement | null>(null);
@@ -335,11 +345,27 @@ export const ReasoningTrigger = memo(
       return () => resizeObserver.disconnect();
     }, [streamingSummaryText, isStreamingSummaryOverflowing]);
 
+    // 流式期间无论展开与否都显示“正在思考 N秒”，与每秒刷新的 duration 同步。
+    const streamingSeconds = Math.max(1, duration ?? 0);
+    const tokenSuffix =
+      approxTokens > 0 ? (
+        <>
+          <span className="font-normal text-foreground-subtlest">·</span>
+          <span className="font-normal text-foreground-subtlest">≈ {approxTokens} tok</span>
+        </>
+      ) : null;
+
     const thinkingMessage =
       getThinkingMessage?.(isStreaming, duration) ??
-      (isStreaming && !isOpen ? (
-        <span className="animated-gradient-text font-medium">
-          {intl.formatMessage({ id: "chat.reasoning.thinking" })}
+      (isStreaming ? (
+        <span className="inline-flex items-center gap-2">
+          <span className="animated-gradient-text font-medium">
+            {intl.formatMessage(
+              { id: "chat.reasoning.thinkingWithDuration" },
+              { seconds: String(streamingSeconds) },
+            )}
+          </span>
+          {tokenSuffix}
         </span>
       ) : duration === undefined ? (
         <span className="inline-flex items-center gap-2">
@@ -352,6 +378,7 @@ export const ReasoningTrigger = memo(
           <span className="font-normal text-foreground-subtlest">
             {intl.formatMessage({ id: "chat.reasoning.durationFewSeconds" })}
           </span>
+          {tokenSuffix}
         </span>
       ) : (
         <span className="inline-flex items-center gap-2">
@@ -365,6 +392,7 @@ export const ReasoningTrigger = memo(
               { seconds: String(duration) },
             )}
           </span>
+          {tokenSuffix}
         </span>
       ));
 

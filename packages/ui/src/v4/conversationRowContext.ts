@@ -12,7 +12,7 @@ import type { WorkflowDraftPosition, WorkflowRunCardSummary } from "@/ToolCallBl
 import type { WorkflowFillGraph } from "@/v4/workflowRunCardJoin.js";
 import type { Theme } from "@/useTheme.js";
 import type { ModelSelectionView } from "@zcode/services";
-import type { ZCodeWorkflowsForRunCandidate } from "@zcode/shared";
+import type { ToolCallSummaryMode, ZCodeWorkflowsForRunCandidate } from "@zcode/shared";
 import type { ConversationAttachmentReadParams, ConversationTransport } from "@/v4/transport.js";
 import type {
   OpenPlanDetailSideTabRequest,
@@ -75,6 +75,10 @@ export interface ConversationRowRenderContext {
   stickyWorkProcessHeaderEnabled?: boolean;
   /** 自定义修改：思考 / 工具调用等可折叠块展开时头部吸顶（默认开启）。 */
   stickyExpandableBlockHeaderEnabled?: boolean;
+  /** 自定义修改：工具调用摘要显示模式；缺省按 description 处理。 */
+  toolCallSummaryMode?: ToolCallSummaryMode;
+  /** 自定义修改：在思考过程与读取工具结果上显示约计 token 数（默认开启）。 */
+  showApproxTokenCount?: boolean;
   /**
    * Tier 1 fork 跳转：把当前 pane 切到目标会话（forkNotice → 父会话，复用 onSessionCreated
    * 原地切换）。rowId 预留 Tier 2 精确滚动——当前 forkNotice.parentRowId 恒为 0 占位、暂忽略。
