@@ -7,6 +7,7 @@ function readSource(relativePath: string): string {
 
 const settingsPagePartsSource = readSource("../src/settings/SettingsPageParts.tsx");
 const settingsPageSource = readSource("../src/SettingsPage.tsx");
+const memorySettingsSectionSource = readSource("../src/settings/MemorySettingsSection.tsx");
 const automationsSectionSource = readSource("../src/settings/AutomationsSection.tsx");
 const automationEditViewSource = readSource("../src/settings/AutomationEditView.tsx");
 const offPeakEditViewSource = readSource("../src/settings/OffPeakEditView.tsx");
@@ -98,14 +99,21 @@ describe("settings frame content layout", () => {
   });
 
   it("only exposes the Project Memory viewer from the desktop host", () => {
-    expect(settingsPageSource).toContain("projectMemoryViewerAvailable={Boolean(isDesktop)}");
-    expect(settingsPageSource).not.toContain("projectMemoryViewerAvailable={!isWebRemoteControl}");
+    expect(settingsPageSource).toContain("<MemorySettingsPage");
+    expect(memorySettingsSectionSource).toContain(
+      "projectMemoryViewerAvailable={isDesktop && isLocal}",
+    );
+    expect(memorySettingsSectionSource).not.toContain(
+      "projectMemoryViewerAvailable={!isWebRemoteControl}",
+    );
   });
 
-  it("pins the Project Memory viewer subtree to the local base host", () => {
-    expect(settingsPageSource).toMatch(
-      /<ServiceProvider services=\{localHostServices\}>[\s\S]*?<MemorySettingsSection[\s\S]*?<\/ServiceProvider>/,
+  it("scopes Project Memory writes and reads to the selected device", () => {
+    expect(memorySettingsSectionSource).toContain(
+      "<ServiceProvider services={user.unscopedServices}",
     );
+    expect(memorySettingsSectionSource).toContain("updateSettingsAndRefreshSnapshot");
+    expect(memorySettingsSectionSource).toContain("scope.setSelectedScopeKey");
   });
 
   it("lets Project Memory share the Settings main scroll chain like Plugins", () => {

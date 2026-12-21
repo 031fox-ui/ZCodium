@@ -3,7 +3,7 @@
  */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { APP_RUNTIME_PREFERENCES_CHANGED_BROADCAST_CHANNEL, type AppSettings } from "@zcode/shared";
-import type { ISettingService } from "@zcode/services";
+import type { IServiceAccessor, ISettingService } from "@zcode/services";
 import { useServices } from "./useServices.js";
 import { usePlatform } from "./usePlatform.js";
 import {
@@ -109,9 +109,22 @@ async function refreshSettingsStore(settingService: ISettingService | undefined)
   return store.inflightRefresh;
 }
 
+/** 设备级设置写入：只更新指定 Host，并刷新该 Host 的快照。 */
+export async function updateSettingsAndRefreshSnapshot(params: {
+  settingService: ISettingService;
+  patch: Partial<AppSettings>;
+}): Promise<void> {
+  await params.settingService.update(params.patch);
+  await refreshSettingsStore(params.settingService);
+}
+
 /** 获取和更新应用设置 */
-export function useSettings() {
-  const { botsService, broadcastService, settingService, zcodeAgentService } = useServices();
+export function useSettings(options: { services?: IServiceAccessor } = {}) {
+  const contextualServices = useServices();
+  // 设置页可在远端 workspace 的 ServiceProvider 下渲染；调用方需要固定设备时显式传 services，
+  // 避免开关写入随环境漂移，而同一分区里的查看器仍读本地 Host。
+  const settingsServices = options.services ?? contextualServices;
+  const { botsService, broadcastService, settingService, zcodeAgentService } = settingsServices;
   const platform = usePlatform();
   const settingsStore = getSettingsStore(settingService);
   const [snapshot, setSnapshot] = useState<SettingsSnapshot>(settingsStore.snapshot);

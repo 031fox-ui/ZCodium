@@ -3004,6 +3004,8 @@ const enUS: Record<string, string> = {
     "Enable Workspace Memory to view saved memories.",
   "settings.memory.viewer.localOnly":
     "Memory details are available only in the local desktop app. Open Memory settings there to view them.",
+  "settings.memory.viewer.remoteUnavailable":
+    "Memory details for remote devices are not available yet.",
   "settings.memory.viewer.title": "Saved workspace memories",
   "settings.memory.viewer.description":
     "Browse memories saved by workspace on this device.",

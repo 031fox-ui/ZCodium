@@ -359,20 +359,36 @@ describe("AgentRuntime background Memory extraction", () => {
     expect(replacementRequestText).toContain(EXTRACTION_PROMPT_MARKER);
   });
 
+  it("schedules Extraction for a remote workspace whose CLI runs on the remote host", async () => {
+    let extractionRequestCount = 0;
+    const runtime = createExtractionRuntime({
+      isRemoteWorkspace: () => true,
+      async generateText(request) {
+        if (isExtractionRequest(request)) extractionRequestCount += 1;
+        return textResult(
+          request,
+          isExtractionRequest(request) ? "Nothing to save." : "main answer",
+        );
+      },
+    });
+
+    await runtime.executeTurn("persist this durable project preference");
+    await runtime.drainMemoryExtractions();
+
+    expect(extractionRequestCount).toBe(1);
+  });
+
   it.each<{
-    isRemoteWorkspace?: () => boolean;
     memory?: { enabled?: boolean; use?: boolean };
     name: string;
     taskType?: SessionTaskType;
   }>([
-    { isRemoteWorkspace: () => true, name: "remote workspace" },
     { name: "child task", taskType: "subagent_child" },
     { memory: { enabled: false }, name: "disabled feature" },
     { memory: { use: false }, name: "disabled use" },
   ])("does not schedule Extraction for $name", async (input) => {
     let extractionRequestCount = 0;
     const runtime = createExtractionRuntime({
-      isRemoteWorkspace: input.isRemoteWorkspace,
       memory: input.memory,
       taskType: input.taskType,
       async generateText(request) {
