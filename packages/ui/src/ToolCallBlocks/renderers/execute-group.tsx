@@ -88,6 +88,7 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
     intl,
     childToolCalls.map((child) => child.toolCall.status),
   );
+  const failedCount = childToolCalls.filter((child) => child.toolCall.status === "failed").length;
   const renderContent = useCallback(
     () => (
       <div className="ms-2 space-y-2 border-border border-s ps-3.5">
@@ -142,7 +143,10 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
           ? `execute:${toolCall.toolId}:${latestChild.toolCall.toolId}:${runningActionLabel ?? "running"}:${latestCommand ?? "command"}`
           : `execute:${toolCall.toolId}:done:${completedSummary}`
       }
-      statusLabel={statusLabel}
+      statusLabel={
+        failedCount > 0 ? intl.formatMessage({ id: "chat.toolCall.status.failed" }) : statusLabel
+      }
+      showFailureStatus={failedCount > 0}
       isRunning={isRunning}
       title={isOfficeMode ? undefined : isRunning && latestCommand ? latestCommand : toolCall.title}
       expandedTitle={toolCall.title}

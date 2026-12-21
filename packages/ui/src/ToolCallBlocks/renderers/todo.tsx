@@ -59,7 +59,8 @@ export function TodoToolCallBlock(context: ToolCallBlockRenderContext) {
     activeStep?.title ?? toolCall.title ?? intl.formatMessage({ id: "todo.panel.currentTask" });
   const secondaryText = plan ? `${completedCount}/${plan.length}` : context.statusLabel;
   const primaryTextNode = useMemo(
-    () => <span className="min-w-0 truncate text-foreground-subtlest">{primaryText}</span>,
+    // 当前待办标题是摘要正文，与工具摘要同一层级；subtlest 只留给固定类别标签。
+    () => <span className="min-w-0 truncate text-foreground-subtle">{primaryText}</span>,
     [primaryText],
   );
   const secondaryTextNode = useMemo(

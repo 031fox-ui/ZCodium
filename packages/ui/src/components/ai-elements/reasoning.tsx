@@ -420,7 +420,7 @@ export const ReasoningTrigger = memo(
         data-testid={TID_CHAT_REASONING_TRIGGER}
         data-sticky-active={stickyActive ? "true" : undefined}
         className={cn(
-          "group/reasoning inline-flex max-w-full min-w-0 items-center gap-2 self-start text-ui-base transition-colors",
+          "summary-hover-text group/reasoning inline-flex max-w-full min-w-0 items-center gap-2 self-start text-ui-base transition-colors",
           className,
           stickyActive && "relative z-20 bg-background px-1",
         )}
@@ -430,7 +430,7 @@ export const ReasoningTrigger = memo(
           <>
             {/* thinking 会在长流式回复里持续存在，旋转 loader 会长期占用渲染资源；
             运行态保留文案扫光，图标固定为静态思考语义。 */}
-            <BrainIcon className="size-4 shrink-0 text-foreground-subtlest" />
+            <BrainIcon className="size-4 shrink-0 text-foreground-subtlest group-hover/reasoning:text-foreground" />
             {/* 右侧流式摘要是可伸缩内容；如果左侧标签也参与 flex shrink，
                 长摘要会把思考状态标签挤成多行。固定语义标签宽度，只让摘要占剩余空间。 */}
             <span className="shrink-0 whitespace-nowrap" data-reasoning-label="true">

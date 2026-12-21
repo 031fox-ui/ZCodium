@@ -311,6 +311,12 @@ export function ChangesGroupToolCallBlock(context: ToolCallBlockRenderContext) {
       animateSummaryContent={context.isRunning}
       disableSummaryContentAnimation={context.disableSummaryContentAnimation}
       summaryContentKey={`changes:${toolCall.toolId}:${context.isRunning ? `${latest?.child.toolCall.toolId ?? "running"}:${actionText ?? "changing"}:${latestFile?.path ?? "file"}` : files.map((file) => file.path).join("|")}`}
+      statusLabel={
+        childToolCalls.some((child) => child.toolCall.status === "failed")
+          ? intl.formatMessage({ id: "chat.toolCall.status.failed" })
+          : undefined
+      }
+      showFailureStatus={childToolCalls.some((child) => child.toolCall.status === "failed")}
       isRunning={context.isRunning}
       title={toolCall.title}
       renderContent={renderContent}

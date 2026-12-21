@@ -16,6 +16,10 @@
 10. 「添加上下文」（@ 面板）里的内置插件仍显示 manifest 英文名/描述（如 `Node Repl Host`）。
 11. 回复语言提醒词没有明确要求工具调用短描述也使用目标语言。
 12. 工具摘要只能固定优先描述，无法切换为显示指令或两者都显示；思考头部没有实时秒数；无法查看思考/读取的约数 token 量。
+13. 工具摘要悬停时文字颜色不加深；官方 4.2 有整行加深反馈，本地缺失。
+14. 失败时只有 edit/execute/MCP 的摘要文字变红；待办、读取、搜索、合并组等仍用普通灰色，MCP 摘要的服务器名/工具名也不红。
+15. 读取与搜索工具块不能展开，看不到模型实际读到的文件内容 / grep 结果。
+16. 终端块展开后会把模型写的描述隐藏，展开看命令时丢失上下文；待办摘要文字比同级工具摘要更淡。
 
 ## 产品规则
 
@@ -37,8 +41,32 @@
 - 工具调用失败（`toolCall.status === "failed"`）时摘要文字用 `text-destructive`：执行工具把描述/指令染红；编辑工具把文件名与所在路径一起染红，`+N/-N` 计数保持原色。类型标签、图标与固定前缀保持原色。
 - 思考头部实时秒数与约数 token（`showApproxTokenCount`）同见上述设置 spec；读取工具摘要尾部追加 `≈ N tok`（与描述同色 `text-foreground-subtle`，不再以 `·` 分隔）。
 
-### 添加上下文插件本地化
+### 摘要悬停加深（官方 4.2 对齐）
 
+- 鼠标悬停工具摘要行、思考摘要行时，整行文字加深到 `foreground`；图标同步加深，箭头只改变透明度/旋转。
+- 实现用 `.summary-hover-text:hover { -webkit-text-fill-color: var(--color-foreground) }`，而不是 `color`：思考运行态的扫光类把 `color` 设成 transparent，只有文字填充色能同时覆盖扫光与子元素自己的 `text-foreground-subtle/subtlest`。
+- 身份色子代理名、失败行的 diff 计数/`≈ tok` 用 `data-summary-preserve-color` 保持自身颜色；正常悬停时固定小尾巴仍随整行加深。
+- 只在 `@media (hover: hover)` 生效，触屏不引入常驻加深。
+
+### 失败摘要统一着色
+
+- 所有通过 `ToolLayout` 声明 `showFailureStatus` 的工具摘要行，摘要正文（`primaryText`/`secondaryText`/文件名等）统一用 destructive 文字填充；失败行悬停仍保持红色。
+- 类别标签（`工具摘要` 的固定前缀，如「终端」「MCP」「读取」）、图标、diff 计数与 `≈ tok` 保持原色；`data-summary-preserve-color` 是统一的保留色出口。
+- MCP 失败时服务器名与工具名改红，`MCP` 类别标签与 `≈ tok` 不变。
+- 合并组（execute-group / changes-group）在任一子调用失败时显示失败状态并染红汇总文字；CUA 组内联「失败」字样改红。
+
+### 读取 / 搜索内容展开
+
+- 读取块（`read`）摘要行可展开，展示模型实际读到的内容（协议里带行号的 model content）；失败时展示错误正文。
+- 搜索块（`search`，含 grep/glob/列表查询）摘要行可展开，展示模型看到的结果文本；失败时展示错误正文。
+- 两块只有存在可展示文本或错误时可展开；展开区限高 72（Tailwind `max-h-72`）并可滚动，不额外请求远端数据。
+- 读取块的 `≈ N tok` 继续按同一份结果文本估算，展开前后口径一致。
+
+### 终端摘要描述常显
+
+- 终端（execute）块收起与展开都保留描述/命令摘要；展开后不再用 `hideSecondaryTextWhenOpen` 隐藏它，避免看完整命令时丢失模型写的动作说明。
+
+### 添加上下文插件本地化
 - `@` 面板的插件条目与设置页共用同一解析：内置插件优先取 `resolveBuiltinPluginLocalizedName/Description`（如 `Node Repl Host` → 「Node REPL 宿主」），再回退 market listing 与 manifest 文案。无 market listing 的内置插件不再露出英文 manifest 描述。
 
 ### 回复语言覆盖工具调用描述
@@ -91,6 +119,9 @@
 - 时间线：`packages/ui/src/v4/ConversationTimeline.tsx` 管滚动来源与 guard；`timelineScrollAnchor.ts` 提供纯函数 `isViewportGeometryReflow`。
 - 遮罩拦截：`ConversationTimeline.tsx` 根节点底部透明层。
 - 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText(input, mode)`，`execute-group.tsx` 复用；失败染红在同一文件（secondaryText）与 `edit.tsx`（`fileNameClassName`）/`renderers.tsx`（`renderFileChip`）完成。
+- 摘要悬停与失败统一着色：`packages/ui/src/styles.css` 的 `.summary-hover-text` / `[data-summary-failed]`；`ToolLayout.tsx` 把 `showFailureStatus` 传给 `ToolSummaryRow.tsx`；固定小尾巴与身份色通过 `data-summary-preserve-color` 保留。
+- 读取/搜索展开：`ToolCallBlocks/renderers/read.tsx`、`search.tsx`；结果文本由 `ToolCallBlocks/renderers.tsx` 的 `extractToolCallOutputText` 统一提取（经 `shared.tsx` 导出）。
+- 合并组失败：`execute-group.tsx` / `changes-group.tsx` 统计子调用失败并设置 `showFailureStatus`；`cua-group.tsx` 内联失败字样。
 - 添加上下文本地化：`packages/ui/src/mentions/providers/pluginsMentionProvider.ts`（复用 `pluginStoreListing.ts` 的内置名/描述解析）。
 - 回复语言：`apps/zcode-cli/packages/core/src/runtime/helpers/runtime-reminders.ts` 的 `buildLanguageReminderBody`；文档 `docs/i18n/agent-reply-language.md`。
 - 子代理快照：Host `packages/services/src/node.ts`（`readSubagentRuntimeConfig` 合并设置）；CLI `bootstrap/app/create-app.ts`（启动快照 + 每轮 loader）；`core/subagent/definitions.ts` 的 `AgentDefinitionsSnapshot.maxParallel` 与同文件席位闸门 `createSubagentSeatGate`；`core/subagent/runner.ts` 前台/后台入口占用席位。
@@ -105,6 +136,9 @@
 - 子智能体会话离底时点击渐隐区不会命中后面消息；滚轮仍可滚动。
 - Bash 调用带 description 时摘要按模式显示 description / 指令 / 两者，展开仍显示真实命令；结果框最高 10 行。
 - 失败的工具调用摘要文字变红：执行工具染红描述或指令，编辑工具染红文件名与路径（`+N/-N` 不变）；类型标签与图标颜色不变。
+- 悬停工具/思考摘要行时文字与图标加深；失败行悬停仍保持红色；子代理身份色与 `≈ tok` 不被覆盖。
+- 读取块展开能看到模型读到的文件文本（含行号），搜索块展开能看到 grep/glob 结果；无结果的失败卡片展开能看到错误正文。
+- 终端块展开后描述/命令摘要仍显示；待办摘要标题使用 `text-foreground-subtle`。
 - 在 `@` 面板搜索插件，`node-repl-host` 显示「Node REPL 宿主」及本地化描述（中文界面）。
 - 选择目标回复语言后，提醒词包含「工具调用短动作描述也用该语言」，且不包含具体示例文案。
 - 修改子代理模型（内置/插件）后，在已打开会话直接发下一条消息即用新模型；运行中的子代理不被中断。

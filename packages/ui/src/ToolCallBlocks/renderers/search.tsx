@@ -1,9 +1,10 @@
 import { SearchIcon } from "lucide-react";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolSnapshotFieldNotice } from "@/ToolCallBlocks/ToolSnapshotFieldNotice.js";
 import { ToolLayout } from "../ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "../shared.js";
+import { extractToolCallOutputText } from "../shared.js";
 
 const SEARCH_TOOL_ICON = <SearchIcon className="size-4 shrink-0 text-foreground-subtle" />;
 
@@ -95,6 +96,34 @@ export function SearchToolCallBlock(context: ToolCallBlockRenderContext) {
     () => <span className="truncate">{searchPrimaryText}</span>,
     [searchPrimaryText],
   );
+  // grep/glob/列表查询的模型可见结果都是文本；之前完全没有展示出口。
+  const outputText = useMemo(() => extractToolCallOutputText(toolCall.output), [toolCall.output]);
+  const visibleError = toolCall.status === "failed" ? errorText : undefined;
+  const hasExpandableContent = Boolean(outputText.trim() || visibleError);
+  const contentLabel = intl.formatMessage({ id: "chat.toolCall.search.results" });
+  const renderContent = useCallback(
+    () => (
+      <div className="space-y-2 py-1" data-testid="search-expanded-content">
+        {outputText ? (
+          <div className="max-h-72 overflow-auto rounded-xl border border-border bg-panel px-4 py-3">
+            <p className="mb-2 text-ui-xs font-medium text-foreground-subtlest">{contentLabel}</p>
+            <pre className="whitespace-pre-wrap break-words font-mono text-ui-base text-foreground-subtle">
+              {outputText}
+            </pre>
+          </div>
+        ) : null}
+        {visibleError ? (
+          <p
+            className="whitespace-pre-wrap break-words rounded-lg bg-destructive/10 px-3 py-2 text-ui-base text-destructive"
+            data-testid="search-error-surface"
+          >
+            {visibleError}
+          </p>
+        ) : null}
+      </div>
+    ),
+    [contentLabel, outputText, visibleError],
+  );
 
   return (
     <>
@@ -102,7 +131,8 @@ export function SearchToolCallBlock(context: ToolCallBlockRenderContext) {
         toolId={toolCall.toolId}
         icon={SEARCH_TOOL_ICON}
         showIcon={context.showIcon !== false}
-        canToggle={false}
+        canToggle={hasExpandableContent && (context.canToggle ?? true)}
+        forceOpen={hasExpandableContent && (context.forceOpen ?? false)}
         kindLabel={
           context.kindLabelOverride ??
           intl.formatMessage({
@@ -118,7 +148,7 @@ export function SearchToolCallBlock(context: ToolCallBlockRenderContext) {
         showFailureStatus={toolCall.status === "failed"}
         isRunning={isRunning}
         title={toolCall.title}
-        content={null}
+        renderContent={hasExpandableContent ? renderContent : undefined}
       />
       <ToolSnapshotFieldNotice
         refs={toolCall.snapshotRefs ?? []}
