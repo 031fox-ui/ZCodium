@@ -8,8 +8,7 @@
 name: upstream-audit
 
 on:
-  schedule:
-    - cron: "*/30 * * * *"
+  # 原每 30 分钟定时审计已关掉（减少 GitHub 请求）；需要时在 Actions 页面手动运行。
   workflow_dispatch:
 
 jobs:
