@@ -1,4 +1,6 @@
 import type { SubagentRow, ToolCallRow } from "@zcode/shared/zcode-protocol-v4";
+import type { IntlInstance } from "@/i18n/IntlProvider.js";
+import { joinFilePath } from "@/lib/path.js";
 import {
   isExecuteToolCall,
   isExploreToolCall,
@@ -6,6 +8,8 @@ import {
 } from "@/lib/exploreToolCall.js";
 import type { TaskChatToolCallTreeNode } from "@/lib/toolCallTree.js";
 import { resolveToolCallIdentity } from "@/lib/toolIdentity.js";
+import { readRawToolCallFileSummaries } from "@/ToolCallBlocks/fileSummaries.js";
+import { buildReadSummary } from "@/ToolCallBlocks/renderers/read.js";
 import {
   isConversationReasoningRowVisible,
   type ConversationReasoningVisibility,
@@ -98,6 +102,159 @@ function isExecuteToolCallRow(row: AssistantWorkRow): row is ToolCallRow {
 function isChangesToolCallRow(row: AssistantWorkRow): row is ToolCallRow {
   if (!isToolCallRow(row)) return false;
   return resolveToolCallIdentity(toolCallRowToLegacyNode(row).toolCall).family === "file-write";
+}
+
+/**
+ * 轮次底部「已工作 / 已出错」后的操作数量汇总。
+ *
+ * 计数口径：
+ * - 命令：shell / node-repl 调用次数（一个工具调用算一次，不猜测命令里的 `&&`）。
+ * - 读取：读取工具命中的去重文件路径；路径解析不到的调用按一次计。
+ * - 修改：编辑工具命中的去重文件路径；路径解析不到的调用按一次计。
+ * - 搜索：Grep / Glob 等本地搜索调用；WebSearch 归入网页。
+ * - 网页：WebFetch + WebSearch 调用次数。
+ * - 其他：子代理、MCP、技能、工作流等剩余工具调用；待办与提问不算操作。
+ * 命令/搜索/网页/其他按调用次数计，失败与取消也算尝试过；
+ * 读取/修改只计成功调用，避免把被拒绝的写入说成已改文件。
+ */
+export interface AssistantOperationCounts {
+  commands: number;
+  reads: number;
+  changes: number;
+  searches: number;
+  web: number;
+  other: number;
+}
+
+const readPathByRow = new WeakMap<ToolCallRow, string | null>();
+const changedPathsByRow = new WeakMap<ToolCallRow, readonly string[]>();
+
+function readPathForRow(row: ToolCallRow): string | null {
+  const cached = readPathByRow.get(row);
+  if (cached !== undefined) return cached;
+  const path = buildReadSummary(toolCallRowToLegacyNode(row).toolCall)?.path ?? null;
+  readPathByRow.set(row, path);
+  return path;
+}
+
+function changedPathsForRow(row: ToolCallRow): readonly string[] {
+  const cached = changedPathsByRow.get(row);
+  if (cached) return cached;
+  const tool = toolCallRowToLegacyNode(row).toolCall;
+  const paths = readRawToolCallFileSummaries(tool.raw, tool)
+    .map((summary) => summary.path)
+    .filter((path): path is string => Boolean(path));
+  changedPathsByRow.set(row, paths);
+  return paths;
+}
+
+function normalizeCountedPath(path: string, workspacePath?: string): string {
+  const joined = (workspacePath ? joinFilePath(workspacePath, path) : path).replaceAll("\\", "/");
+  // 只做词法归一：`..` 回退与重复分隔符不应把同一文件算成两个。
+  const parts: string[] = [];
+  for (const part of joined.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === ".." && parts.length > 0 && parts.at(-1) !== "..") parts.pop();
+    else parts.push(part);
+  }
+  return parts.join("/");
+}
+
+function isSkippedOperationFamily(family: ReturnType<typeof resolveToolCallIdentity>["family"]) {
+  // 待办与提问不是「执行了什么操作」，放进汇总会把一次计划更新说成工具调用。
+  return family === "todo" || family === "ask-user-question";
+}
+
+export function collectAssistantOperationCounts(
+  rows: readonly AssistantWorkRow[],
+  workspacePath?: string,
+): AssistantOperationCounts {
+  const counts: AssistantOperationCounts = {
+    commands: 0,
+    reads: 0,
+    changes: 0,
+    searches: 0,
+    web: 0,
+    other: 0,
+  };
+  const readPaths = new Set<string>();
+  const changedPaths = new Set<string>();
+  for (const row of rows) {
+    if (row.kind !== "toolCall") continue;
+    // 审批中/输入流式的调用还没真正执行；终态轮一般不会留下它们，这里仍按契约排除。
+    if (row.status === "pendingApproval" || row.status === "inputStreaming") continue;
+    const tool = toolCallRowToLegacyNode(row).toolCall;
+    const identity = resolveToolCallIdentity(tool);
+    const toolName = identity.toolName ?? tool.toolName ?? "";
+    if (isSkippedOperationFamily(identity.family)) continue;
+    if (identity.family === "file-read") {
+      // 「读了几个文件 / 改了几个文件」只认成功调用；失败或中断的读写没有产生事实。
+      if (row.status !== "success") continue;
+      const path = readPathForRow(row);
+      if (path) readPaths.add(normalizeCountedPath(path, workspacePath));
+      else counts.reads += 1;
+      continue;
+    }
+    if (identity.family === "file-write") {
+      if (row.status !== "success") continue;
+      const paths = changedPathsForRow(row);
+      if (paths.length === 0) counts.changes += 1;
+      for (const path of paths) changedPaths.add(normalizeCountedPath(path, workspacePath));
+      continue;
+    }
+    if (identity.family === "shell" || identity.family === "node-repl") {
+      counts.commands += 1;
+      continue;
+    }
+    if (identity.family === "search") {
+      const normalizedName = toolName.toLowerCase();
+      if (normalizedName === "websearch" || normalizedName === "web_search") counts.web += 1;
+      else counts.searches += 1;
+      continue;
+    }
+    if (identity.family === "web-fetch") {
+      counts.web += 1;
+      continue;
+    }
+    counts.other += 1;
+  }
+  counts.reads += readPaths.size;
+  counts.changes += changedPaths.size;
+  return counts;
+}
+
+export function formatAssistantOperationSummary(
+  counts: AssistantOperationCounts,
+  intl: IntlInstance,
+): string | null {
+  const entries = [
+    ["commands", "chat.history.ops.commands"],
+    ["reads", "chat.history.ops.reads"],
+    ["changes", "chat.history.ops.changes"],
+    ["searches", "chat.history.ops.searches"],
+    ["web", "chat.history.ops.web"],
+    ["other", "chat.history.ops.other"],
+  ] as const;
+  const parts = entries
+    .filter(([category]) => counts[category] > 0)
+    .map(([category, key]) => {
+      const count = counts[category];
+      return intl.formatMessage({ id: `${key}.${count === 1 ? "one" : "other"}` }, { count });
+    });
+  return parts.length > 0
+    ? parts.join(intl.formatMessage({ id: "chat.history.ops.separator" }))
+    : null;
+}
+
+export function formatAssistantWorkOperations(
+  rows: readonly AssistantWorkRow[],
+  intl: IntlInstance,
+  workspacePath?: string,
+): string | null {
+  return formatAssistantOperationSummary(
+    collectAssistantOperationCounts(rows, workspacePath),
+    intl,
+  );
 }
 
 function shouldDeferUnclassifiedShellToolCall(row: AssistantWorkRow): boolean {

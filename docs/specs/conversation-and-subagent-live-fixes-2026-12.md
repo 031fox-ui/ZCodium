@@ -20,6 +20,7 @@
 14. 失败时只有 edit/execute/MCP 的摘要文字变红；待办、读取、搜索、合并组等仍用普通灰色，MCP 摘要的服务器名/工具名也不红。
 15. 读取与搜索工具块不能展开，看不到模型实际读到的文件内容 / grep 结果。
 16. 终端块展开后会把模型写的描述隐藏，展开看命令时丢失上下文；待办摘要文字比同级工具摘要更淡。
+17. 轮次结束/意外终止的「已工作 x 分 xx 秒」「已出错」只表达耗时/状态，看不出这轮执行了多少命令、读改了多少文件。
 
 ## 产品规则
 
@@ -65,6 +66,20 @@
 ### 终端摘要描述常显
 
 - 终端（execute）块收起与展开都保留描述/命令摘要；展开后不再用 `hideSecondaryTextWhenOpen` 隐藏它，避免看完整命令时丢失模型写的动作说明。
+
+### 轮次操作数量汇总
+
+- 「已工作 x 分 xx 秒」「已处理」「已停止」「已出错」这一行后面追加本工作段的操作数量，例如「已工作 2 分 13 秒 · 执行 5 个命令 · 读取 3 个文件 · 修改 2 个文件」。没有可统计操作时只显示原时长/状态。
+- 统计源是 `ConversationTurnWorkSegment.assistantWorkRows`（未经分组、折叠裁剪的工作行），不读 `flowItems` 或分组后的 render items；子代理内部操作不在父转录里，只计 Agent/Task 调用一次。
+- 计数口径：
+  - 命令：`shell` / `node-repl` 调用次数；失败与取消的调用也计（确实执行过）。
+  - 读取：成功读取工具命中的去重文件路径；路径解析不到时按一次计。
+  - 修改：成功写类工具（Edit/Write/ApplyPatch 等）命中的去重文件路径；失败/取消的写入不计。
+  - 搜索：Grep/Glob 等本地搜索调用次数；WebSearch 归入网页。
+  - 网页：WebFetch + WebSearch 调用次数。
+  - 其他：子代理、MCP、技能、工作流等剩余工具调用；待办与提问不计。
+- 分类复用 `resolveToolCallIdentity` 的 family；路径用词法归一（分隔符、`.`、`..`）去重，不访问文件系统。数量为 0 的类别不显示，类别之间用同一条 `·` 分隔。
+- 只在主会话时间线实现；只读分享时间线尚未接入。
 
 ### 添加上下文插件本地化
 - `@` 面板的插件条目与设置页共用同一解析：内置插件优先取 `resolveBuiltinPluginLocalizedName/Description`（如 `Node Repl Host` → 「Node REPL 宿主」），再回退 market listing 与 manifest 文案。无 market listing 的内置插件不再露出英文 manifest 描述。
@@ -121,6 +136,7 @@
 - 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText(input, mode)`，`execute-group.tsx` 复用；失败染红在同一文件（secondaryText）与 `edit.tsx`（`fileNameClassName`）/`renderers.tsx`（`renderFileChip`）完成。
 - 摘要悬停与失败统一着色：`packages/ui/src/styles.css` 的 `.summary-hover-text` / `[data-summary-failed]`；`ToolLayout.tsx` 把 `showFailureStatus` 传给 `ToolSummaryRow.tsx`；固定小尾巴与身份色通过 `data-summary-preserve-color` 保留。
 - 读取/搜索展开：`ToolCallBlocks/renderers/read.tsx`、`search.tsx`；结果文本由 `ToolCallBlocks/renderers.tsx` 的 `extractToolCallOutputText` 统一提取（经 `shared.tsx` 导出）。
+- 轮次操作汇总：`v4/conversationAssistantWorkItems.ts` 的 `collectAssistantOperationCounts` / `formatAssistantOperationSummary` / `formatAssistantWorkOperations`（WeakMap 缓存按行派生结果）；`v4/ConversationTurnGroup.tsx` 的 `AssistantHistoryStatus` 渲染。
 - 合并组失败：`execute-group.tsx` / `changes-group.tsx` 统计子调用失败并设置 `showFailureStatus`；`cua-group.tsx` 内联失败字样。
 - 添加上下文本地化：`packages/ui/src/mentions/providers/pluginsMentionProvider.ts`（复用 `pluginStoreListing.ts` 的内置名/描述解析）。
 - 回复语言：`apps/zcode-cli/packages/core/src/runtime/helpers/runtime-reminders.ts` 的 `buildLanguageReminderBody`；文档 `docs/i18n/agent-reply-language.md`。
@@ -139,6 +155,7 @@
 - 悬停工具/思考摘要行时文字与图标加深；失败行悬停仍保持红色；子代理身份色与 `≈ tok` 不被覆盖。
 - 读取块展开能看到模型读到的文件文本（含行号），搜索块展开能看到 grep/glob 结果；无结果的失败卡片展开能看到错误正文。
 - 终端块展开后描述/命令摘要仍显示；待办摘要标题使用 `text-foreground-subtle`。
+- 轮次结束/失败后，「已工作…」行后出现操作数量；同一文件多次读取/修改只计一次，失败写入不计入修改；无操作时只显示时长/状态。
 - 在 `@` 面板搜索插件，`node-repl-host` 显示「Node REPL 宿主」及本地化描述（中文界面）。
 - 选择目标回复语言后，提醒词包含「工具调用短动作描述也用该语言」，且不包含具体示例文案。
 - 修改子代理模型（内置/插件）后，在已打开会话直接发下一条消息即用新模型；运行中的子代理不被中断。

@@ -81,6 +81,7 @@ import {
   ENABLE_CUA_TOOL_CALL_GROUPING,
   ENABLE_EXPLORE_TOOL_CALL_GROUPING,
   ENABLE_TERMINAL_TOOL_CALL_GROUPING,
+  formatAssistantWorkOperations,
   type ConversationAssistantWorkRenderItem,
 } from "@/v4/conversationAssistantWorkItems.js";
 import type { ConversationCuaGroupEvent } from "@/v4/conversationCuaGroups.js";
@@ -652,18 +653,26 @@ function AssistantHistoryStatus({
   highspeed,
   highspeedMeta,
   sourceCommandIds,
+  workspacePath,
 }: {
   segment: ConversationTurnWorkSegment;
   open: boolean;
   highspeed: boolean;
   highspeedMeta?: HighspeedMessageMeta;
   sourceCommandIds: readonly string[];
+  workspacePath?: string;
 }) {
   const { intl, locale } = useZCodeIntl();
   const { setHeaderRef, stickyActive } = useStickyExpandedHeader({
     kind: "taskProcess",
     expanded: open,
   });
+  // 终止态 footer 同时承担「这轮做了什么」的折叠汇总：命令/读取/修改/搜索/网页/其他。
+  // 计数只看本工作段行，子代理内部操作不在父转录里，天然不重复计。
+  const operationSummary = useMemo(
+    () => formatAssistantWorkOperations(segment.assistantWorkRows, intl, workspacePath),
+    [intl, segment.assistantWorkRows, workspacePath],
+  );
   const topicInterrupted = useBotTopicInterruption(sourceCommandIds);
   const durationLabel = formatConversationWorkDuration(
     segment.workStatus?.durationMs,
@@ -712,6 +721,15 @@ function AssistantHistoryStatus({
           >
             {label}
           </span>
+          {operationSummary ? (
+            <span
+              className="min-w-0 truncate tabular-nums"
+              data-testid={testId("assistant-history-operation-summary", segment.key)}
+              title={operationSummary}
+            >
+              · {operationSummary}
+            </span>
+          ) : null}
           {!segment.assistantHistoryDefaultOpen ? (
             <ChevronRightIcon
               aria-hidden
@@ -907,6 +925,7 @@ function ConversationWorkSegmentFlow({
                 highspeed={highspeed}
                 highspeedMeta={highspeedMeta}
                 sourceCommandIds={sourceCommandIds}
+                workspacePath={context.workspacePath}
               />
             ) : null}
             {content}
@@ -920,6 +939,7 @@ function ConversationWorkSegmentFlow({
           open={open}
           highspeed={highspeed}
           highspeedMeta={highspeedMeta}
+          workspacePath={context.workspacePath}
         />
       ) : null}
     </Collapsible>
@@ -1294,6 +1314,7 @@ function ConversationBackgroundResultWork({
             open={backgroundHistoryExpanded}
             highspeed={false}
             sourceCommandIds={backgroundHistorySourceCommandIds}
+            workspacePath={context.workspacePath}
           />
           <ConversationAssistantWorkItems
             rows={unit.assistantHistoryRows}
