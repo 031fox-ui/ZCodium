@@ -10,7 +10,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolLayout } from "../ToolLayout.js";
 import { ToolSnapshotFieldNotice } from "@/ToolCallBlocks/ToolSnapshotFieldNotice.js";
 import type { ToolCallBlockRenderContext } from "../shared.js";
-import { renderFilePath } from "../shared.js";
+import { extractToolCallOutputText, renderFilePath } from "../shared.js";
 
 const READ_TOOL_ICON = <SearchIcon className="size-4 shrink-0 text-foreground-subtle" />;
 
@@ -252,53 +252,47 @@ export function ReadFileChip({
   );
 }
 
-/**
- * 读取结果正文：只用它估算「模型读到了多少 tok」，不影响摘要展示。
- * 兼容 string / {output|text} / content[{type:'text',text}] 三类常见输出形状。
- */
-function extractReadResultText(output: unknown): string {
-  if (typeof output === "string") {
-    return output;
-  }
-  if (!isPlainRecord(output)) {
-    return "";
-  }
-  const direct = readStringField(output, ["output", "text"]);
-  if (direct) {
-    return direct;
-  }
-  const parts: string[] = [];
-  for (const item of Array.isArray(output.content) ? output.content : []) {
-    if (typeof item === "string") {
-      parts.push(item);
-      continue;
-    }
-    if (!isPlainRecord(item)) {
-      continue;
-    }
-    const nestedContent = isPlainRecord(item.content) ? item.content : null;
-    const text =
-      (nestedContent && readStringField(nestedContent, ["text"])) ??
-      readStringField(item, ["text"]);
-    if (text) {
-      parts.push(text);
-    }
-  }
-  return parts.join("\n");
-}
-
 export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
   const { intl, locale } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, onOpenCodeViewer } = context;
   const { toolCall } = toolCallNode;
   const summary = buildReadSummary(toolCall);
+  // 模型实际读到的正文（协议里的 model content，文本读取带行号）。
+  const readContentText = useMemo(
+    () => extractToolCallOutputText(toolCall.output),
+    [toolCall.output],
+  );
   // 读取工具给模型读了多少 tok：本地粗略估算，设置关闭时不计算。
   const approxTokens = useMemo(
     () =>
-      context.showApproxTokenCount === false
-        ? 0
-        : estimateApproximateTokenCount(extractReadResultText(toolCall.output)),
-    [context.showApproxTokenCount, toolCall.output],
+      context.showApproxTokenCount === false ? 0 : estimateApproximateTokenCount(readContentText),
+    [context.showApproxTokenCount, readContentText],
+  );
+  const visibleError = toolCall.status === "failed" ? errorText : undefined;
+  const hasExpandableContent = Boolean(readContentText.trim() || visibleError);
+  const contentLabel = intl.formatMessage({ id: "chat.toolCall.read.content" });
+  const renderContent = useCallback(
+    () => (
+      <div className="space-y-2 py-1" data-testid="read-expanded-content">
+        {readContentText ? (
+          <div className="max-h-72 overflow-auto rounded-xl border border-border bg-panel px-4 py-3">
+            <p className="mb-2 text-ui-xs font-medium text-foreground-subtlest">{contentLabel}</p>
+            <pre className="whitespace-pre-wrap break-words font-mono text-ui-base text-foreground-subtle">
+              {readContentText}
+            </pre>
+          </div>
+        ) : null}
+        {visibleError ? (
+          <p
+            className="whitespace-pre-wrap break-words rounded-lg bg-destructive/10 px-3 py-2 text-ui-base text-destructive"
+            data-testid="read-error-surface"
+          >
+            {visibleError}
+          </p>
+        ) : null}
+      </div>
+    ),
+    [contentLabel, readContentText, visibleError],
   );
   const canOpenPreview = summary?.entryType === "file" && Boolean(onOpenCodeViewer);
   const openFilePreview = useCallback(() => {
@@ -328,7 +322,8 @@ export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
         toolId={toolCall.toolId}
         icon={READ_TOOL_ICON}
         showIcon={context.showIcon !== false}
-        canToggle={false}
+        canToggle={hasExpandableContent && (context.canToggle ?? true)}
+        forceOpen={hasExpandableContent && (context.forceOpen ?? false)}
         kindLabel={intl.formatMessage({
           id: isRunning ? "chat.toolCall.read.reading" : "chat.toolCall.kind.read",
         })}
@@ -349,7 +344,7 @@ export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
         showFailureStatus={toolCall.status === "failed"}
         isRunning={isRunning}
         title={toolCall.title}
-        content={null}
+        renderContent={hasExpandableContent ? renderContent : undefined}
       />
       <ToolSnapshotFieldNotice
         refs={toolCall.snapshotRefs ?? []}

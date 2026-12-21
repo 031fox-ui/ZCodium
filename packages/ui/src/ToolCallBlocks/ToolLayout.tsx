@@ -328,6 +328,7 @@ function ToolLayoutComponent({
         contentRefreshVersion={summaryContentRefreshVersion}
         diffCount={shouldShowDiffCount ? diffCount : undefined}
         disableContentAnimation={disableSummaryContentAnimation}
+        failed={showFailureStatus}
         forceOpen={forceOpen}
         icon={summaryIcon}
         isExpanded={isExpanded}

@@ -13,6 +13,48 @@ import type {
   RawToolCallFileSummary,
 } from "@/ToolCallBlocks/fileSummaryTypes.js";
 
+/**
+ * 提取工具结果的可见文本：模型可见内容在协议里是字符串（读取/搜索的 model content），
+ * 历史记录与兜底路径也可能给 {output|text|content} 或 content 块数组。
+ * 只做机械提取，不解析搜索结果或文件内容的语义。
+ */
+export function extractToolCallOutputText(output: unknown): string {
+  if (typeof output === "string") {
+    return output;
+  }
+  if (typeof output === "number" || typeof output === "boolean" || typeof output === "bigint") {
+    return String(output);
+  }
+  if (Array.isArray(output)) {
+    return output
+      .map((item) => extractToolCallOutputText(item))
+      .filter((item) => item.length > 0)
+      .join("\n");
+  }
+  if (typeof output !== "object" || output === null) {
+    return "";
+  }
+
+  const record = output as Record<string, unknown>;
+  for (const key of ["output", "text", "content", "result", "stdout", "message"] as const) {
+    const value = record[key];
+    if (typeof value === "string" && value.trim().length > 0) {
+      return value;
+    }
+  }
+  if (Array.isArray(record.content)) {
+    const contentText = extractToolCallOutputText(record.content);
+    if (contentText.length > 0) {
+      return contentText;
+    }
+  }
+  const nested = record.rawOutput;
+  if (nested !== undefined && nested !== output) {
+    return extractToolCallOutputText(nested);
+  }
+  return "";
+}
+
 export function renderDiffCount(
   changeStat?: {
     added: number;
@@ -178,7 +220,11 @@ export function renderJoinedFileChips(
     <div className="inline-flex min-w-0 items-center">
       {summaries.map((summary, index) => (
         <span key={summary.path} className="inline-flex min-w-0 items-center">
-          {index > 0 ? <span className="mx-1 text-foreground-subtlest">,</span> : null}
+          {index > 0 ? (
+            <span className="mx-1 text-foreground-subtlest" data-summary-preserve-color>
+              ,
+            </span>
+          ) : null}
           {renderFileChip({
             summary,
             clickable: options.clickable,

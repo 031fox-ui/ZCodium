@@ -134,6 +134,7 @@ function BackgroundAgentProcessRow({ label, children }: { label: string; childre
 function AgentNameText({ color, name }: { color: AgentColor; name: string }) {
   return (
     <span
+      data-summary-preserve-color
       className={cn(
         // 子智能体名在 tool summary 行内不能依赖字体基线对齐。
         // inline-flex 负责垂直居中，1.5 倍行高保持和周围摘要文字一致的阅读节奏。

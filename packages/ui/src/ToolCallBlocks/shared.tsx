@@ -9,6 +9,7 @@ export type {
 } from "@/ToolCallBlocks/fileSummaryTypes.js";
 export { readRawToolCallFileSummaries } from "@/ToolCallBlocks/fileSummaries.js";
 export {
+  extractToolCallOutputText,
   getEditKindLabelMessageId,
   renderDiffCount,
   renderFileChip,

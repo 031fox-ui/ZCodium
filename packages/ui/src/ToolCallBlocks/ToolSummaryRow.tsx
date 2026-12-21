@@ -32,6 +32,8 @@ interface ToolSummaryRowProps {
   contentRefreshVersion?: string;
   diffCount?: ReactNode;
   disableContentAnimation: boolean;
+  /** 失败摘要：整行正文统一用 destructive 填充，类别标签与固定小尾巴保持自身颜色。 */
+  failed?: boolean;
   forceOpen: boolean;
   icon: ReactNode;
   isExpanded: boolean;
@@ -73,7 +75,7 @@ function SummaryLeadingContent({
   return (
     <>
       {showIcon ? (
-        <span className="shrink-0 text-foreground-subtlest [&_svg]:text-foreground-subtlest">
+        <span className="shrink-0 text-foreground-subtlest [&_svg]:text-foreground-subtlest group-hover/tool-summary:text-foreground group-hover/tool-summary:[&_svg]:text-foreground">
           {icon}
         </span>
       ) : null}
@@ -109,6 +111,7 @@ function SummaryContent({
   contentRefreshVersion,
   diffCount,
   disableContentAnimation,
+  failed,
   isExpanded,
   primaryText,
   prioritizePrimaryText,
@@ -123,6 +126,7 @@ function SummaryContent({
   | "contentRefreshVersion"
   | "diffCount"
   | "disableContentAnimation"
+  | "failed"
   | "isExpanded"
   | "primaryText"
   | "prioritizePrimaryText"
@@ -163,10 +167,12 @@ function SummaryContent({
         secondaryText={secondaryText}
         trailingText={
           diffCount != null || summaryTrailing != null ? (
-            <>
+            // 固定小尾巴（diff 计数 / ≈ tok）只在失败行保持自身颜色；
+            // 正常悬停仍随整行加深，和官方摘要 hover 一致。
+            <span data-summary-preserve-color={failed ? "true" : undefined}>
               {diffCount}
               {summaryTrailing}
-            </>
+            </span>
           ) : undefined
         }
         enabled={animateContent && !isExpanded}
@@ -178,7 +184,8 @@ function SummaryContent({
 }
 
 export function ToolSummaryRow(props: ToolSummaryRowProps) {
-  const { action, canToggle, forceOpen, isExpanded, title, toggleAriaLabel, toolId } = props;
+  const { action, canToggle, failed, forceOpen, isExpanded, title, toggleAriaLabel, toolId } =
+    props;
   const { setHeaderRef, stickyActive } = useStickyExpandedHeader({
     kind: "block",
     expanded: canToggle && isExpanded,
@@ -197,9 +204,10 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
         role="button"
         tabIndex={0}
         aria-label={action.ariaLabel}
+        data-summary-failed={failed ? "true" : undefined}
         onClick={action.onActivate}
         onKeyDown={(event) => handleToolSummaryActionKeyDown(event, action.onActivate)}
-        className="group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
+        className="summary-hover-text group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused"
         title={title}
       >
         {sharedContent}
@@ -214,6 +222,7 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
           ref={setHeaderRef}
           data-testid={testId(TID_TOOL_SUMMARY_TRIGGER, toolId)}
           data-sticky-active={stickyActive ? "true" : undefined}
+          data-summary-failed={failed ? "true" : undefined}
           role="button"
           tabIndex={0}
           aria-expanded={isExpanded}
@@ -229,7 +238,7 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
             event.currentTarget.click();
           }}
           className={cn(
-            "group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
+            "summary-hover-text group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
             stickyActive && "relative z-20 bg-background px-1",
           )}
           title={title}
@@ -251,7 +260,8 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
   return (
     <div
       data-testid={testId(TID_TOOL_SUMMARY_TRIGGER, toolId)}
-      className="group/tool-summary cursor-default flex w-full items-center gap-2 text-start text-ui-base transition-colors focus-visible:outline-none"
+      data-summary-failed={failed ? "true" : undefined}
+      className="summary-hover-text group/tool-summary cursor-default flex w-full items-center gap-2 text-start text-ui-base transition-colors focus-visible:outline-none"
       title={title}
     >
       {sharedContent}

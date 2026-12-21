@@ -2227,3 +2227,26 @@ html[data-document-hidden] *::after {
 .prompt-mention[data-mention-category="plugins"]::before {
   border-radius: var(--radius-sm);
 }
+
+/* 官方 4.2 摘要悬停：整行文字统一加深到 foreground。
+   用 -webkit-text-fill-color 而不是 color：思考运行态的扫光类把 color 设成 transparent，
+   只有改文字填充色才能既覆盖扫光又覆盖子元素自己的 text-foreground-subtlest/subtle。
+   身份色名字等需要保持自身颜色的节点用 data-summary-preserve-color 恢复 currentColor。 */
+@media (hover: hover) {
+  .summary-hover-text:hover {
+    -webkit-text-fill-color: var(--color-foreground);
+  }
+  .summary-hover-text:hover [data-summary-preserve-color] {
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+/* 失败摘要：整行正文换成 destructive。放在 hover 规则之后，失败行悬停也保持红色；
+   类别标签（固定文案）与 data-summary-preserve-color（diff 计数 / ≈ tok / 身份名）保持原色。 */
+.summary-hover-text[data-summary-failed="true"] {
+  -webkit-text-fill-color: var(--color-destructive);
+}
+.summary-hover-text[data-summary-failed="true"] .tool-summary-kind-label,
+.summary-hover-text[data-summary-failed="true"] [data-summary-preserve-color] {
+  -webkit-text-fill-color: currentColor;
+}

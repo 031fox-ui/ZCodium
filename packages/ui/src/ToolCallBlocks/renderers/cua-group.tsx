@@ -223,7 +223,7 @@ export function CuaGroupToolCallBlock(context: CuaGroupRenderProps) {
         ) : null}
       </span>
       {latestToolSummary?.isFailed ? (
-        <span className="shrink-0 text-foreground-subtlest">
+        <span className="shrink-0 text-destructive">
           {intl.formatMessage({ id: "chat.toolCall.status.failed" })}
         </span>
       ) : null}

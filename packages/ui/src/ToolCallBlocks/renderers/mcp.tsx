@@ -185,6 +185,7 @@ export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
   );
   const visibleError =
     toolCall.status === "failed" ? (toolCall.error ?? context.errorText) : undefined;
+  const isFailed = toolCall.status === "failed";
   const hasPrimaryResult = Boolean(resultText || visibleError);
   const isSummaryOnlyLifecycle = toolCall.status === "pending" || toolCall.status === "stopped";
   // R7：运行中且 agent 投影了 MCP 进度时，摘要行显示细进度条 + message；终态由投影清除。
@@ -351,10 +352,16 @@ export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
       canToggle={!isSummaryOnlyLifecycle && (context.canToggle ?? true)}
       forceOpen={!isSummaryOnlyLifecycle && (context.forceOpen ?? false)}
       kindLabel="MCP"
+      // 失败时服务器名、工具名与分隔点一起改红：类别标签 MCP、图标与 ≈ tok 保持原色，
+      // 与 edit/execute 的「只把摘要正文改红」一致，避免固定类别文案也跟着变红。
       kindDetail={
-        serverLabel ? <span className="text-foreground-subtle">{serverLabel}</span> : undefined
+        serverLabel ? (
+          <span className={isFailed ? "text-destructive" : "text-foreground-subtle"}>
+            {serverLabel}
+          </span>
+        ) : undefined
       }
-      primaryText={toolLabel}
+      primaryText={isFailed ? <span className="text-destructive">{toolLabel}</span> : toolLabel}
       summaryContentSeparator="·"
       // Pending/Running/Completed 都是正常生命周期，不在摘要重复状态；Stopped 是异常终态，
       // 用显式分隔节点避免非动画摘要的两个文本节点粘连。Failed 使用专用错误状态槽位。
