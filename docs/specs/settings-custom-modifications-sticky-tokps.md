@@ -14,8 +14,8 @@
 ### 自定义修改分区
 
 - 位于「Agent 能力」分组首位，其后依次为个性化、行为与工具、…（`settingsPageConfig.ts` 的 `BASE_SETTINGS_SECTIONS` 顺序决定）。
-- 当前收纳：两个吸顶开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（后者见 `conversation-and-subagent-live-fixes-2026-12.md`）。
-- 它们都是纯 UI 展示偏好；只有子代理并行数量经 Host 子代理快照下发 CLI（每轮生效）。
+- 当前收纳：两个吸顶开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（见 `conversation-and-subagent-live-fixes-2026-12.md`）、辅助模型选择与失败退回开关、WebSearch / WebFetch 主会话开关（见下节）。
+- 多数是纯 UI 展示偏好；需要影响 CLI 的三类经 Host 运行期偏好下发：子代理并行数量（每轮快照）、辅助模型/失败退回与 Web 工具开关（会话创建或冷恢复时固定）。
 
 ### 任务过程头部吸顶（`stickyWorkProcessHeaderEnabled`，默认 true）
 
@@ -72,9 +72,50 @@
 - `packages/ui/src/components/ui/collapsible.tsx`：`StickyExpandedHeaderProvider` + `useStickyExpandedHeader` + 纯函数 `computeStickyTranslateOffset`（同样内联）。
 - 头部/块归属：任务过程 `ConversationTurnGroup.tsx`（`AssistantHistoryStatus` + 两处 `Collapsible` `data-sticky-block`）；思考 `reasoning.tsx`（`Reasoning` 根 + `ReasoningTrigger`）；工具 `ToolLayout.tsx`（根）+ `ToolSummaryRow.tsx`（trigger）。
 
+### 辅助模型 / 失败退回 / Web 工具开关（2026-12-21）
+
+#### 辅助模型（`auxiliaryModelSelection`，缺省 = 跟随主模型）
+
+- 存储值为 UI 模型选择器值 `custom:<providerId>:<modelId>`；选回「跟随主模型」写空串哨兵，Host 的 `normalizeSettingsPatch` 归一成删除。
+- 作用范围：除**上下文压缩**外的全部辅助调用——WebFetch 摘要、WebSearch 的 provider-native 搜索请求、ReadSessionContext 抽取/综合、会话标题、记忆抽取/Dream/召回 selector。压缩保持主模型与完整输出预算。
+- 辅助调用仍统一绑定 `auxiliaryModelOptions`（注册表最低推理档 + 5000 输出上限）；会话标题保持各自的 60s 超时与侧车事件记账。
+- 子代理 runtime 继承该配置（调用级偏好）：子代理里的 WebFetch 摘要同样使用辅助模型。
+- 会话标题优先级：`titleGeneration.modelSelection`（显式）> 辅助模型 >（闲时执行的普通选择 / 会话模型）；挂在闲时执行上的标题仍优先使用该执行的绑定与 `requestDependencies`。
+
+#### 辅助模型失败退回主模型（`auxiliaryModelFallbackToMainEnabled`，默认 true）
+
+- 开启时，辅助模型请求失败（非用户取消 / turn abort）用主模型对同一请求重试一次；每次退回记一条 `warn` 日志（含 provider/model 与 querySource）。
+- 退回时把 `reasoningLevel` / `maxOutputTokens` 收敛到主模型的 optionSpecs：不支持的档位取主模型最低档，输出预算不超过主模型上限。
+- `generateText` 整体失败即退回；`streamText` 只在**尚未吐出任何事件**时退回，避免已下发文本与主模型结果拼接成重复内容。
+- 辅助模型创建失败（Provider/Model 已删除、缺推理档）：开启时直接使用主模型；关闭时把错误抛给调用方。
+- 关闭开关后不退回，请求失败按各自调用点的既有错误处理暴露。
+
+#### WebSearch / WebFetch 主会话开关（`webSearchEnabled` / `webFetchEnabled`，默认均 true）
+
+- 只裁剪主会话（`interactive` / `fork` / `selection_side_chat`，且无 `parentSessionId`）的真实执行面：`getTools(model)` 过滤。
+- 子代理（`subagent_child`）、工作流父/子会话、nested workflow 子会话不受开关影响；`getTools()` 无 Model 的枚举调用（持久化元数据、UI 列表、子代理 allowlist）也保持完整注册表。
+- 不使用 `toolDisallowlist` 实现：该字段会被子代理 runtime 原样继承。
+- WebSearch 仍要求实际执行模型支持 provider-native 搜索：辅助模型不支持时由主模型执行；主模型也不支持时工具不暴露（既有规则）。
+- 生效时机沿用运行期偏好机制：会话创建时读取设置，已有 Runtime 不重读——旧对话重启（冷恢复）生效，新对话立即生效。
+
+### 所有权与接口（2026-12-21 增补）
+
+- `packages/shared/src/validationAppSettings.ts`：四个新键的唯一 schema 默认值；`packages/shared/src/protocol.ts`：`AppSettings` 可选字段。
+- `packages/shared/src/zcode-protocol/index.ts`：`zcodeSessionRuntimePreferencesResultSchema`（strict，只加 optional / default，兼容旧 Host）。
+- `packages/services/src/node.ts`：`resolveSessionRuntimePreferences` 下发四项；`packages/services/src/setting/normalizeSettingsPatch.ts`：空串哨兵归一。
+- `apps/zcode-cli/packages/bootstrap/src/zcode-protocol/server-operations.ts`：`SessionStartupPreferences`（fork 继承父值）、写入 `runtimeConfig.auxiliaryModel` / `webTools` 与 session record；`runtime-config.ts` 按注册表补辅助模型最低推理档。
+- `apps/zcode-cli/packages/core/src/runtime/methods/auxiliary-model.ts`：`resolveAuxiliaryModel` 唯一解析与失败退回实现；`runtime/methods/tools.ts` 注入 `context.auxiliaryModel`，`tool/executor/call-runner.ts` 补默认状态出口。
+- `apps/zcode-cli/packages/core/src/runtime/helpers/web-tools-policy.ts`：主会话判定与工具开关的唯一实现（`config.ts getTools` 消费）。
+- `packages/ui/src/settings/AgentBehaviorSection.tsx` + `SettingsPage.tsx`：分区控件与读写；`packages/shared/src/test-ids.ts`：四个新 test id。
+
 ## 验收
 
 - 「Agent 能力」组首项为「自定义修改」，其内两个吸顶开关与约数 token 开关默认开启，工具摘要模式默认「优先显示描述」；个性化紧随其后。
+- 「自定义修改」内可见辅助模型选择（默认「跟随主模型」）、失败退回开关（默认开）、WebSearch 与 WebFetch 开关（默认开）；模型清单来自本机模型注册表。
+- 设置辅助模型并新建会话后，WebFetch 摘要 / 会话标题 / ReadSessionContext / 记忆抽取使用所选模型；上下文压缩仍使用主模型；未设置时行为与改造前一致。
+- 辅助模型请求失败且开关开启时，同一请求由主模型重试一次并留下 warn 日志；关闭开关后不再重试。
+- 主会话关闭 WebSearch / WebFetch 后，新会话的工具面不含对应工具；子代理仍可用；旧会话冷恢复后生效。
+- 仅 UI 偏好类的开关不影响 CLI；`pnpm typecheck`、`pnpm lint`、`pnpm architecture:check --changed` 与相关单测通过。
 - 切换工具摘要模式后，Bash 等执行工具摘要按所选模式显示描述/指令/两者；合并组同样生效。
 - 思考块流式时头部显示「正在思考 N秒」并逐秒递增；完成后显示「思考 · 持续了 N 秒 ≈ N tok」（开启约数 token 时）；读取工具与 MCP 工具摘要尾部出现「≈ N tok」，窄窗口下数字仍可见；关闭开关后 tok 后缀消失。
 - 展开长「任务过程」并向下滚动：折叠条吸附视口顶部且可直接点击收起；关闭设置后不吸顶。历史轮（虚拟行）同样生效。

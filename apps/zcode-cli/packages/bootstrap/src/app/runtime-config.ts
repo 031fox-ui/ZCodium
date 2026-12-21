@@ -1,6 +1,6 @@
 import type { ConfigResult } from "@zcode/adapters/config";
 import { GEN_UI_OUTPUT_ROOT_ENV } from "@zcode/shared/node";
-import { resolveInitialModelSelection, type ModelSelectionOptions } from "@zcode/provider";
+import { resolveInitialModelSelection, type ModelSelection, type ModelSelectionOptions } from "@zcode/provider";
 import { resolveBashTimeoutPolicy, type AgentProfile, type AgentRuntimeConfig } from "@zcode/core";
 import { type BuiltInSubagentModelSelectionOverrides } from "@zcode/shared";
 import {
@@ -16,6 +16,7 @@ import { resolveDefaultEmbeddedSearchBackend } from "./embedded-search-backend.j
 import { getProjectMemoryRoot } from "./paths.js";
 import type { ZCodeAppOptions } from "./types.js";
 import {
+  completeAuxiliaryRegistryModelSelection,
   resolveRegistryOwnedModelSelection,
   resolveRegistryModelSelection,
   type ResolvedRegistrySelection,
@@ -88,6 +89,24 @@ export function resolveAppRuntimeConfig(input: {
               }
             : {}),
         };
+  // 自定义修改「辅助模型」：Factory 只接受带 reasoningLevel 的完整选择，
+  // 这里按注册表补最低档（与辅助调用 bind 的 auxiliaryModelOptions 对齐）；
+  // Provider/Model 已失效时保持原选择，由调用时 ModelFactory 报错并按 fallbackToMain 退回主模型。
+  const requestedAuxiliaryModel = options.runtimeConfig?.auxiliaryModel;
+  const auxiliaryModel =
+    requestedAuxiliaryModel === undefined
+      ? undefined
+      : {
+          ...requestedAuxiliaryModel,
+          ...(requestedAuxiliaryModel.modelSelection
+            ? {
+                modelSelection: completeAuxiliarySelection(
+                  options.providerRegistry,
+                  requestedAuxiliaryModel.modelSelection,
+                ),
+              }
+            : {}),
+        };
   // Protocol session/create 传入的 mcp.servers 只包含 UI MCP 设置里的用户配置，
   // 不包含插件注册的 MCP。宿主内建 server 最后合并并保留其 identity，避免用户或第三方
   // 用同名配置劫持 mcp__node_repl__*；普通 plugin MCP 仍允许显式用户配置覆盖。
@@ -138,6 +157,7 @@ export function resolveAppRuntimeConfig(input: {
     runtimeFeatures: pluginRuntimeFeatures,
     language: options.runtimeConfig?.language,
     titleGeneration,
+    auxiliaryModel,
     workingDirectory,
     additionalDirectories: options.additionalDirectories,
     userInstructions: {
@@ -192,6 +212,14 @@ export function resolveAppRuntimeConfig(input: {
     runtimeConfig,
     untrustedProjectMcpServers,
   };
+}
+
+function completeAuxiliarySelection(
+  registry: ZCodeAppOptions["providerRegistry"],
+  selection: ModelSelection,
+): ModelSelection {
+  if (!registry) return selection;
+  return completeAuxiliaryRegistryModelSelection(registry, selection);
 }
 
 function withHookConfigSource(

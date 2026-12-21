@@ -18,12 +18,18 @@ import { recordModelUsageFact } from "./usage-observability.js";
 import { createRuntimeModel } from "./runtime-model.js";
 import { cloneModelSelection } from "../model-selection.js";
 import { auxiliaryModelOptions } from "../../model/auxiliary-model-options.js";
+import { isTurnCancellationError } from "../helpers/index.js";
 import { getOffPeakExecution } from "../off-peak/runtime.js";
 import { latestAnnouncedLanguage } from "./reply-language.js";
 
 export interface TitleModelContext {
   selection: ModelSelection | undefined;
   requestDependencies?: ModelRequestDependencies;
+  /**
+   * 自定义修改「辅助模型」：selection 来自辅助模型时，这里是失败退回的主模型选择；
+   * 显式标题模型或闲时执行选择不设退回。
+   */
+  fallbackSelection?: ModelSelection;
   release(): void;
 }
 
@@ -44,9 +50,19 @@ export function retainTitleModelContext(
     };
   }
   // 独立标题遵循自己的配置；未归属闲时执行的调用不能借用临时 Session 闲时模型。
-  const selection =
-    explicitSelection ?? (idle ? execution.ordinarySelection : runtime.getSessionModelSelection());
-  return { selection: selection && cloneModelSelection(selection), release() {} };
+  // 优先级：显式标题模型 > 自定义修改的辅助模型 >（闲时普通选择 / 会话模型）。
+  const auxiliarySelection = runtime.config.auxiliaryModel?.modelSelection;
+  const fallbackSelection = idle
+    ? execution.ordinarySelection
+    : runtime.getSessionModelSelection();
+  const selection = explicitSelection ?? auxiliarySelection ?? fallbackSelection;
+  return {
+    selection: selection && cloneModelSelection(selection),
+    ...(auxiliarySelection && selection === auxiliarySelection && fallbackSelection
+      ? { fallbackSelection: cloneModelSelection(fallbackSelection) }
+      : {}),
+    release() {},
+  };
 }
 
 export const SESSION_TITLE_QUERY_SOURCE = "session_title";
@@ -130,20 +146,6 @@ async function generateTitleCandidateImpl(
   const context = options.modelContext ?? retainTitleModelContext(this);
   const requestedModelSelection = context.selection;
   if (!requestedModelSelection) return null;
-  const baseModel = createRuntimeModel(this, {
-    selection: requestedModelSelection,
-    requestDependencies: context.requestDependencies,
-  });
-  const model = baseModel.bind(auxiliaryModelOptions(baseModel));
-  const modelSelection = cloneModelSelection(requestedModelSelection);
-  const modelTraceContext = createChildTraceContext(options.traceContext, {
-    attributes: {
-      model: `${model.providerId}/${model.modelId}`,
-      querySource: options.querySource,
-      ...(options.messageID ? { titleMessageId: options.messageID } : {}),
-    },
-  });
-  const events: SessionEvent[] = [];
   // 有 Host 时标题在首轮结束后才生成，这时设置了回复语言的会话历史里已有公告；按它写标题，
   // 不再向 Host 读取。没有公告（没有设置、最近一次是清除，或 /goal 直接开始）时保持跟随用户语言
   // （docs/i18n/agent-reply-language.md）。
@@ -151,13 +153,76 @@ async function generateTitleCandidateImpl(
     input,
     latestAnnouncedLanguage(this.messageHistory.borrowReadOnlyRuntimeEntries()),
   );
+  // 两次尝试共享同一个超时预算：退回主模型不能把标题生成无限拖长。
+  const abortSignal = AbortSignal.timeout(
+    positiveTimeoutMs(this.config.titleGeneration?.timeoutMs),
+  );
+  const attempt = (selection: ModelSelection, requestDependencies?: ModelRequestDependencies) =>
+    attemptGeneratedTitle.call(this, {
+      abortSignal,
+      messages,
+      ...(options.messageID ? { messageID: options.messageID } : {}),
+      querySource: options.querySource,
+      ...(requestDependencies ? { requestDependencies } : {}),
+      selection,
+      traceContext: options.traceContext,
+    });
+
+  try {
+    return await attempt(requestedModelSelection, context.requestDependencies);
+  } catch (error) {
+    // 自定义修改「辅助模型」：辅助模型请求失败且未取消时，退回主模型重试一次；
+    // 显式标题配置与闲时执行选择没有 fallbackSelection，不参与退回。
+    const fallbackSelection = context.fallbackSelection;
+    if (
+      !fallbackSelection ||
+      this.config.auxiliaryModel?.fallbackToMain === false ||
+      isTurnCancellationError(error, abortSignal)
+    ) {
+      throw error;
+    }
+    this.logger?.warn("auxiliary model title request failed; retrying with main model", {
+      providerId: requestedModelSelection.providerId,
+      modelId: requestedModelSelection.modelId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return await attempt(fallbackSelection);
+  }
+}
+
+async function attemptGeneratedTitle(
+  this: AgentRuntimeInternal,
+  attempt: {
+    abortSignal: AbortSignal;
+    messages: ModelInputMessage[];
+    messageID?: MessageId;
+    querySource: string;
+    requestDependencies?: ModelRequestDependencies;
+    selection: ModelSelection;
+    traceContext: TraceContext;
+  },
+): Promise<{ modelSelection: ModelSelection; title: string; traceContext: TraceContext } | null> {
+  const baseModel = createRuntimeModel(this, {
+    selection: attempt.selection,
+    requestDependencies: attempt.requestDependencies,
+  });
+  const model = baseModel.bind(auxiliaryModelOptions(baseModel));
+  const modelSelection = cloneModelSelection(attempt.selection);
+  const modelTraceContext = createChildTraceContext(attempt.traceContext, {
+    attributes: {
+      model: `${model.providerId}/${model.modelId}`,
+      querySource: attempt.querySource,
+      ...(attempt.messageID ? { titleMessageId: attempt.messageID } : {}),
+    },
+  });
+  const events: SessionEvent[] = [];
   const modelRequestEvent = this.createEvent(
     SessionEventType.ModelRequest,
     {
-      messages,
+      messages: attempt.messages,
       providerId: String(model.providerId),
       modelId: String(model.modelId),
-      querySource: options.querySource,
+      querySource: attempt.querySource,
       toolCount: 0,
     },
     modelTraceContext,
@@ -165,15 +230,12 @@ async function generateTitleCandidateImpl(
   await this.appendEvent(modelRequestEvent, modelTraceContext);
   events.push(modelRequestEvent);
   const networkEventStartIndex = events.length;
-  const titleAbortSignal = AbortSignal.timeout(
-    positiveTimeoutMs(this.config.titleGeneration?.timeoutMs),
-  );
   const modelStartedAt = Date.now();
   const invocationContext = {
     metadata: traceContextToLogContext(modelTraceContext),
     modelCall: {
       operation:
-        options.querySource === GOAL_SUMMARY_TITLE_QUERY_SOURCE
+        attempt.querySource === GOAL_SUMMARY_TITLE_QUERY_SOURCE
           ? ("goal_title_generation" as const)
           : ("session_title_generation" as const),
       reasoning: { requestedLevel: model.options.reasoningLevel },
@@ -181,7 +243,7 @@ async function generateTitleCandidateImpl(
     statusSink: this.createModelStatusSink(modelTraceContext, events),
     traceContext: modelTraceContext,
     refreshRuntimeHeadersBeforeAttempt: createRefreshRuntimeHeadersBeforeModelAttempt(this, {
-      abortSignal: titleAbortSignal,
+      abortSignal: attempt.abortSignal,
       model,
       traceContext: modelTraceContext,
     }),
@@ -189,8 +251,8 @@ async function generateTitleCandidateImpl(
 
   const resultPromise = runWithModelInvocationContext(invocationContext, () =>
     model.generateText({
-      abortSignal: titleAbortSignal,
-      messages,
+      abortSignal: attempt.abortSignal,
+      messages: attempt.messages,
       tools: [],
     }),
   );
@@ -200,8 +262,8 @@ async function generateTitleCandidateImpl(
       events,
       model,
       networkEventStartIndex,
-      ...(options.messageID ? { parentUserMessageId: options.messageID } : {}),
-      querySource: options.querySource,
+      ...(attempt.messageID ? { parentUserMessageId: attempt.messageID } : {}),
+      querySource: attempt.querySource,
       startedAt: modelStartedAt,
       status: "error",
       traceContext: modelTraceContext,
@@ -213,7 +275,7 @@ async function generateTitleCandidateImpl(
     SessionEventType.ModelComplete,
     {
       content: result.text,
-      querySource: options.querySource,
+      querySource: attempt.querySource,
       stopReason: result.finishReason,
       toolCallCount: toolCalls.length,
       usage: result.usage,
@@ -226,8 +288,8 @@ async function generateTitleCandidateImpl(
     events,
     model,
     networkEventStartIndex,
-    ...(options.messageID ? { parentUserMessageId: options.messageID } : {}),
-    querySource: options.querySource,
+    ...(attempt.messageID ? { parentUserMessageId: attempt.messageID } : {}),
+    querySource: attempt.querySource,
     result,
     startedAt: modelStartedAt,
     status: "completed",
@@ -238,7 +300,7 @@ async function generateTitleCandidateImpl(
   if (toolCalls.length > 0) {
     logTitleGenerationSkipped.call(
       this,
-      options.querySource,
+      attempt.querySource,
       modelTraceContext,
       "tool_calls_returned",
     );
@@ -247,7 +309,7 @@ async function generateTitleCandidateImpl(
 
   const title = cleanGeneratedTitle(result.text);
   if (!title) {
-    logTitleGenerationSkipped.call(this, options.querySource, modelTraceContext, "empty_title");
+    logTitleGenerationSkipped.call(this, attempt.querySource, modelTraceContext, "empty_title");
     return null;
   }
 

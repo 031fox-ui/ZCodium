@@ -216,6 +216,18 @@ export interface AgentRuntimeConfig {
     modelSelection?: ModelSelection;
     timeoutMs?: number;
   };
+  /**
+   * 自定义修改「辅助模型选择」：除上下文压缩外的辅助调用（WebFetch/WebSearch、
+   * 会话标题、ReadSessionContext、记忆抽取/召回）优先使用该模型。
+   * 缺省 modelSelection 时跟随主模型，行为与未配置完全一致；fallbackToMain 默认 true，
+   * 表示辅助模型请求失败时退回主模型重试一次。
+   */
+  auxiliaryModel?: { modelSelection?: ModelSelection; fallbackToMain?: boolean };
+  /**
+   * 自定义修改：主会话 WebSearch/WebFetch 开关；缺省均开启。
+   * 只在主会话的工具面上裁剪，子代理 / 工作流子会话始终按注册表可用。
+   */
+  webTools?: { search?: boolean; fetch?: boolean };
   parentSessionId?: SessionId;
   taskType?: SessionTaskType;
   /**

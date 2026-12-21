@@ -675,6 +675,11 @@ export function SettingsPage({
   const subagentMaxParallel = sharedSettings?.subagentMaxParallel ?? 0;
   const toolCallSummaryMode = sharedSettings?.toolCallSummaryMode ?? "description";
   const showApproxTokenCount = sharedSettings?.showApproxTokenCount !== false;
+  const auxiliaryModelSelection = sharedSettings?.auxiliaryModelSelection;
+  const auxiliaryModelFallbackToMainEnabled =
+    sharedSettings?.auxiliaryModelFallbackToMainEnabled !== false;
+  const webSearchEnabled = sharedSettings?.webSearchEnabled !== false;
+  const webFetchEnabled = sharedSettings?.webFetchEnabled !== false;
   const askUserQuestionAutoResolutionEnabled =
     sharedSettings?.askUserQuestionAutoResolutionEnabled !== false;
   const modelIoFullRetentionEnabled = sharedSettings?.modelIoFullRetentionEnabled === true;
@@ -909,6 +914,32 @@ export function SettingsPage({
   const handleShowApproxTokenCountChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ showApproxTokenCount: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleAuxiliaryModelSelectionChange = useCallback(
+    async (value: string | undefined) => {
+      // 空串是「跟随主模型」的删除哨兵：Host 端 normalizeSettingsPatch 归一成删除，
+      // 避免 undefined 在 RPC 传输中被吞掉后旧选择继续残留。
+      await updateSharedSettings({ auxiliaryModelSelection: value ?? "" });
+    },
+    [updateSharedSettings],
+  );
+  const handleAuxiliaryModelFallbackToMainEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ auxiliaryModelFallbackToMainEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleWebSearchEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ webSearchEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleWebFetchEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ webFetchEnabled: enabled });
     },
     [updateSharedSettings],
   );
@@ -1553,6 +1584,20 @@ export function SettingsPage({
                             onToolCallSummaryModeChange={handleToolCallSummaryModeChange}
                             showApproxTokenCount={showApproxTokenCount}
                             onShowApproxTokenCountChange={handleShowApproxTokenCountChange}
+                            auxiliaryModelSelection={auxiliaryModelSelection}
+                            onAuxiliaryModelSelectionChange={
+                              handleAuxiliaryModelSelectionChange
+                            }
+                            auxiliaryModelFallbackToMainEnabled={
+                              auxiliaryModelFallbackToMainEnabled
+                            }
+                            onAuxiliaryModelFallbackToMainEnabledChange={
+                              handleAuxiliaryModelFallbackToMainEnabledChange
+                            }
+                            webSearchEnabled={webSearchEnabled}
+                            onWebSearchEnabledChange={handleWebSearchEnabledChange}
+                            webFetchEnabled={webFetchEnabled}
+                            onWebFetchEnabledChange={handleWebFetchEnabledChange}
                           />
                         ) : activeSection === "personalization" ? (
                           <ServiceProvider services={localHostServices}>

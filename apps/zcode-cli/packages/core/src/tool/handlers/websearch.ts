@@ -59,14 +59,20 @@ function buildWebSearchProviderDescription(now: Date = new Date()): string {
 
 const webSearchHandler: ToolHandler<WebSearchInput, WebSearchOutput> = async (input, context) => {
   const startedAt = Date.now();
-  const model = context.model;
+  const primaryModel = context.model;
 
-  if (!model) {
+  if (!primaryModel) {
     throw createCoreError(CoreErrorType.ConfigurationError, "Model is required for WebSearch", {
       context: { toolCallId: context.toolCallId, toolName: WEBSEARCH_TOOL_NAME },
       recoverable: false,
     });
   }
+
+  // 自定义修改「辅助模型」：WebSearch 依赖 provider-native 搜索能力；辅助模型不支持时
+  // 改由主模型执行，避免这个选择把工具变成不可用（其余失败仍由句柄退回主模型重试）。
+  const model = context.auxiliaryModel?.properties.supportsNativeWebSearch
+    ? context.auxiliaryModel
+    : primaryModel;
 
   if (!model.properties.supportsNativeWebSearch) {
     throw createCoreError(

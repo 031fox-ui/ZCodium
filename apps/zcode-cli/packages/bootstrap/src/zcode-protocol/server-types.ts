@@ -89,6 +89,11 @@ export interface ZCodeProtocolSessionRecord {
   nativeSearchEnhancementsEnabled: boolean;
   agentAlwaysBackgroundEnabled: boolean;
   toolSearchMode: AppToolSearchMode;
+  /** 自定义修改：辅助模型（UI 选择器值）；缺省 = 跟随主模型。fork 继承父值。 */
+  auxiliaryModelSelection?: string;
+  auxiliaryModelFallbackToMainEnabled: boolean;
+  webSearchEnabled: boolean;
+  webFetchEnabled: boolean;
   modelContextBudgetStrategy: ZCodeModelContextBudgetStrategy;
   createdAt: number;
   deliveryKind?: ZCodeDeliveryKind;

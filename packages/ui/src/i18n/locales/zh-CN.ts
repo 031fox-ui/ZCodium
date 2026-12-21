@@ -2793,6 +2793,19 @@ const zhCN: Record<string, string> = {
   "settings.showApproxTokenCount": "显示约计 token 数",
   "settings.showApproxTokenCountDescription":
     "在思考过程、读取工具与 MCP 工具结果后显示 ≈ token 数（本地粗略估算，不是服务端计数）。",
+  "settings.auxiliaryModel": "辅助模型",
+  "settings.auxiliaryModelDescription":
+    "WebFetch 摘要、会话标题、跨会话上下文、记忆抽取与召回等辅助调用使用的模型；上下文压缩仍使用主模型。修改后在新建会话或重启恢复的会话中生效。",
+  "settings.auxiliaryModelFollowMain": "跟随主模型",
+  "settings.auxiliaryModelFallback": "辅助模型失败时退回主模型",
+  "settings.auxiliaryModelFallbackDescription":
+    "辅助模型的请求失败时，用主模型对同一请求重试一次；已取消的请求不重试。",
+  "settings.webSearchEnabled": "启用 WebSearch 工具",
+  "settings.webSearchEnabledDescription":
+    "主会话是否向模型暴露 WebSearch 工具；仍要求当前模型支持原生网络搜索。子代理与工作流子会话不受影响，修改后在新建会话或重启恢复的会话中生效。",
+  "settings.webFetchEnabled": "启用 WebFetch 工具",
+  "settings.webFetchEnabledDescription":
+    "主会话是否向模型暴露 WebFetch 工具。子代理与工作流子会话不受影响，修改后在新建会话或重启恢复的会话中生效。",
   "settings.replyLanguage": "回复语言",
   "settings.replyLanguageDescription":
     "Agent 用这个语言回复。留空时跟随对话语言。",

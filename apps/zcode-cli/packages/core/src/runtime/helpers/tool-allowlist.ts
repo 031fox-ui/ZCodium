@@ -141,3 +141,34 @@ function normalizeBuiltInToolAllowlist(
 ): readonly string[] | undefined {
   return allowlist?.map((toolName) => normalizeToolNameAlias(toolName));
 }
+
+/**
+ * 自定义修改「WebSearch / WebFetch 开关」只对主会话生效：
+ * 子代理（subagent_child）、工作流父/子会话、nested workflow 子会话都不受影响。
+ *
+ * 与 `isMainMemoryTaskType` 的区别：workflow_parent 是工作流运行自己创建的会话，
+ * 不是用户正在交互的主对话，因此不在这里的主会话集合内。
+ */
+export function isMainConversationRuntime(config: AgentRuntimeConfig): boolean {
+  if (config.parentSessionId !== undefined) return false;
+  return (
+    config.taskType === undefined ||
+    config.taskType === "interactive" ||
+    config.taskType === "fork" ||
+    config.taskType === "selection_side_chat"
+  );
+}
+
+/**
+ * 主会话的真实执行面使用开关值；子会话恒为开启。
+ * 无 Model 的枚举调用（持久化元数据、UI 列表）不应调用本函数判定，保持完整注册表。
+ */
+export function isWebToolExposedInRuntime(
+  config: AgentRuntimeConfig,
+  toolName: "WebSearch" | "WebFetch",
+): boolean {
+  if (!isMainConversationRuntime(config)) return true;
+  return toolName === "WebSearch"
+    ? config.webTools?.search !== false
+    : config.webTools?.fetch !== false;
+}

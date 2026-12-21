@@ -27,7 +27,8 @@ export async function processFetchedContent(
     return { result: fetched.content, truncated: false };
   }
 
-  const model = context.model;
+  // 自定义修改「辅助模型」：摘要优先用辅助模型（含失败退回主模型的包装句柄）。
+  const model = context.auxiliaryModel ?? context.model;
   if (!model) {
     throw createCoreError(
       CoreErrorType.ConfigurationError,

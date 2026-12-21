@@ -291,7 +291,8 @@ async function generateLiteExtraction(input: {
   sourceLabel: string;
   synthesize?: boolean;
 }): Promise<string> {
-  const model = input.context.model;
+  // 自定义修改「辅助模型」：抽取/综合优先用辅助模型（含失败退回主模型的包装句柄）。
+  const model = input.context.auxiliaryModel ?? input.context.model;
   if (!model) return "";
 
   const messages: ModelInputMessage[] = [

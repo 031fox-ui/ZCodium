@@ -589,6 +589,19 @@ const appSettingsObjectSchema = z.object({
   toolCallSummaryMode: z.enum(["description", "command", "both"]).default("description"),
   /** 自定义修改：在思考过程与读取工具结果上显示约计 token 数；默认开启。 */
   showApproxTokenCount: z.boolean().default(true),
+  /**
+   * 自定义修改：辅助模型选择，存 UI 模型选择器值（`custom:<providerId>:<modelId>`）。
+   * 缺省/空串 = 跟随主模型；作用于除上下文压缩外的辅助调用（WebFetch/WebSearch、
+   * 会话标题、ReadSessionContext、记忆抽取/召回、MCP 采样）。
+   * 空串哨兵由 normalizeSettingsPatch 归一成删除，理由同 dynamicWorkflowMode。
+   */
+  auxiliaryModelSelection: z.string().trim().optional(),
+  /** 自定义修改：辅助模型请求失败时退回主模型重试；默认开启。 */
+  auxiliaryModelFallbackToMainEnabled: z.boolean().default(true),
+  /** 自定义修改：主会话是否暴露 WebSearch 工具；子代理与工作流子会话不受影响。默认开启。 */
+  webSearchEnabled: z.boolean().default(true),
+  /** 自定义修改：主会话是否暴露 WebFetch 工具；子代理与工作流子会话不受影响。默认开启。 */
+  webFetchEnabled: z.boolean().default(true),
   toolSearchMode: appToolSearchModeSchema.default("off"),
   onboardingOccupation: appSettingsOccupationSchema.nullish(),
   proactiveSuggestionsEnabled: z.boolean().optional(),
@@ -700,6 +713,11 @@ export const appSettingsPatchSchema = z.object({
   subagentMaxParallel: z.number().int().min(0).max(50).optional(),
   toolCallSummaryMode: z.enum(["description", "command", "both"]).optional(),
   showApproxTokenCount: z.boolean().optional(),
+  // 空串 = 回到跟随主模型；normalizeSettingsPatch 把它归一成删除（同 dynamicWorkflowMode）。
+  auxiliaryModelSelection: z.string().trim().optional(),
+  auxiliaryModelFallbackToMainEnabled: z.boolean().optional(),
+  webSearchEnabled: z.boolean().optional(),
+  webFetchEnabled: z.boolean().optional(),
   toolSearchMode: appToolSearchModeSchema.optional(),
   onboardingOccupation: z
     .enum([

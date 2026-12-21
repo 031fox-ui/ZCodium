@@ -1,14 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   REPLY_LANGUAGE_MAX_LENGTH,
   TID_SETTINGS_AGENT_ALWAYS_BACKGROUND_SWITCH,
   TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
+  TID_SETTINGS_AUXILIARY_MODEL_FALLBACK_SWITCH,
+  TID_SETTINGS_AUXILIARY_MODEL_SELECT,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
   TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH,
   TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT,
   TID_SETTINGS_TOOL_CALL_SUMMARY_MODE_SELECT,
   TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH,
+  TID_SETTINGS_WEB_FETCH_ENABLED_SWITCH,
+  TID_SETTINGS_WEB_SEARCH_ENABLED_SWITCH,
+  ZCODE_AGENT_PROVIDER,
   type ToolCallSummaryMode,
   type ZCodeInteractionBehavior,
 } from "@zcode/shared";
@@ -24,10 +29,14 @@ import {
 import { Switch } from "@/components/ui/switch.js";
 import { toast } from "@/components/ui/toast.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { useModelSelectionServiceView } from "@/hooks/useModelSelectionView.js";
 import { usePlatform } from "@/hooks/usePlatform.js";
 import { useOptionalServices } from "@/hooks/useServices.js";
 import { isImeComposingKeyEvent } from "@/lib/imeComposition.js";
+import { buildRegistryModelSelectGroups, resolveModelDisplayName } from "@/lib/modelSelectionGroups.js";
+import { decodeCustomModelValue } from "@/lib/zcodeCustomModelValue.js";
 import { logger } from "@/logger.js";
+import { ModelConfigSelect } from "@/ModelConfigSelect.js";
 import { DynamicWorkflowModeSetting } from "@/settings/DynamicWorkflowModeSetting.js";
 import { SettingsGroupCard, SettingsRow } from "@/settings/SettingsPageParts.js";
 
@@ -39,6 +48,11 @@ const SUBAGENT_MAX_PARALLEL_VALUES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 8,
 
 // 工具调用摘要：description 优先模型简述（默认，保持既有行为），command 优先真实命令，both 两者都显示。
 const TOOL_CALL_SUMMARY_MODES: readonly ToolCallSummaryMode[] = ["description", "command", "both"];
+
+// 辅助模型「跟随主模型」占位值：落在 encodeCustomModelValue 值域之外，不会与真实模型相撞。
+const AUXILIARY_MODEL_FOLLOW_MAIN_VALUE = "auxiliary-model:follow-main";
+// 模型选择器所有条目都可选：这里不使用 composer 的账号锁定策略。
+const AUXILIARY_MODEL_ITEM_NEVER_LOCKED = () => false;
 
 /**
  * 行为与工具分区（spec：docs/i18n/agent-reply-language.md、docs/ui/settings-sidebar-layout.md）。
@@ -377,6 +391,14 @@ export function CustomModificationsSection({
   onToolCallSummaryModeChange,
   showApproxTokenCount,
   onShowApproxTokenCountChange,
+  auxiliaryModelSelection,
+  onAuxiliaryModelSelectionChange,
+  auxiliaryModelFallbackToMainEnabled,
+  onAuxiliaryModelFallbackToMainEnabledChange,
+  webSearchEnabled,
+  onWebSearchEnabledChange,
+  webFetchEnabled,
+  onWebFetchEnabledChange,
 }: {
   stickyWorkProcessHeaderEnabled: boolean;
   onStickyWorkProcessHeaderEnabledChange: (enabled: boolean) => Promise<void>;
@@ -388,8 +410,44 @@ export function CustomModificationsSection({
   onToolCallSummaryModeChange: (value: ToolCallSummaryMode) => Promise<void>;
   showApproxTokenCount: boolean;
   onShowApproxTokenCountChange: (enabled: boolean) => Promise<void>;
+  /** 辅助模型（UI 模型选择器值）；undefined = 跟随主模型。 */
+  auxiliaryModelSelection?: string;
+  onAuxiliaryModelSelectionChange: (value: string | undefined) => Promise<void>;
+  auxiliaryModelFallbackToMainEnabled: boolean;
+  onAuxiliaryModelFallbackToMainEnabledChange: (enabled: boolean) => Promise<void>;
+  webSearchEnabled: boolean;
+  onWebSearchEnabledChange: (enabled: boolean) => Promise<void>;
+  webFetchEnabled: boolean;
+  onWebFetchEnabledChange: (enabled: boolean) => Promise<void>;
 }) {
   const { intl } = useZCodeIntl();
+  const services = useOptionalServices();
+  const modelSelectionRead = useModelSelectionServiceView(services?.modelSelectionService);
+  const modelSelectionView =
+    modelSelectionRead.state.status === "ready" ? modelSelectionRead.state.view : null;
+  const modelSelectGroups = useMemo(() => {
+    if (!modelSelectionView) return [];
+    return buildRegistryModelSelectGroups(ZCODE_AGENT_PROVIDER, modelSelectionView, {
+      apiKeyBadgeLabel: intl.formatMessage({
+        id: "settings.modelProvider.connectionMode.apiKeyBadge",
+      }),
+      codingPlanBadgeLabel: intl.formatMessage({
+        id: "settings.modelProvider.connectionMode.codingPlanBadge",
+      }),
+      startPlanBadgeLabel: intl.formatMessage({
+        id: "settings.modelProvider.connectionMode.startPlanBadge",
+      }),
+      teamPlanBadgeLabel: intl.formatMessage({
+        id: "settings.modelProvider.connectionMode.teamPlanBadge",
+      }),
+    });
+  }, [intl, modelSelectionView]);
+  const followMainLabel = intl.formatMessage({ id: "settings.auxiliaryModelFollowMain" });
+  const auxiliaryModelTriggerLabel = auxiliaryModelSelection
+    ? (resolveModelDisplayName(modelSelectGroups, auxiliaryModelSelection) ??
+      decodeCustomModelValue(auxiliaryModelSelection)?.modelName ??
+      auxiliaryModelSelection)
+    : followMainLabel;
 
   return (
     <div className="space-y-4">
@@ -494,6 +552,84 @@ export function CustomModificationsSection({
               data-testid={TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH}
               onCheckedChange={(checked) => {
                 void onShowApproxTokenCountChange(checked);
+              }}
+            />
+          }
+        />
+        {/* 辅助模型：作用于除上下文压缩外的辅助调用；缺省跟随主模型。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.auxiliaryModel" })}
+          description={intl.formatMessage({ id: "settings.auxiliaryModelDescription" })}
+          control={
+            <ModelConfigSelect
+              modelGroups={modelSelectGroups}
+              normalizedValue={auxiliaryModelSelection ?? AUXILIARY_MODEL_FOLLOW_MAIN_VALUE}
+              triggerLabel={auxiliaryModelTriggerLabel}
+              triggerTestId={TID_SETTINGS_AUXILIARY_MODEL_SELECT}
+              showManageModelsAction={false}
+              lockReasonMessage=""
+              isItemLocked={AUXILIARY_MODEL_ITEM_NEVER_LOCKED}
+              leadingItems={[
+                {
+                  key: AUXILIARY_MODEL_FOLLOW_MAIN_VALUE,
+                  value: AUXILIARY_MODEL_FOLLOW_MAIN_VALUE,
+                  name: followMainLabel,
+                },
+              ]}
+              manageModelsLabel={intl.formatMessage({ id: "chat.toolbar.model.manageModels" })}
+              contentSide="bottom"
+              contentAlign="end"
+              focusSelectorOnClose={null}
+              labelVisibilityClassName="inline-flex min-w-0"
+              triggerClassName="h-8 w-fit max-w-64 min-w-0 justify-between rounded-lg border border-input-border bg-input px-3 py-1.5 text-foreground hover:border-input-border-hover hover:bg-input focus-visible:border-input-border-focused focus-visible:bg-input-focused"
+              triggerLabelClassName="inline-flex min-w-0 truncate text-left"
+              disabled={modelSelectionView === null}
+              onValueChange={(value) => {
+                void onAuxiliaryModelSelectionChange(
+                  value === AUXILIARY_MODEL_FOLLOW_MAIN_VALUE ? undefined : value,
+                );
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.auxiliaryModelFallback" })}
+          description={intl.formatMessage({ id: "settings.auxiliaryModelFallbackDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.auxiliaryModelFallback" })}
+              checked={auxiliaryModelFallbackToMainEnabled}
+              data-testid={TID_SETTINGS_AUXILIARY_MODEL_FALLBACK_SWITCH}
+              onCheckedChange={(checked) => {
+                void onAuxiliaryModelFallbackToMainEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.webSearchEnabled" })}
+          description={intl.formatMessage({ id: "settings.webSearchEnabledDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.webSearchEnabled" })}
+              checked={webSearchEnabled}
+              data-testid={TID_SETTINGS_WEB_SEARCH_ENABLED_SWITCH}
+              onCheckedChange={(checked) => {
+                void onWebSearchEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.webFetchEnabled" })}
+          description={intl.formatMessage({ id: "settings.webFetchEnabledDescription" })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.webFetchEnabled" })}
+              checked={webFetchEnabled}
+              data-testid={TID_SETTINGS_WEB_FETCH_ENABLED_SWITCH}
+              onCheckedChange={(checked) => {
+                void onWebFetchEnabledChange(checked);
               }}
             />
           }
