@@ -108,7 +108,10 @@ import {
 } from "@/v4/timelineScrollAnchor.js";
 import { useConversationTimelineFind } from "@/v4/useConversationTimelineFind.js";
 import { ConversationSelectionTooltip } from "@/v4/ConversationSelectionTooltip.js";
-import type { ConversationSelectionReference } from "@/lib/conversationSelectionReference.js";
+import type {
+  ConversationSelectionAppendResult,
+  ConversationSelectionReference,
+} from "@/lib/conversationSelectionReference.js";
 
 // memo 组件参数中的 `pendingGuides = []` 会在每次调用时创建新引用，
 // 让未传该属性的渲染绕过稳定引用边界；共享只读空数组可保持默认值恒定。
@@ -354,9 +357,17 @@ export interface ConversationTimelineProps {
   };
   selectionActions?: {
     enabled: boolean;
+    /** CLI 声明 conversationQuoteComment 时选区菜单提供「注释」；否则仍是「添加到当前任务」。 */
+    commentEnabled?: boolean;
+    /** 主 composer 引用作用域的 workspaceKey；提供时正文画注释编号标记。 */
+    annotationWorkspaceKey?: string;
     sideActionDisabled?: boolean;
-    onAddToCurrentTask: (reference: ConversationSelectionReference) => void;
-    onAskInSideChat: (reference: ConversationSelectionReference) => void;
+    /** 返回值用于选区浮层内的超限提示（如单条原文超长）。 */
+    onAddToCurrentTask: (
+      reference: ConversationSelectionReference,
+    ) => ConversationSelectionAppendResult | undefined;
+    /** 辅助对话自身的选区不提供“在辅助对话中提问”。 */
+    onAskInSideChat?: (reference: ConversationSelectionReference) => void;
   };
   /** 分享选择阶段的本轮勾选状态；仅桌面分享时间线传入。 */
   shareSelection?: {
@@ -1963,6 +1974,8 @@ function ConversationTimelineImpl({
           sourceSessionId={sessionKey}
           enabled={selectionActions.enabled}
           sideActionDisabled={selectionActions.sideActionDisabled}
+          commentEnabled={selectionActions.commentEnabled === true}
+          annotationWorkspaceKey={selectionActions.annotationWorkspaceKey}
           onAddToCurrentTask={selectionActions.onAddToCurrentTask}
           onAskInSideChat={selectionActions.onAskInSideChat}
         />

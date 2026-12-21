@@ -200,4 +200,16 @@ describe("structured conversation quotes", () => {
   it("leaves plain input unchanged", () => {
     expect(withConversationQuotes("hello", [])).toBe("hello");
   });
+  it("explains user annotations only when a quote carries a comment", () => {
+    const quoted = [{ text: "selected text", comment: "这里为什么用队列？", agent: "explore" }];
+    const annotated = withConversationQuotes("", quoted);
+    expect(annotated).toContain(JSON.stringify(quoted));
+    expect(annotated).toContain("user annotation on that exact quoted text");
+
+    const plain = withConversationQuotes("", [{ text: "selected text" }]);
+    expect(plain).not.toContain("user annotation on that exact quoted text");
+    const blank = withConversationQuotes("", [{ text: "selected text", comment: "   " }]);
+    expect(blank).not.toContain("user annotation on that exact quoted text");
+  });
+
 });

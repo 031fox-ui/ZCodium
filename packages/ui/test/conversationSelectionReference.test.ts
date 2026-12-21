@@ -5,7 +5,12 @@ import {
   clearConversationSelectionReferenceScope,
   dispatchConversationSelectionAdd,
   getConversationSelectionReferenceScope,
+  getSentConversationSelections,
   parsePromptConversationSelections,
+  recordSentConversationSelections,
+  removeConversationSelectionReferenceFromScope,
+  restoreConversationSelectionReferenceInScope,
+  setConversationSelectionReferenceScope,
   type ConversationSelectionReference,
 } from "../src/lib/conversationSelectionReference.js";
 import {
@@ -180,5 +185,101 @@ describe("conversation selection references", () => {
       visibleContent: "Explain both",
       references: [{ text: "selected text" }],
     });
+  });
+
+  it("注释条数不设上限，仍受原文总长约束", () => {
+    const many = Array.from({ length: 12 }, (_, index) =>
+      reference(`ref-${index}`, index + 1, "x"),
+    );
+    const last = many[11]!;
+    const appended = appendConversationSelectionReference(many.slice(0, 11), last);
+    expect(appended).toMatchObject({ ok: true, duplicate: false });
+    if (appended.ok) expect(appended.references).toHaveLength(12);
+
+    const overflow = appendConversationSelectionReference(
+      [reference("total-a", 1, "a".repeat(8_000)), reference("total-b", 2, "b".repeat(8_000))],
+      reference("total-c", 3, "c"),
+    );
+    expect(overflow).toEqual({ ok: false, reason: "total" });
+  });
+
+  it("同来源同文本再次写评论更新原条目，不带评论的重复不覆盖已有评论", () => {
+    const base = reference("ref-base");
+    const commented = { ...base, id: "ref-commented", comment: "为什么这样写？" };
+    const first = appendConversationSelectionReference([base], commented);
+    expect(first).toMatchObject({ ok: true, duplicate: true });
+    if (!first.ok) return;
+    expect(first.references).toHaveLength(1);
+    expect(first.references[0]).toMatchObject({ id: "ref-base", comment: "为什么这样写？" });
+
+    const updated = appendConversationSelectionReference(first.references, {
+      ...base,
+      id: "ref-updated",
+      comment: "换成补充说明",
+    });
+    expect(updated).toMatchObject({ ok: true, duplicate: true });
+    if (updated.ok) expect(updated.references[0]?.comment).toBe("换成补充说明");
+
+    const bare = appendConversationSelectionReference(updated.ok ? updated.references : [], {
+      ...base,
+      id: "ref-bare",
+    });
+    expect(bare).toMatchObject({ ok: true, duplicate: true });
+    if (bare.ok) expect(bare.references[0]?.comment).toBe("换成补充说明");
+  });
+
+  it("评论与 agent 随 userselect 块往返，空评论不序列化", () => {
+    const prompt = buildPromptWithConversationSelections("Explain", [
+      { ...reference("ref-1"), comment: "这里为什么用队列？", agent: "explore" },
+      { ...reference("ref-2", 2, "second"), comment: "   " },
+    ]);
+    expect(prompt).toContain(
+      JSON.stringify([
+        { text: "selected text", agent: "explore", comment: "这里为什么用队列？" },
+        { text: "second" },
+      ]).replace(/^\[|\]$/g, ""),
+    );
+    expect(parsePromptConversationSelections(prompt)).toEqual({
+      visibleContent: "Explain",
+      references: [
+        { text: "selected text", agent: "explore", comment: "这里为什么用队列？" },
+        { text: "second" },
+      ],
+    });
+  });
+
+  it("删除注释可原位恢复，已发送注释只在带锚点时记录", () => {
+    vi.stubGlobal("window", new EventTarget());
+    const first = reference("ref-first", 1, "first");
+    const second = reference("ref-second", 2, "second");
+    setConversationSelectionReferenceScope("sent-session", "/workspace", [first, second]);
+
+    const removed = removeConversationSelectionReferenceFromScope(
+      "sent-session",
+      "/workspace",
+      "ref-first",
+    );
+    expect(removed?.index).toBe(0);
+    expect(getConversationSelectionReferenceScope("sent-session", "/workspace")).toEqual([second]);
+    expect(
+      restoreConversationSelectionReferenceInScope("sent-session", "/workspace", removed!),
+    ).toBe(true);
+    expect(getConversationSelectionReferenceScope("sent-session", "/workspace")).toEqual([
+      first,
+      second,
+    ]);
+
+    const anchored = {
+      ...second,
+      anchor: { regionIndex: 0, start: 0, end: 6 },
+    };
+    recordSentConversationSelections("sent-session", "/workspace", [
+      anchored,
+      reference("ref-unanchored", 3, "plain"),
+    ]);
+    expect(getSentConversationSelections("sent-session", "/workspace")).toEqual([anchored]);
+
+    clearConversationSelectionReferenceScope("sent-session", "/workspace");
+    expect(getSentConversationSelections("sent-session", "/workspace")).toEqual([]);
   });
 });

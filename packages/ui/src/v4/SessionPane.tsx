@@ -152,6 +152,7 @@ import {
 import { ConversationBottomDockTransition } from "@/v4/ConversationBottomDockTransition.js";
 import { ensureConversationShareAttempt } from "@/v4/conversationShareAttempt.js";
 import { useConversationShareSelectionOutsideDismiss } from "@/v4/useConversationShareSelectionOutsideDismiss.js";
+import { useSelectionCommentSupport } from "@/selection-comment/index.js";
 import {
   resolveConversationSelectionTooltipEnabled,
   resolveConversationShareBackgroundScrollLocked,
@@ -1248,6 +1249,13 @@ export function SessionPane({
         : false,
     () => false,
   );
+  // 选区「注释」入口只对声明 conversationQuoteComment 的 CLI 开放：旧 CLI 会静默剥掉
+  // comment / agent，用户看到注释而模型收不到。
+  const selectionCommentSupported = useSelectionCommentSupport(
+    workspacePath,
+    workspaceIdentity,
+    Boolean(sessionId) && !readOnly,
+  );
   const timelineScrollMemoryKey = buildChatSessionScrollMemoryKey({
     workspacePath,
     workspaceIdentity,
@@ -1920,8 +1928,8 @@ export function SessionPane({
   );
   const handleAddSelectionToCurrentTask = useCallback(
     (reference: ConversationSelectionReference) => {
-      if (!sessionId) return;
-      dispatchConversationSelectionAdd({
+      if (!sessionId) return undefined;
+      return dispatchConversationSelectionAdd({
         targetSessionId: sessionId,
         workspaceKey,
         reference,
@@ -2834,6 +2842,9 @@ export function SessionPane({
           text: effectiveText,
           ...submission,
           ...(options?.source ? { source: options.source } : {}),
+          ...(options?.conversationQuotes?.length
+            ? { conversationQuotes: options.conversationQuotes }
+            : {}),
           ...(readyAttachments.length > 0 ? { attachments: readyAttachments } : {}),
           ...(options?.requestedDelivery
             ? {
@@ -4414,6 +4425,7 @@ export function SessionPane({
       onSendCompressionCommand={handleSendCompressionCommand}
       error={composerError}
       onDismissError={handleDismissComposerError}
+      selectionCommentEnabled={selectionCommentSupported}
       onOpenModelSettings={handleOpenModelSettings}
       onOpenModelUpgrade={handleOpenModelUpgrade}
       onOpenCodeViewer={onOpenCodeViewer}
@@ -4865,15 +4877,24 @@ export function SessionPane({
                     : undefined
                 }
                 selectionActions={
-                  !isDraft && sessionId && !readOnly && !selectionSideChat
+                  // 辅助对话复用同一套选区注释：handleAddSelectionToCurrentTask 按本 pane 的
+                  // sessionId（即子会话）写入，注释自然进辅助对话自己的 composer；
+                  // 辅助对话里不再提供“再开辅助对话”。
+                  !isDraft && sessionId && !readOnly
                     ? {
                         enabled: resolveConversationSelectionTooltipEnabled({
                           selectionActionsEnabled: focused && !blockingInteractionId,
                           partialShareActive: shareActive,
                         }),
-                        sideActionDisabled: selectionSideActionBlocked,
+                        commentEnabled: selectionCommentSupported,
+                        annotationWorkspaceKey: workspaceKey,
                         onAddToCurrentTask: handleAddSelectionToCurrentTask,
-                        onAskInSideChat: handleOpenSelectionSideConversation,
+                        ...(selectionSideChat
+                          ? {}
+                          : {
+                              sideActionDisabled: selectionSideActionBlocked,
+                              onAskInSideChat: handleOpenSelectionSideConversation,
+                            }),
                       }
                     : undefined
                 }

@@ -39,3 +39,21 @@ export function supportsHistoryFirst(
   historyChecks.set(client, check);
   return check;
 }
+
+const quoteCommentChecks = new WeakMap<object, Promise<boolean>>();
+/** 旧 CLI 会静默剥掉引用上的 comment / agent：用户看到注释而模型收不到，入口只对声明者开放。 */
+export function supportsConversationQuoteComment(
+  client: Pick<ZCodeProtocolClient, "request">,
+): Promise<boolean> {
+  const existing = quoteCommentChecks.get(client);
+  if (existing) return existing;
+  const check = client
+    .request(zcodeProtocolMethods.runtimeCapabilities, {}, zcodeRuntimeCapabilitiesSchema)
+    .then((result) => result.conversationQuoteComment === true)
+    .catch(() => {
+      quoteCommentChecks.delete(client);
+      return false;
+    });
+  quoteCommentChecks.set(client, check);
+  return check;
+}
