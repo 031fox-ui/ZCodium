@@ -72,7 +72,7 @@ import { SegmentPill } from "@/settings/PluginStoreListView.js";
 import { PluginsSection } from "@/settings/PluginsSection.js";
 import { HooksSection } from "@/settings/HooksSection.js";
 import { WorkspaceFileSearchSection } from "@/settings/WorkspaceFileSearchSection.js";
-import { MemorySettingsSection } from "@/settings/MemorySettingsSection.js";
+import { MemorySettingsPage } from "@/settings/MemorySettingsSection.js";
 import { PersonalizationSection } from "@/settings/PersonalizationSection.js";
 import {
   AgentBehaviorSection,
@@ -649,7 +649,6 @@ export function SettingsPage({
   const selectDirectory = useSelectDirectory();
   const openDataRootImport = useOpenDataRootImport();
   const services = useServices();
-  const onboardingRecordService = services.onboardingRecordService;
   const localHostServices = useBaseWorkspaceServices();
   const { settings: sharedSettings, update: updateSharedSettings } = useSettings();
   const memoryWorkspaceDisplayNames = useMemo(() => {
@@ -666,7 +665,6 @@ export function SettingsPage({
     }
     return [...names];
   }, [sharedSettings?.recentProjects, workspaceTabs]);
-  const memoryEnabled = sharedSettings?.memoryEnabled === true;
   const nativeSearchEnhancementsEnabled = sharedSettings?.nativeSearchEnhancementsEnabled !== false;
   const agentAlwaysBackgroundEnabled = sharedSettings?.agentAlwaysBackgroundEnabled !== false;
   const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
@@ -952,20 +950,6 @@ export function SettingsPage({
   const handleModelIoFullRetentionEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ modelIoFullRetentionEnabled: enabled });
-    },
-    [updateSharedSettings],
-  );
-  const handleMemoryEnabledChange = useCallback(
-    async (enabled: boolean) => {
-      await (async () => {
-        await updateSharedSettings({ memoryEnabled: enabled });
-        // 手动修改反向回写 record，换号同步不会复活旧值；失败不阻塞开关。
-        await onboardingRecordService
-          ?.updateRecordPreferences({ memoryEnabled: enabled })
-          .catch((cause: unknown) => {
-            console.warn("[settings] 回写引导记录失败", String(cause));
-          });
-      })();
     },
     [updateSharedSettings],
   );
@@ -1608,16 +1592,12 @@ export function SettingsPage({
                             />
                           </ServiceProvider>
                         ) : activeSection === "memory" ? (
-                          <ServiceProvider services={localHostServices}>
-                            {/* Memory catalog 始终使用本地 Host，避免远程 workspace 误读本机数据。 */}
-                            <MemorySettingsSection
-                              memoryEnabled={memoryEnabled}
-                              memoryService={localHostServices.memoryService}
-                              onMemoryEnabledChange={handleMemoryEnabledChange}
-                              projectMemoryViewerAvailable={Boolean(isDesktop)}
-                              workspaceDisplayNames={memoryWorkspaceDisplayNames}
-                            />
-                          </ServiceProvider>
+                          <MemorySettingsPage
+                            workspacePath={activeWorkspacePath}
+                            workspaceIdentity={activeWorkspaceIdentity}
+                            isDesktop={Boolean(isDesktop)}
+                            workspaceDisplayNames={memoryWorkspaceDisplayNames}
+                          />
                         ) : activeSection === "remoteDevices" ? (
                           <SourceServerManagementPanel
                             key={`remote:${settingsSectionNavigationVersion}`}

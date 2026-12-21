@@ -4,16 +4,27 @@
 
 Settings 的 Project Memory viewer 需要按 Workspace Scope 查看对应的 Memory 文件，并能用用户选择的编辑器直接打开真实文件。
 
-Memory 复用能力设置的 Scope 交互，但只提供 Workspace Scope，不提供 User Scope：
+Memory 复用能力设置的 Scope 交互。Desktop 页面先选择设备，开关属于设备；查看器仍只提供 Workspace Scope，不提供 User Scope：
 
 ```text
-Workspace Memory 开关
-  └─ Workspace Scope + 当前记忆数量 + 刷新
-       └─ 当前 Workspace 的全部 Memory 文件
-            └─ 编辑器按钮打开真实文件
+Desktop：设备菜单（本机 / 远程设备）
+  └─ Workspace Memory 开关（读写所选设备）
+       ├─ 本机设备 → Workspace Scope + 当前记忆数量 + 刷新
+       │    └─ 当前 Workspace 的全部 Memory 文件
+       │         └─ 编辑器按钮打开真实文件
+       └─ 远程设备 → 不读取 catalog，提示前往本地桌面端查看
 ```
 
 ## 产品合同
+
+### 设备作用域
+
+- Desktop 页面顶部提供设备菜单（本机 / 已连接的远程设备）；开关的读取和写入都绑定当前所选设备，不随激活 workspace 漂移。
+- 切换设备时卸载旧设备的投影，旧开关、保存错误和 catalog 不能短暂显示在新设备下。
+- 选中设备离线或连接中时隐藏表单，展示统一的设备状态提示；不展示可写的旧快照。
+- 开关在读取、保存或读取失败期间禁用；保存失败展示错误提示，读取失败额外提供重试。
+- 本机设备展示 Project Memory viewer；远程设备只展示“暂不支持查看远程设备的记忆详情”，不调用 catalog。
+- Web Remote / Mobile 不提供设备菜单，只保留当前 Host 的开关与本地查看提示。
 
 ### Workspace Scope 与文件列表
 
@@ -66,17 +77,17 @@ memories(workspaceId)
        └─ workspace missing ───────────────> memories(firstWorkspaceId)
 ```
 
-UI 的 Scope 选择只存在于 `MemorySettingsSection` 挂载期间，不写入 setting、localStorage、Host、Runtime 或 catalog service。
+UI 的设备选择与 Workspace Scope 选择只存在于页面挂载期间，不写入 setting、localStorage、Host、Runtime 或 catalog service；开关本身写入当前所选设备的 `memoryEnabled`。
 
 ## 平台与架构边界
 
-- Desktop Settings 仍固定通过本地 Base Host 读取当前本地 profile。
-- Memory 目录解析和打开前的 `stat` 同样固定使用本地 Base Host；当前激活 SSH、WSL 或 Docker
-  workspace 时不得把本机 Memory 路径交给远端 Host。
+- Desktop 设备菜单可切换本机与已连接的远程设备；开关读写所选设备的 SettingService，不同步其他设备。
+- Project Memory viewer 固定通过本地 Base Host 读取当前本地 profile；即使当前激活 SSH、WSL 或 Docker workspace，也不得把本机 Memory 路径交给远端 Host。
+- 远程设备不读取 catalog，只展示本地化提示；Web Remote / Mobile 不提供设备菜单。
+- Memory 目录解析和打开前的 `stat` 同样固定使用本地 Base Host。
 - catalog 返回每个文件的真实绝对路径；文件按钮将该路径交给既有 `IPlatformService.openInEditor`，Renderer 不自行拼接路径。
-- Web Remote / Mobile 仍只展示开关和“前往本地桌面端查看”提示，不调用 catalog。
 - 不聚合 SSH、WSL、Docker、custom-agent 或 external storage Memory。
-- 不修改 `memoryEnabled` 的 app-global 持久化与 session materialization 语义。
+- 不修改 `memoryEnabled` 的 session materialization 语义：新会话或真正冷恢复读取所选设备的最新值，已存在 Runtime 不热更新。
 - 不新增协议、watcher、polling、内联读取、删除、搜索或导出能力。
 
 ## 响应式与无障碍
@@ -98,6 +109,8 @@ UI 的 Scope 选择只存在于 `MemorySettingsSection` 挂载期间，不写入
 | PMN05 | catalog loading、empty 或 error | 加载、重试       | loading/empty 使用统一透明虚线容器；错误保留明确反馈和显式刷新入口                             |
 | PMN06 | Web Remote / Mobile             | 打开 Memory      | 只展示开关和本地查看提示，catalog 零调用                                                       |
 | PMN07 | 文件列表超过视口                | 滚动             | 仅 Settings 主内容区纵向滚动                                                                   |
+| PMN08 | Desktop、已连接远程设备         | 切换设备         | 开关读写所选设备；远程设备显示不可查看提示且 catalog 零调用；本机显示 viewer                     |
+| PMN09 | 开关保存失败 / 读取失败         | 操作开关 / 重试  | 保存失败展示错误；读取失败展示错误并可重试；保存期间开关禁用                                   |
 
 ## 剪枝
 
