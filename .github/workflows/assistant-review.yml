@@ -1,0 +1,77 @@
+# 精简版 AI 评审：PR 打开或转为可评审时，用 OpenCode CLI 对 PR diff 做一次评审并回贴评论。
+# 与旧版的区别（降低运行次数/成本/噪音，降低被风控与 fork 禁用影响）：
+# - 只在 opened / ready_for_review 触发，去掉 synchronize（不再每次 push 重跑）。
+# - 加 concurrency：同一 PR 只保留最新一次，自动取消旧的。
+# - 移除无用的 pre-commit 钩子（本工作流不 push 提交）与 artifact 上传。
+# 仅对协作者（OWNER/MEMBER/COLLABORATOR）的非 draft PR 触发。
+name: assistant-review
+
+on:
+  pull_request:
+    types: [opened, ready_for_review]
+
+concurrency:
+  group: assistant-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: |
+      github.event.pull_request.draft == false &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install OpenCode CLI
+        run: npm install -g @opencode/cli
+
+      - name: Run assistant review
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          # CI 无人应答权限询问，opencode 会因此永久挂起；这里预先放行工具权限。
+          # question 保持 deny，避免 agent 向无人应答的 CI 环境提问。
+          OPENCODE_PERMISSION: '{"*":"allow","question":"deny","doom_loop":"allow","external_directory":"allow"}'
+          # 网关地址、模型标识与完整 provider 配置都不入库：整份内联配置经 Secret 注入。
+          OPENCODE_CONFIG_CONTENT: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
+          REVIEW_MODEL: ${{ secrets.OPENCODE_REVIEW_MODEL }}
+        run: |
+          set -uo pipefail
+          PR_NUMBER="${{ github.event.pull_request.number }}"
+          : "${REVIEW_MODEL:?OPENCODE_REVIEW_MODEL secret is not set}"
+          # 评审模型为小模型，结论仅供参考；报告仅作为辅助评审输入，不替代人工审查。
+          prompt="Review this pull request. Use the diff as the source of truth. Focus on correctness, security and maintainability. Output a concise Markdown review report with findings and suggestions."
+          # opencode 在 standalone 模式下可能以非零码退出但仍输出了完整报告；
+          # 以报告内容为准：非零退出但报告非空则继续，仅在报告缺失时判失败。
+          if ! gh pr diff "$PR_NUMBER" \
+            | opencode run --standalone --model "$REVIEW_MODEL" "$prompt" \
+            > review-report.md 2> review-run.log; then
+            if [[ ! -s review-report.md ]]; then
+              echo "::error::opencode review failed (no report produced)"
+              cat review-run.log
+              exit 1
+            fi
+            echo "::warning::opencode exited non-zero but produced a report; using it"
+          fi
+          # 评论长度保护：按字符截断避免破坏 UTF-8。
+          cut -c1-8000 review-report.md > review-report-trimmed.md
+
+      - name: Post review comment
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # 评审步骤失败或报告为空时合成兜底文案，避免 gh pr comment 因缺文件报 confusing 错误。
+          if [[ ! -s review-report-trimmed.md ]]; then
+            echo "Assistant review did not produce a report (see logs)." > review-report-trimmed.md
+          fi
+          gh pr comment "${{ github.event.pull_request.number }}" --body-file review-report-trimmed.md
