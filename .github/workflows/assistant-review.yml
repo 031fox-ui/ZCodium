@@ -49,7 +49,8 @@ jobs:
           PR_NUMBER="${{ github.event.pull_request.number }}"
           : "${REVIEW_MODEL:?OPENCODE_REVIEW_MODEL secret is not set}"
           # 评审模型为小模型，结论仅供参考；报告仅作为辅助评审输入，不替代人工审查。
-          prompt="Review this pull request. Use the diff as the source of truth. Focus on correctness, security and maintainability. Output a concise Markdown review report with findings and suggestions."
+          # 评审报告一律使用简体中文输出（findings/suggestions 也用中文）。
+          prompt="评审这个 pull request。以 diff 为唯一事实来源，聚焦正确性、安全性与可维护性。请用简体中文输出一份简洁的 Markdown 评审报告，包含问题清单与改进建议；代码标识符、路径、命令保留原文。"
           # opencode 在 standalone 模式下可能以非零码退出但仍输出了完整报告；
           # 以报告内容为准：非零退出但报告非空则继续，仅在报告缺失时判失败。
           if ! gh pr diff "$PR_NUMBER" \
@@ -72,6 +73,6 @@ jobs:
         run: |
           # 评审步骤失败或报告为空时合成兜底文案，避免 gh pr comment 因缺文件报 confusing 错误。
           if [[ ! -s review-report-trimmed.md ]]; then
-            echo "Assistant review did not produce a report (see logs)." > review-report-trimmed.md
+            echo "AI 评审未生成报告（详见运行日志）。" > review-report-trimmed.md
           fi
           gh pr comment "${{ github.event.pull_request.number }}" --body-file review-report-trimmed.md
