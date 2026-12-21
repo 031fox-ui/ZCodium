@@ -67,6 +67,19 @@ modules:
   - id: zcode-cli
     roots: [apps/zcode-cli]
     managed: false
+  # 选区批注输入浮层；调用方是 v4 选区浮层，引用数据仍归 ui lib。
+  - id: selection-comment
+    roots:
+      - packages/ui/src/selection-comment
+    managed: true
+    requires:
+      - ui
+    publicEntrypoints:
+      - packages/ui/src/selection-comment/index.ts
+      - packages/ui/src/selection-comment/contract.ts
+    layers:
+      ui: .
+    owner: conversation
   # sqlite-migrations：由 architecture:adopt 登记
   - id: sqlite-migrations
     roots:
@@ -1297,3 +1310,15 @@ exceptions:
     paths:
       - apps/zcode-cli/packages/bootstrap/src/zcode-protocol/session-debug.ts
     reason: 已准入的 session-debug 旁路观察只增加启动后空窗的 model_usage 只读回填：快照 schema 与 RPC 形状不变，store 读取方法为可选、缺失即降级，不引入反向依赖；接管 zcode-cli 整体不在本次范围内。
+  - id: conversation-selection-comment-quote-schema-edit
+    rule: unmanaged-new-file
+    paths: [packages/shared/src/conversationSelection.ts]
+    reason: 已准入的对话引用 schema 只追加可选 comment 与 agent 字段（选区注释，docs/ui/conversation-selection-side-chat.md「选区注释」）；仍是 conversationQuotes 的唯一 schema，长度上限与模块边界不变，接管整个 shared 包不在本次范围内。
+  - id: conversation-selection-comment-model-guidance-edit
+    rule: unmanaged-new-file
+    paths: [apps/zcode-cli/packages/core/src/runtime/helpers/conversation-quotes.ts]
+    reason: 已准入的引用模型材料拼装只在引用带批注时追加一句说明（docs/ui/conversation-selection-side-chat.md「选区注释」）；仍是 withConversationQuotes 的唯一实现，canonical 正文与 Bot 投递边界不变，接管整个 core 包不在本次范围内。
+  - id: conversation-selection-comment-capability-check-edit
+    rule: unmanaged-new-file
+    paths: [packages/services/src/zcode-agent/independentPlanSupport.ts]
+    reason: 已准入的 CLI 能力查询入口补充 conversationQuoteComment 检查，旧 CLI 不得静默丢弃 comment / agent；保持既有 services/zcode-agent 边界，接管整个模块不在本次范围内。

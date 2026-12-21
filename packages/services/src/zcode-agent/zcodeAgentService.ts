@@ -3,7 +3,10 @@ import {
   pluginUiToolResultNotificationSchema,
   type PluginUiToolResultNotification,
 } from "@zcode/shared/mcp-apps";
-import { supportsHistoryFirst } from "./independentPlanSupport.js";
+import {
+  supportsConversationQuoteComment as checkConversationQuoteComment,
+  supportsHistoryFirst,
+} from "./independentPlanSupport.js";
 import {
   offPeakControlParamsSchema,
   offPeakControlResultSchema,
@@ -4215,6 +4218,12 @@ export function createZCodeAgentService(
         { sessionId: params.sessionId },
         v4ConversationUsageResultSchema,
       );
+    },
+
+    async supportsConversationQuoteComment(target) {
+      // 查询当前执行端的能力声明；旧 CLI 未声明时 renderer 回退为“添加到当前任务”。
+      const client = await getClient(target);
+      return checkConversationQuoteComment(client);
     },
 
     async readSession(params: ZCodeAgentReadSessionParams) {

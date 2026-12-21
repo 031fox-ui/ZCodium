@@ -151,6 +151,11 @@ import { usePptxElementReferences } from "@/v4/composer/usePptxElementReferences
 import { PptxElementReferenceChip } from "@/v4/composer/PptxElementReferenceChip.js";
 import { useOpenPptxElementReference } from "@/v4/composer/useOpenPptxElementReference.js";
 import type { CodeViewerSource } from "@/lib/codeViewer.js";
+import {
+  dispatchConversationSelectionEdit,
+  recordSentConversationSelections,
+} from "@/lib/conversationSelectionReference.js";
+import { deleteConversationAnnotationWithUndo } from "@/selection-comment/index.js";
 import { useConversationSelectionReferences } from "@/v4/composer/useConversationSelectionReferences.js";
 import { ConversationBackgroundWorkTrigger } from "@/v4/composer/ConversationBackgroundWorkTrigger.js";
 import { V4ComposerCuaEntry } from "@/v4/composer/V4ComposerCuaEntry.js";
@@ -184,6 +189,8 @@ export interface ConversationComposerSendOptions {
   attachments?: AttachmentRef[];
   /** Prompt 文本内携带的上下文附件数量；用于阻止 /goal 等本地命令误消费。 */
   contextAttachmentCount?: number;
+  /** 选区注释随 sendText 结构化提交；正文不再内联 userselect 尾块。 */
+  conversationQuotes?: import("@zcode/shared").ConversationSelectionText[];
   /** 本次 busy input 的一次性投递覆盖，不改 session 偏好。 */
   requestedDelivery?: "startNow" | "queue" | "guide";
   sharedContextRefs?: Array<{ kind: "shared_context_import"; context_id: string }>;
@@ -451,6 +458,8 @@ export interface ConversationComposerProps {
   /** v4 会话级错误（snapshot.control.lastError），展示在输入框上方。 */
   error?: ZCodeUiError | null;
   onDismissError?: () => void;
+  /** 当前 workspace 的 CLI 声明 conversationQuoteComment；关闭时选区只剩“添加到当前任务”。 */
+  selectionCommentEnabled?: boolean;
   /** 无可用模型横幅的恢复动作；由 SessionPane 注入壳层导航，组件不直接操作 tab。 */
   onOpenModelSettings?: () => void;
   onOpenModelUpgrade?: () => void;
@@ -530,6 +539,7 @@ function ConversationComposerImpl({
   onSendCompressionCommand,
   error,
   onDismissError,
+  selectionCommentEnabled = false,
   onOpenModelSettings,
   onOpenModelUpgrade,
   onOpenCodeViewer,
@@ -763,6 +773,8 @@ function ConversationComposerImpl({
     sessionId,
     workspaceKey,
     draftScopeKey: rootDraftScopeKey,
+    // 当前会话权威 rows：rewind 删掉来源行后，带评论的注释同步移除。
+    liveSourceRows: snapshot?.rows ?? null,
   });
   const hasConversationSelectionReferences = conversationSelectionReferences.length > 0;
 
@@ -1274,9 +1286,11 @@ function ConversationComposerImpl({
         // 里没有任何东西解析它），唯一作用是驱动一个已被产品裁掉的 chip，代价却是把一个
         // share URL 塞进发给模型的正文。模型侧内容由隐藏的 shared_context 消息经
         // inputIntent.sharedContextRefs 注入，与正文无关。
+        // 选区注释改走 sendText 的 conversationQuotes 结构化字段（带 comment/agent），
+        // 正文尾块只保留其它上下文，避免同一段引用在模型侧出现两份。
         const promptText = serializeComposerPromptContexts(trimmed, {
           codeComments: currentCodeCommentContexts,
-          conversationSelections: currentConversationSelections,
+          conversationSelections: [],
           webElements: currentWebElementContexts,
           pptxElements: currentPptxElementReferences,
         });
@@ -1313,6 +1327,22 @@ function ConversationComposerImpl({
         const sendResult = await onSendText(promptText, {
           submittedDraftText: trimmed,
           submission,
+          ...(currentConversationSelections.length
+            ? {
+                conversationQuotes: currentConversationSelections.map(
+                  ({ text, path, senderName, senderId, messageId, sentAt, comment, agent }) => ({
+                    text,
+                    path,
+                    senderName,
+                    senderId,
+                    messageId,
+                    sentAt,
+                    comment,
+                    agent,
+                  }),
+                ),
+              }
+            : {}),
           ...(requestedDelivery ? { requestedDelivery } : {}),
           ...(heldQueueDisposition ? { heldQueueDisposition } : {}),
           ...(expectedHeldQueueItemIds ? { expectedHeldQueueItemIds } : {}),
@@ -1364,6 +1394,10 @@ function ConversationComposerImpl({
         currentPptxElementReferences.forEach((reference) =>
           removePptxElementReference(reference.id),
         );
+        // 已发出的注释在正文里改画灰色“已发送”标记，方便回看当时的原文与评论。
+        if (sessionId) {
+          recordSentConversationSelections(sessionId, workspaceKey, currentConversationSelections);
+        }
         currentConversationSelections.forEach((reference) =>
           removeConversationSelectionReference(reference.id),
         );
@@ -1880,7 +1914,25 @@ function ConversationComposerImpl({
             />
             <ConversationSelectionReferenceChip
               references={conversationSelectionReferences}
-              onRemove={removeConversationSelectionReference}
+              // 列表编号与正文里的编号一一对应。
+              numbered
+              onRemove={(id) => {
+                deleteConversationAnnotationWithUndo({
+                  sessionId,
+                  workspaceKey,
+                  draftScopeKey: rootDraftScopeKey,
+                  id,
+                  formatMessage: (messageId) => intl.formatMessage({ id: messageId }),
+                });
+                // 存储里已删除；这里只同步清掉 hook 内的超限提示。
+                removeConversationSelectionReference(id);
+              }}
+              onEdit={
+                selectionCommentEnabled && sessionId
+                  ? (id, fallback) =>
+                      dispatchConversationSelectionEdit({ sessionId, workspaceKey, id, fallback })
+                  : undefined
+              }
               onRemoveAll={clearConversationSelectionReferences}
             />
           </div>
@@ -1906,6 +1958,10 @@ function ConversationComposerImpl({
     removePptxElementReference,
     conversationSelectionReferences,
     pendingShareContext,
+    rootDraftScopeKey,
+    selectionCommentEnabled,
+    sessionId,
+    workspaceKey,
     webElementContexts,
     pptxElementReferences,
     onOpenCodeViewer,

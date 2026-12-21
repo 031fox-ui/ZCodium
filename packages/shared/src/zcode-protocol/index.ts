@@ -135,6 +135,8 @@ export const ZCODE_PROTOCOL_V4_WIRE_VERSION = 3 as const;
 export const zcodeRuntimeCapabilitiesSchema = z.object({
   historyFirst: z.boolean().optional(),
   independentPlanState: z.boolean().optional(),
+  /** CLI 接受并转发选区引用上的 comment / agent（选区「注释」）。 */
+  conversationQuoteComment: z.boolean().optional(),
 });
 export const zcodeProtocolErrorCodes = {
   sessionUnavailable: -32004,
