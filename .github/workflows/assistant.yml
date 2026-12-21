@@ -4,10 +4,8 @@
 name: assistant
 
 on:
-  issue_comment:
-    types: [created]
-  pull_request_review_comment:
-    types: [created]
+  # 评论机器人已关闭自动触发（减少 GitHub 请求）；文件保留备查，不再自动响应 /oc 评论。
+  workflow_dispatch:
 
 jobs:
   assistant:
