@@ -5,7 +5,7 @@ import {
   FOLDER_FILE_ICON_SRC,
   resolveFileDisplayDescriptor,
 } from "@/lib/fileDisplay.js";
-import { estimateApproximateTokenCount } from "@/lib/tokenNumberFormat.js";
+import { estimateApproximateTokenCount, formatTokenCount } from "@/lib/tokenNumberFormat.js";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolLayout } from "../ToolLayout.js";
 import { ToolSnapshotFieldNotice } from "@/ToolCallBlocks/ToolSnapshotFieldNotice.js";
@@ -288,7 +288,7 @@ function extractReadResultText(output: unknown): string {
 }
 
 export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, onOpenCodeViewer } = context;
   const { toolCall } = toolCallNode;
   const summary = buildReadSummary(toolCall);
@@ -340,7 +340,7 @@ export function ReadToolCallBlock(context: ToolCallBlockRenderContext) {
         summaryTrailing={
           approxTokens > 0 ? (
             <span className="shrink-0 whitespace-nowrap text-foreground-subtle">
-              ≈ {approxTokens} tok
+              ≈ {formatTokenCount(approxTokens, locale)} tok
             </span>
           ) : undefined
         }

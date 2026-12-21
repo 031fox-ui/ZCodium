@@ -2,7 +2,28 @@ import { describe, expect, it } from "vitest";
 import {
   createApproximateTokenCounter,
   estimateApproximateTokenCount,
+  formatTokenCount,
 } from "../src/lib/tokenNumberFormat.js";
+
+describe("formatTokenCount", () => {
+  it("groups thousands with separators", () => {
+    expect(formatTokenCount(1234, "en-US")).toBe("1,234");
+    expect(formatTokenCount(1_234_567, "en-US")).toBe("1,234,567");
+  });
+
+  it("keeps the same grouping under zh-CN", () => {
+    expect(formatTokenCount(1234, "zh-CN")).toBe("1,234");
+  });
+
+  it("leaves counts below one thousand unchanged", () => {
+    expect(formatTokenCount(999, "en-US")).toBe("999");
+    expect(formatTokenCount(0, "en-US")).toBe("0");
+  });
+
+  it("returns empty string for non-finite input", () => {
+    expect(formatTokenCount(Number.NaN)).toBe("");
+  });
+});
 
 describe("estimateApproximateTokenCount", () => {
   it("counts CJK characters at the calibrated per-character rate", () => {

@@ -24,6 +24,20 @@ export function formatModelContextWindowLabel(contextWindow: number, _locale = "
   return formatCompactTokenNumber("en-US", contextWindow);
 }
 
+/**
+ * 「≈ N tok」等精确 token 数的展示：整数按千分位分组（如 1234 → 1,234）。
+ * 这些数字是本地估算或 marker 下发的整数，不显示小数；locale 缺省用运行环境默认区域。
+ */
+export function formatTokenCount(value: number, locale?: string): string {
+  if (!Number.isFinite(value)) {
+    return "";
+  }
+  return new Intl.NumberFormat(locale || undefined, {
+    useGrouping: true,
+    maximumFractionDigits: 0,
+  }).format(value);
+}
+
 // 字符类权重按现代中文优化词表（GLM/Qwen）与现代 OpenAI 词表的实测比例校准：
 // CJK 约 0.5–0.7 token/字，取 0.65；拉丁 ≈ 4.3 字符/token；空白段压缩；
 // 数字按三位分组；标点/符号独立成 token 的比例高；emoji/星界符号约 1 token；
