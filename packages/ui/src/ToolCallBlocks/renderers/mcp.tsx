@@ -1,6 +1,6 @@
 import { ChevronRightIcon, PlugIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
-import { estimateApproximateTokenCount } from "@/lib/tokenNumberFormat.js";
+import { estimateApproximateTokenCount, formatTokenCount } from "@/lib/tokenNumberFormat.js";
 import {
   CodeBlock,
   CodeBlockActions,
@@ -161,7 +161,7 @@ export function formatMcpToolLabel(toolName: string, serverLabel: string): strin
 }
 
 export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const presentation = readMcpToolPresentation(context);
   const { toolCall } = context.toolCallNode;
   const serverLabel = presentation?.serverName
@@ -362,7 +362,7 @@ export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
       summaryTrailing={
         approxTokens > 0 ? (
           <span className="shrink-0 whitespace-nowrap text-foreground-subtle">
-            ≈ {approxTokens} tok
+            ≈ {formatTokenCount(approxTokens, locale)} tok
           </span>
         ) : undefined
       }

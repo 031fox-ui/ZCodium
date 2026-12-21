@@ -20,6 +20,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
   createApproximateTokenCounter,
   estimateApproximateTokenCount,
+  formatTokenCount,
   type ApproximateTokenCounter,
 } from "@/lib/tokenNumberFormat.js";
 import { QueuedSummaryContent } from "@/ToolCallBlocks/QueuedSummaryContent.js";
@@ -313,7 +314,7 @@ export const ReasoningTrigger = memo(
       kind: "block",
       expanded: isOpen,
     });
-    const { intl } = useZCodeIntl();
+    const { intl, locale } = useZCodeIntl();
     // 与读取工具的 token 概算同一口径；流式文本走增量计数器，只扫描新追加的后缀，
     // 避免超长思考在当前 chunk 对累计全文重扫（O(n²)）。完成后改用一次性估算，
     // 以便识别流式路径无法处理的长 base64/hex 串。
@@ -369,7 +370,9 @@ export const ReasoningTrigger = memo(
     const streamingSeconds = Math.max(1, duration ?? 0);
     const tokenSuffix =
       approxTokens > 0 ? (
-        <span className="font-normal text-foreground-subtle">≈ {approxTokens} tok</span>
+        <span className="font-normal text-foreground-subtle">
+          ≈ {formatTokenCount(approxTokens, locale)} tok
+        </span>
       ) : null;
 
     const thinkingMessage =
