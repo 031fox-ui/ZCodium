@@ -44,8 +44,8 @@ jobs:
           # 网关地址、模型标识与完整 provider 配置都不入库：整份内联配置经 Secret 注入。
           OPENCODE_CONFIG_CONTENT: ${{ secrets.OPENCODE_CONFIG_CONTENT }}
           REVIEW_MODEL: ${{ secrets.OPENCODE_REVIEW_MODEL }}
-          # 思考强度（opencode 2.x 用 `#variant` 后缀）。默认取最大档 max；可用 secret 覆盖。
-          # 变体名必须存在于该模型目录，否则 opencode 会报 model-resolution error。
+          # 思考强度（opencode 2.x 用 `#variant` 后缀）。依次尝试从高到低的档位，
+          # 取该模型实际支持的最高档；也可用 OPENCODE_REVIEW_VARIANT secret 指定单一档位。
           REVIEW_VARIANT: ${{ secrets.OPENCODE_REVIEW_VARIANT }}
         run: |
           set -uo pipefail
@@ -54,31 +54,36 @@ jobs:
           # 评审模型为小模型，结论仅供参考；报告仅作为辅助评审输入，不替代人工审查。
           # 评审报告一律使用简体中文输出（findings/suggestions 也用中文）。
           prompt="评审这个 pull request。以 diff 为唯一事实来源，聚焦正确性、安全性与可维护性。请用简体中文输出一份简洁的 Markdown 评审报告，包含问题清单与改进建议；代码标识符、路径、命令保留原文。"
-          VARIANT="${REVIEW_VARIANT:-max}"
-          # opencode 2.x：把变体拼在模型后（provider/model#variant）表示思考强度。
-          # 先按配置的变体（默认 max）运行；若该模型不支持这个变体（解析报错且无报告），
-          # 回退到不带变体的模型重试一次，避免因档位名不匹配让评审整体失败。
           run_review() {
             local model="$1"
             gh pr diff "$PR_NUMBER" \
               | opencode run --standalone --model "$model" "$prompt" \
               > review-report.md 2> review-run.log
           }
-          if ! run_review "${REVIEW_MODEL}#${VARIANT}"; then
-            if [[ ! -s review-report.md ]]; then
-              echo "::warning::variant '${VARIANT}' 运行失败，回退到不带变体重试"
-              cat review-run.log
-              if ! run_review "$REVIEW_MODEL"; then
-                if [[ ! -s review-report.md ]]; then
-                  echo "::error::opencode review failed (no report produced)"
-                  cat review-run.log
-                  exit 1
-                fi
-                echo "::warning::opencode exited non-zero but produced a report; using it"
-              fi
+          # 候选思考强度档位，从高到低；模型不支持某档时 opencode 报
+          # "Variant unavailable"，据此降级到下一档，最后回退到不带变体。
+          # 未显式指定 secret 时走这条链，确保尽量取到该模型支持的最大档。
+          if [[ -n "${REVIEW_VARIANT:-}" ]]; then
+            candidates=("${REVIEW_VARIANT}" "")
+          else
+            candidates=("max" "xhigh" "high" "medium" "")
+          fi
+          ok=0
+          for v in "${candidates[@]}"; do
+            model="$REVIEW_MODEL"
+            [[ -n "$v" ]] && model="${REVIEW_MODEL}#${v}"
+            if run_review "$model"; then
+              if [[ -s review-report.md ]]; then ok=1; echo "::notice::评审使用变体 '${v:-无}'"; break; fi
+            elif [[ -s review-report.md ]]; then
+              ok=1; echo "::warning::变体 '${v:-无}' 非零退出但产出了报告，采用"; break
             else
-              echo "::warning::opencode exited non-zero but produced a report; using it"
+              echo "::warning::变体 '${v:-无}' 不可用，降级重试"
             fi
+          done
+          if [[ "$ok" -ne 1 ]]; then
+            echo "::error::opencode review failed (no report produced)"
+            cat review-run.log
+            exit 1
           fi
           # 评论长度保护：按字符截断避免破坏 UTF-8。
           cut -c1-8000 review-report.md > review-report-trimmed.md
