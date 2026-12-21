@@ -183,6 +183,8 @@ export interface ToolExecuteOptions {
   traceContext?: TraceContext;
   subagentModelOverride?: SubagentRunOptions["modelOverride"];
   model?: Model;
+  /** 自定义修改「辅助模型」句柄；由 runtime 解析并注入，工具层只消费。 */
+  auxiliaryModel?: Model;
 }
 
 export interface ToolBatchExecuteOptions extends ToolExecuteOptions {

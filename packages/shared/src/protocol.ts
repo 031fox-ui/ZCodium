@@ -388,6 +388,17 @@ export interface AppSettings {
   toolCallSummaryMode?: ToolCallSummaryMode;
   /** 自定义修改：在思考过程与读取工具结果上显示约计 token 数；默认开启。 */
   showApproxTokenCount?: boolean;
+  /**
+   * 自定义修改：辅助模型选择（UI 选择器值 `custom:<providerId>:<modelId>`）；
+   * 缺省 = 跟随主模型，作用于除上下文压缩外的辅助调用。
+   */
+  auxiliaryModelSelection?: string;
+  /** 自定义修改：辅助模型请求失败时退回主模型重试；默认开启。 */
+  auxiliaryModelFallbackToMainEnabled?: boolean;
+  /** 自定义修改：主会话是否暴露 WebSearch 工具；子代理与工作流子会话不受影响。默认开启。 */
+  webSearchEnabled?: boolean;
+  /** 自定义修改：主会话是否暴露 WebFetch 工具；子代理与工作流子会话不受影响。默认开启。 */
+  webFetchEnabled?: boolean;
   /** 新建或冷恢复时读取；已有 Runtime 保持原策略。 */
   toolSearchMode?: AppToolSearchMode;
   /** 新建或冷恢复 Session 是否启用 Memory；默认关闭。 */

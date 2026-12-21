@@ -165,6 +165,11 @@ export interface ToolExecutionContext {
   imageProcessorPort?: ImageProcessorPort;
   pdfDocumentPort?: PdfDocumentPort;
   model?: Model;
+  /**
+   * 自定义修改「辅助模型」解析后的执行句柄（含失败退回主模型包装）。
+   * 只有配置了辅助模型时才注入；辅助类工具用它发起模型请求，其余工具继续使用 `model`。
+   */
+  auxiliaryModel?: Model;
   /** Core Server 对前台 child 的 Selection override。 */
   subagentModelOverride?: SubagentRunOptions["modelOverride"];
   skillPort?: SkillPort;

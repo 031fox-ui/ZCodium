@@ -372,6 +372,15 @@ export const TID_SETTINGS_TOOL_CALL_SUMMARY_MODE_SELECT = "settings-tool-call-su
 /** 自定义修改中“显示约计 token 数”开关 */
 export const TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH =
   "settings-show-approx-token-count-switch";
+/** 自定义修改中“辅助模型”选择器 */
+export const TID_SETTINGS_AUXILIARY_MODEL_SELECT = "settings-auxiliary-model-select";
+/** 自定义修改中“辅助模型失败退回主模型重试”开关 */
+export const TID_SETTINGS_AUXILIARY_MODEL_FALLBACK_SWITCH =
+  "settings-auxiliary-model-fallback-switch";
+/** 自定义修改中“WebSearch 工具”开关 */
+export const TID_SETTINGS_WEB_SEARCH_ENABLED_SWITCH = "settings-web-search-enabled-switch";
+/** 自定义修改中“WebFetch 工具”开关 */
+export const TID_SETTINGS_WEB_FETCH_ENABLED_SWITCH = "settings-web-fetch-enabled-switch";
 /** 常规设置中的数据存储路径只读输入框 */
 export const TID_SETTINGS_DATA_BASE_DIR_INPUT = "settings-data-base-dir-input";
 /** 常规设置中的数据存储路径目录选择按钮 */

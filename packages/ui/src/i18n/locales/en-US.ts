@@ -2959,6 +2959,19 @@ const enUS: Record<string, string> = {
   "settings.showApproxTokenCount": "Show approximate token count",
   "settings.showApproxTokenCountDescription":
     "Show an approximate token count after reasoning, read, and MCP results (local rough estimate, not a server count).",
+  "settings.auxiliaryModel": "Auxiliary model",
+  "settings.auxiliaryModelDescription":
+    "The model used for auxiliary calls such as WebFetch summaries, session titles, cross-session context, and memory extraction/recall; context compaction still uses the main model. Changes apply to new sessions or sessions restored after a restart.",
+  "settings.auxiliaryModelFollowMain": "Follow main model",
+  "settings.auxiliaryModelFallback": "Fall back to the main model on failure",
+  "settings.auxiliaryModelFallbackDescription":
+    "When a request to the auxiliary model fails, retry the same request once with the main model. Cancelled requests are not retried.",
+  "settings.webSearchEnabled": "Enable the WebSearch tool",
+  "settings.webSearchEnabledDescription":
+    "Whether the main session exposes the WebSearch tool to the model; the current model must still support native web search. Subagents and workflow child sessions are unaffected; changes apply to new sessions or sessions restored after a restart.",
+  "settings.webFetchEnabled": "Enable the WebFetch tool",
+  "settings.webFetchEnabledDescription":
+    "Whether the main session exposes the WebFetch tool to the model. Subagents and workflow child sessions are unaffected; changes apply to new sessions or sessions restored after a restart.",
   "settings.replyLanguage": "Reply language",
   "settings.replyLanguageDescription":
     "The Agent replies in this language. Leave blank to follow the conversation language.",

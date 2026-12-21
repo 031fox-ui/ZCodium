@@ -1,4 +1,5 @@
 import {
+  decodeCustomModelValue,
   isAuxiliarySessionKind,
   isReadonlyAgentSessionKind,
   OFF_PEAK_EXECUTION_TOOL_DENYLIST,
@@ -14,6 +15,7 @@ import { inputIntentMetadata } from "../zcode-protocol-v4/commands/input-intent.
 import { createModelExecutionContext } from "./model-execution.js";
 import type { SendInputOptions } from "../app/types.js";
 import { repairPersistedRemoteSessionPaths, type TurnAttachment } from "@zcode/core";
+import type { AgentRuntimeConfig } from "@zcode/core";
 import {
   CoreErrorType,
   SESSION_ENTRY_TARGET_COMPLETION_VERIFICATION,
@@ -169,6 +171,11 @@ interface SessionStartupPreferences {
   nativeSearchEnhancementsEnabled: boolean;
   agentAlwaysBackgroundEnabled: boolean;
   toolSearchMode: AppToolSearchMode;
+  /** 自定义修改：辅助模型（UI 选择器值）；缺省 = 跟随主模型。 */
+  auxiliaryModelSelection?: string;
+  auxiliaryModelFallbackToMainEnabled: boolean;
+  webSearchEnabled: boolean;
+  webFetchEnabled: boolean;
   resolveInitialBashShellSelection: () => Promise<ExecutionShellSelection | undefined>;
 }
 
@@ -3355,6 +3362,10 @@ async function requestSessionRuntimePreferences(
         nativeSearchEnhancementsEnabled: true,
         agentAlwaysBackgroundEnabled: true,
         toolSearchMode: "off",
+        // 旧 Host 没有自定义修改的辅助模型/Web 工具偏好：保持跟随主模型、全部开启。
+        auxiliaryModelFallbackToMainEnabled: true,
+        webSearchEnabled: true,
+        webFetchEnabled: true,
       };
     }
     throw error;
@@ -3378,6 +3389,10 @@ async function resolveSessionStartupPreferences(
       nativeSearchEnhancementsEnabled: source.parent.nativeSearchEnhancementsEnabled,
       agentAlwaysBackgroundEnabled: source.parent.agentAlwaysBackgroundEnabled,
       toolSearchMode: source.parent.toolSearchMode,
+      auxiliaryModelSelection: source.parent.auxiliaryModelSelection,
+      auxiliaryModelFallbackToMainEnabled: source.parent.auxiliaryModelFallbackToMainEnabled,
+      webSearchEnabled: source.parent.webSearchEnabled,
+      webFetchEnabled: source.parent.webFetchEnabled,
       resolveInitialBashShellSelection: async () => inheritedShellSelection,
     };
   }
@@ -3400,6 +3415,10 @@ async function resolveSessionStartupPreferences(
     nativeSearchEnhancementsEnabled: runtimePreferences.nativeSearchEnhancementsEnabled,
     agentAlwaysBackgroundEnabled: runtimePreferences.agentAlwaysBackgroundEnabled,
     toolSearchMode: runtimePreferences.toolSearchMode,
+    auxiliaryModelSelection: runtimePreferences.auxiliaryModelSelection,
+    auxiliaryModelFallbackToMainEnabled: runtimePreferences.auxiliaryModelFallbackToMainEnabled,
+    webSearchEnabled: runtimePreferences.webSearchEnabled,
+    webFetchEnabled: runtimePreferences.webFetchEnabled,
     resolveInitialBashShellSelection: async () => {
       const executionPreferences = await requestSessionRuntimePreferences(
         context,
@@ -3514,6 +3533,13 @@ async function createRecord(
       // 这里补一份默认配置开启；具体是否生成仍由 runtime 按 parent/taskType/turnNumber 把关。
       // automation 执行会话显式关闭二次命名，避免回答内容覆盖原始用户 query 标题。
       titleGeneration: params.titleGenerationEnabled === false ? { enabled: false } : {},
+      // 自定义修改「辅助模型选择 / WebSearch / WebFetch」：Host 偏好只在会话创建/冷恢复时写入，
+      // 已有 Runtime 不重读——旧对话重启生效，新对话立即生效。
+      auxiliaryModel: toRuntimeAuxiliaryModelConfig(startupPreferences),
+      webTools: {
+        search: startupPreferences.webSearchEnabled,
+        fetch: startupPreferences.webFetchEnabled,
+      },
       workingDirectory: workspace.workspacePath,
       // 身份隔离与路径执行分开：core 只把 identity 写入 session.workspace_id，
       // workingDirectory 仍是远端机器上的实际路径；本地 workspace 保持 undefined。
@@ -3584,6 +3610,10 @@ async function createRecord(
     nativeSearchEnhancementsEnabled: startupPreferences.nativeSearchEnhancementsEnabled,
     agentAlwaysBackgroundEnabled: startupPreferences.agentAlwaysBackgroundEnabled,
     toolSearchMode: startupPreferences.toolSearchMode,
+    auxiliaryModelSelection: startupPreferences.auxiliaryModelSelection,
+    auxiliaryModelFallbackToMainEnabled: startupPreferences.auxiliaryModelFallbackToMainEnabled,
+    webSearchEnabled: startupPreferences.webSearchEnabled,
+    webFetchEnabled: startupPreferences.webFetchEnabled,
     ...(parentSessionId ? { parentSessionId } : {}),
     persistence: "persistence" in params ? (params.persistence ?? "immediate") : "immediate",
     protocolEventSequences: new Map(),
@@ -3645,6 +3675,26 @@ function toRuntimeModelSelection(
     modelId: model.modelId,
     providerId: model.providerId,
     ...(model.options ? { options: model.options } : {}),
+  };
+}
+
+/**
+ * 自定义修改「辅助模型」：设置里存的是 UI 模型选择器值（`custom:<providerId>:<modelId>`），
+ * 这里解出严格 ModelSelection；缺 modelName 视为跟随主模型。
+ */
+function toRuntimeAuxiliaryModelConfig(
+  preferences: SessionStartupPreferences,
+): NonNullable<AgentRuntimeConfig["auxiliaryModel"]> {
+  const decoded = preferences.auxiliaryModelSelection
+    ? decodeCustomModelValue(preferences.auxiliaryModelSelection)
+    : null;
+  const modelSelection =
+    decoded?.providerId && decoded.modelName
+      ? { providerId: decoded.providerId, modelId: decoded.modelName }
+      : undefined;
+  return {
+    ...(modelSelection ? { modelSelection } : {}),
+    fallbackToMain: preferences.auxiliaryModelFallbackToMainEnabled,
   };
 }
 

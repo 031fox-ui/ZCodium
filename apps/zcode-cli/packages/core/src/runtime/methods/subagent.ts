@@ -330,6 +330,9 @@ export function createDefaultSubagentPort(
             toolDisallowlist: this.config.toolDisallowlist,
             embeddedSearchBackend: this.config.embeddedSearchBackend,
             nativeSearchEnhancementsEnabled: this.config.nativeSearchEnhancementsEnabled,
+            // 自定义修改「辅助模型」是调用级偏好，不是会话级开关：子代理里的 WebFetch 摘要
+            // 与记忆类辅助调用同样使用它。WebSearch/WebFetch 的开关则按 taskType 不作用于子会话。
+            auxiliaryModel: this.config.auxiliaryModel,
             subagents: {
               backgroundBashMaxMs: this.config.subagents?.backgroundBashMaxMs,
               enabled: false,

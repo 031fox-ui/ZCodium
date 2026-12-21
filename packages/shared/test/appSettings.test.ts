@@ -52,6 +52,56 @@ describe("app settings", () => {
     }
   });
 
+  it("defaults the auxiliary model to follow-main and the web tools to enabled", () => {
+    const defaults = appSettingsSchema.parse({});
+    expect(defaults.auxiliaryModelSelection).toBeUndefined();
+    expect(defaults.auxiliaryModelFallbackToMainEnabled).toBe(true);
+    expect(defaults.webSearchEnabled).toBe(true);
+    expect(defaults.webFetchEnabled).toBe(true);
+
+    expect(
+      appSettingsSchema.parse({
+        auxiliaryModelSelection: "custom:p:m",
+        auxiliaryModelFallbackToMainEnabled: false,
+        webSearchEnabled: false,
+        webFetchEnabled: false,
+      }),
+    ).toMatchObject({
+      auxiliaryModelSelection: "custom:p:m",
+      auxiliaryModelFallbackToMainEnabled: false,
+      webSearchEnabled: false,
+      webFetchEnabled: false,
+    });
+  });
+
+  it("accepts auxiliary model patches including the empty-string clear sentinel", () => {
+    expect(
+      appSettingsPatchSchema.parse({ auxiliaryModelSelection: "custom:p:m" })
+        .auxiliaryModelSelection,
+    ).toBe("custom:p:m");
+    // 空串是「回到跟随主模型」的删除哨兵；归一化由 services 的 normalizeSettingsPatch 负责。
+    expect(appSettingsPatchSchema.parse({ auxiliaryModelSelection: "" })).toHaveProperty(
+      "auxiliaryModelSelection",
+      "",
+    );
+    expect(
+      appSettingsPatchSchema.parse({
+        auxiliaryModelFallbackToMainEnabled: false,
+        webSearchEnabled: false,
+        webFetchEnabled: false,
+      }),
+    ).toMatchObject({
+      auxiliaryModelFallbackToMainEnabled: false,
+      webSearchEnabled: false,
+      webFetchEnabled: false,
+    });
+    for (const value of [true, 1, null]) {
+      expect(
+        appSettingsPatchSchema.safeParse({ auxiliaryModelSelection: value as never }).success,
+      ).toBe(false);
+    }
+  });
+
   it("defaults ToolSearch off and accepts only the three App modes", () => {
     expect(appSettingsSchema.parse({}).toolSearchMode).toBe("off");
     expect(appSettingsPatchSchema.parse({})).not.toHaveProperty("toolSearchMode");

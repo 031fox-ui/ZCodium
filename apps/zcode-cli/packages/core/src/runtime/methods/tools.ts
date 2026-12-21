@@ -6,6 +6,7 @@ import {
 } from "../deps.js";
 import type {
   MessageId,
+  Model,
   PermissionBrokerResult,
   SessionEvent,
   ToolCallId,
@@ -34,6 +35,7 @@ import type {
 } from "../types.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { createMcpToolDisplay } from "../../tool/executor/result-display.js";
+import { resolveAuxiliaryModel } from "./runtime-model.js";
 
 export async function scheduleTools(
   this: AgentRuntimeInternal,
@@ -87,6 +89,7 @@ export async function executeTools(
     traceContext,
     subagentModelOverride: options?.subagentModelOverride,
     model: options?.model,
+    auxiliaryModel: resolveToolAuxiliaryModel.call(this, options?.model),
     toolSearch: options?.toolSearch,
   });
   let results: ToolExecutionResult[] = [];
@@ -121,6 +124,16 @@ export async function executeTools(
 
   this.logger?.debug("executeTools: completed", { resultCount: results.length });
   return { results, events };
+}
+
+/** 只有真实配置了辅助模型时才注入句柄；未配置时工具继续沿用 `context.model`。 */
+function resolveToolAuxiliaryModel(
+  this: AgentRuntimeInternal,
+  primaryModel: Model | undefined,
+): Model | undefined {
+  if (!primaryModel) return undefined;
+  const resolved = resolveAuxiliaryModel.call(this, primaryModel);
+  return resolved.usedAuxiliary ? resolved.model : undefined;
 }
 
 export async function emitToolScheduledEvents(

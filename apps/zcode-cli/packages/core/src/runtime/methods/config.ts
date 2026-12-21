@@ -18,6 +18,7 @@ import type {
   ContextBuilder,
 } from "../deps.js";
 import { isInspectablePermissionBroker, projectIdFromDirectory } from "../helpers/index.js";
+import { isWebToolExposedInRuntime } from "../helpers/tool-allowlist.js";
 import {
   deriveChildClientPorts,
   type ChildClientPortsContext,
@@ -147,6 +148,14 @@ export function getTools(this: AgentRuntimeInternal, model?: Model): ModelToolCo
         resolveToolSearchMode(model, this.config.toolSearch?.mode) !== "off",
     )
     .filter((tool) => tool.name !== "WebSearch" || shouldExposeWebSearch.call(this, model))
+    // 自定义修改的 WebSearch/WebFetch 开关只裁剪主会话的真实执行面；
+    // 无 Model 的枚举调用（持久化元数据、UI 列表、子代理 allowlist）保持完整注册表。
+    .filter(
+      (tool) =>
+        !model ||
+        ((tool.name !== "WebSearch" || isWebToolExposedInRuntime(this.config, "WebSearch")) &&
+          (tool.name !== "WebFetch" || isWebToolExposedInRuntime(this.config, "WebFetch"))),
+    )
     .map((tool) =>
       projectToolModelContract(tool, this.registry.get(tool.name), {
         model,

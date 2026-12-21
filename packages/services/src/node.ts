@@ -2481,6 +2481,15 @@ export function createLocalServices(options: {
               toolSearchMode: settings.toolSearchMode ?? "off",
               memoryEnabled: settings.memoryEnabled === true,
               modelContextBudgetStrategy,
+              // 自定义修改：辅助模型选择与主会话 Web 工具开关。会话创建/冷恢复时固定，
+              // 旧对话重启（冷恢复）生效，新对话立即生效；子代理侧按主会话判定不受影响。
+              ...(settings.auxiliaryModelSelection
+                ? { auxiliaryModelSelection: settings.auxiliaryModelSelection }
+                : {}),
+              auxiliaryModelFallbackToMainEnabled:
+                settings.auxiliaryModelFallbackToMainEnabled !== false,
+              webSearchEnabled: settings.webSearchEnabled !== false,
+              webFetchEnabled: settings.webFetchEnabled !== false,
               // user-execution 只消费 Shell；共享默认策略是统一 result schema 的兼容占位，
               // 不会覆盖 runtime-materialization 阶段已经固定的 strategy。
               ...(scope === "user-execution" && settings.integratedTerminalShell

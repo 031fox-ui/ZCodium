@@ -2105,6 +2105,12 @@ export const zcodeSessionRuntimePreferencesResultSchema = z
     memoryEnabled: z.boolean().default(false),
     askUserQuestionAutoResolutionEnabled: z.boolean().default(true),
     integratedTerminalShell: integratedTerminalShellSelectionSchema.optional(),
+    // 自定义修改「辅助模型选择」：UI 模型选择器值；缺省 = 跟随主模型。
+    auxiliaryModelSelection: nonEmptyString.optional(),
+    // 以下三项缺省按当前默认开启，兼容旧 Host。
+    auxiliaryModelFallbackToMainEnabled: z.boolean().default(true),
+    webSearchEnabled: z.boolean().default(true),
+    webFetchEnabled: z.boolean().default(true),
     // 兼容旧 Host：缺少字段时在协议解析边界使用当前默认策略。
     modelContextBudgetStrategy: zcodeModelContextBudgetStrategySchema.default(
       DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,

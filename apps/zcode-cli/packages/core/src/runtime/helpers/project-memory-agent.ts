@@ -13,7 +13,11 @@ import type { AgentRuntimeInternal } from "../internal.js";
 import { getSessionShellSelectionFromConfig } from "../methods/session-shell-environment.js";
 import { prepareRuntimeProviderRequest } from "./runtime-provider-request-messages.js";
 import { createRefreshRuntimeHeadersBeforeModelAttempt } from "../methods/model-runtime-headers.js";
-import { createRuntimeModel, withModelInvocationContext } from "../methods/runtime-model.js";
+import {
+  createRuntimeModel,
+  resolveAuxiliaryModel,
+  withModelInvocationContext,
+} from "../methods/runtime-model.js";
 
 export interface ProjectMemoryAgentContext {
   causation?: AgentTelemetryCausation;
@@ -39,11 +43,14 @@ export function captureProjectMemoryAgentContext(
     traceContext: TraceContext;
   },
 ): ProjectMemoryAgentContext {
-  const baseModel =
+  const primaryModel =
     input.model ??
     createRuntimeModel(runtime, {
       selection: runtime.getSessionModelSelection(),
     });
+  // 自定义修改「辅助模型」：记忆抽取/Dream 属于除上下文压缩外的辅助调用；
+  // 句柄带失败退回主模型的包装（fallbackToMain 关闭时不包装）。
+  const baseModel = resolveAuxiliaryModel.call(runtime, primaryModel).model;
   const model = withModelInvocationContext(baseModel, (request) => ({
     // Extraction 是 transcript 的消费者；不把它自己的请求写回同一 model-io 目录，
     // 避免后台链路占用 rollout 槽位并在后续 Extraction 中自反馈。
@@ -72,8 +79,9 @@ export function captureProjectMemoryAgentContext(
     operation: input.operation,
     readFileState: new Map(runtime.readFileState),
     // Memory 的既有执行策略不允许 ToolSearch；历史引用只在此请求投影中降级。
+    // 工具面按主模型能力裁剪：辅助模型只改变请求模型，不改变工具注册事实。
     tools: runtime
-      .getTools(model)
+      .getTools(primaryModel)
       .filter((tool) => tool.name !== "ToolSearch")
       .map((tool) => ({ ...tool })),
     traceContext: input.traceContext,

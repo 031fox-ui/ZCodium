@@ -98,5 +98,14 @@ export function normalizeSettingsPatch(patch: Partial<AppSettings>): Partial<App
     normalizedPatch.dynamicWorkflowMode = undefined;
   }
 
+  if (
+    "auxiliaryModelSelection" in normalizedPatch &&
+    normalizedPatch.auxiliaryModelSelection === ""
+  ) {
+    // 辅助模型选择器选回「跟随主模型」等于删除覆盖；RPC 会吞掉 undefined，
+    // 这里把空串哨兵归一成删除，避免旧模型继续留在 setting.json。
+    normalizedPatch.auxiliaryModelSelection = undefined;
+  }
+
   return normalizedPatch;
 }

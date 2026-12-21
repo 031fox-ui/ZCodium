@@ -506,6 +506,14 @@ async function executeToolCallImpl(
           model,
           createToolModelStatusSink({ emitEvent, sessionId: deps.sessionId, turnId, traceId }),
         ),
+        // 辅助模型共用同一状态出口：辅助调用排队太久不能被当成 handler 卡死。
+        auxiliaryModel:
+          options?.auxiliaryModel === undefined
+            ? undefined
+            : withDefaultToolModelStatusSink(
+                options.auxiliaryModel,
+                createToolModelStatusSink({ emitEvent, sessionId: deps.sessionId, turnId, traceId }),
+              ),
         subagentModelOverride: options?.subagentModelOverride,
         embeddedSearch: {
           ...(deps.embeddedSearchBackend ? { backend: deps.embeddedSearchBackend } : {}),

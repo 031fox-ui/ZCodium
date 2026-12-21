@@ -24,7 +24,7 @@ import {
 import type { ProjectMemoryRetrievalBranch } from "../../memory/project-memory-retrieval-branch.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { createRefreshRuntimeHeadersBeforeModelAttempt } from "../methods/model-runtime-headers.js";
-import { withModelInvocationContext } from "../methods/runtime-model.js";
+import { resolveAuxiliaryModel, withModelInvocationContext } from "../methods/runtime-model.js";
 import {
   systemReminderAttachmentEntry,
   type RuntimeMessageEntry,
@@ -217,7 +217,12 @@ async function prefetchProjectMemories(
 
       const selection = await runMemorySelector({
         abortSignal: input.abortSignal,
-        model: selectorModel(input.model, runtime, input.traceContext),
+        // 自定义修改「辅助模型」：召回 selector 属于除上下文压缩外的辅助调用。
+        model: selectorModel(
+          resolveAuxiliaryModel.call(runtime, input.model).model,
+          runtime,
+          input.traceContext,
+        ),
         query: input.query,
         state: input.state,
       });
