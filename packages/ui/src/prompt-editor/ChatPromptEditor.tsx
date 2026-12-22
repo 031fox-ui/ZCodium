@@ -48,6 +48,7 @@ export function ChatPromptEditor({
   placeholder,
   disabled = false,
   disabledReason,
+  actionMenuDisabled = disabled,
   submitting = false,
   submitDisabled = false,
   allowSubmitWhenEmpty = false,
@@ -102,6 +103,8 @@ export function ChatPromptEditor({
   placeholder?: string;
   disabled?: boolean;
   disabledReason?: string;
+  /** 动作菜单独立门禁；默认跟随 disabled。会话连接中允许编辑器起草时可单独保持禁用。 */
+  actionMenuDisabled?: boolean;
   submitting?: boolean;
   submitDisabled?: boolean;
   allowSubmitWhenEmpty?: boolean;
@@ -381,7 +384,7 @@ export function ChatPromptEditor({
         actionMenuTitle={actionMenuTitle}
         excludedSlashCommandNames={excludedSlashCommandNames}
         attachmentAction={attachmentAction}
-        disabled={disabled}
+        disabled={actionMenuDisabled}
         disabledReason={disabledReason}
         inputApiRef={resolvedInputApiRef}
         workspacePath={workspacePath}

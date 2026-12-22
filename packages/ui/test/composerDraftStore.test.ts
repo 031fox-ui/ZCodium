@@ -4,6 +4,7 @@ import {
   getV4ComposerDraftStorageKey,
   persistV4ComposerDraft,
   readV4ComposerDraft,
+  shouldRestorePersistedDraft,
   V4_DRAFT_SCOPE_ROOT,
 } from "@/v4/composer/composerDraftStore.js";
 
@@ -144,5 +145,46 @@ describe("Composer Draft 持久选择", () => {
     });
     expect(() => read()).not.toThrow();
     expect(read()).toBeNull();
+  });
+
+  it("同一 scope 的晚到草稿不覆盖用户已输入正文", () => {
+    expect(
+      shouldRestorePersistedDraft({
+        targetChanged: false,
+        currentText: "用户刚输入",
+        draftText: "旧草稿",
+      }),
+    ).toBe(false);
+    expect(
+      shouldRestorePersistedDraft({
+        targetChanged: false,
+        currentText: "旧草稿",
+        draftText: "旧草稿",
+      }),
+    ).toBe(true);
+    expect(
+      shouldRestorePersistedDraft({
+        targetChanged: false,
+        currentText: "  ",
+        draftText: "旧草稿",
+      }),
+    ).toBe(true);
+  });
+
+  it("切换 scope 时始终恢复目标草稿", () => {
+    expect(
+      shouldRestorePersistedDraft({
+        targetChanged: true,
+        currentText: "上一个会话的输入",
+        draftText: "新会话草稿",
+      }),
+    ).toBe(true);
+    expect(
+      shouldRestorePersistedDraft({
+        targetChanged: true,
+        currentText: "用户刚输入",
+        draftText: undefined,
+      }),
+    ).toBe(true);
   });
 });

@@ -53,6 +53,21 @@ export function composerScopeKey(scope: ComposerScope): string {
   return JSON.stringify([scope.clientNamespace, scope.hostId, scope.projectId]);
 }
 
+/**
+ * 草稿回填决策：真正的 scope/workspace 切换始终恢复目标草稿；
+ * 同一 scope 内草稿晚于用户输入到达时，用户已输入的正文优先，不能被旧草稿覆盖。
+ */
+export function shouldRestorePersistedDraft(input: {
+  targetChanged: boolean;
+  currentText: string;
+  draftText?: string;
+}): boolean {
+  if (input.targetChanged) return true;
+  const current = input.currentText.trim();
+  if (!current) return true;
+  return current === (input.draftText ?? "").trim();
+}
+
 export interface PendingTaskDraft {
   draftId: string;
   workspacePath?: string;
