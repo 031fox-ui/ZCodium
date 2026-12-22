@@ -135,7 +135,7 @@ export function renderFileChip({
     return (
       <button
         type="button"
-        className="inline-flex min-w-0 max-w-full items-center gap-1.5 text-foreground-subtle hover:underline"
+        className="inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1.5 text-foreground-subtle hover:underline"
         title={chipTitle}
         onMouseDown={(event) => {
           event.preventDefault();

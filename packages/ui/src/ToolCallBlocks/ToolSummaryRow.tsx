@@ -238,7 +238,7 @@ export function ToolSummaryRow(props: ToolSummaryRowProps) {
             event.currentTarget.click();
           }}
           className={cn(
-            "summary-hover-text group/tool-summary inline-flex max-w-full cursor-pointer items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
+            "summary-hover-text group/tool-summary inline-flex max-w-full cursor-default items-center gap-2 self-start text-start text-ui-base transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-input-border-focused",
             stickyActive && "relative z-20 bg-background px-1",
           )}
           title={title}
