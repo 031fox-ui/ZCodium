@@ -713,7 +713,7 @@ function AssistantHistoryStatus({
           type="button"
           data-testid={testId(TID_CHAT_ASSISTANT_HISTORY_TRIGGER, segment.key)}
           data-history-open={String(open)}
-          className="group/history-message inline-flex max-w-full items-center gap-2 text-start text-ui-base text-foreground-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-input-border-focused)]"
+          className="group/history-message inline-flex max-w-full items-center gap-2 text-start text-ui-base text-foreground-subtle transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-input-border-focused)]"
         >
           <span
             className={cn("truncate", highspeed && "font-medium leading-5 text-icon-purple")}
@@ -734,7 +734,7 @@ function AssistantHistoryStatus({
             <ChevronRightIcon
               aria-hidden
               className={cn(
-                "size-4 shrink-0 text-[var(--color-foreground-subtlest)] opacity-70 transition-transform",
+                "size-4 shrink-0 text-[var(--color-foreground-subtlest)] opacity-70 transition-transform group-hover/history-message:text-foreground",
                 open ? "rotate-90" : "rotate-0",
               )}
             />

@@ -154,6 +154,46 @@ describe("ToolLayout", () => {
     expect(html).not.toContain("tool-detail");
   });
 
+  it("keeps default cursor on expandable summaries and pointer only for navigation actions", () => {
+    const expandable = renderToStaticMarkup(
+      createElement(
+        ZCodeIntlProvider,
+        { initialLocale: "zh-CN" },
+        createElement(ToolLayout, {
+          toolId: "tool-layout-cursor-expandable",
+          icon: createElement("span", { "aria-hidden": true }, "icon"),
+          kindLabel: "终端",
+          primaryText: "pnpm test",
+          renderContent: () => createElement("div", null, "detail"),
+        }),
+      ),
+    );
+    expect(expandable).toMatch(
+      /data-testid="tool-summary-trigger-tool-layout-cursor-expandable"[^>]*class="[^"]*\bcursor-default\b[^"]*"/,
+    );
+    expect(expandable).not.toMatch(
+      /data-testid="tool-summary-trigger-tool-layout-cursor-expandable"[^>]*class="[^"]*\bcursor-pointer\b[^"]*"/,
+    );
+
+    const actionable = renderToStaticMarkup(
+      createElement(
+        ZCodeIntlProvider,
+        { initialLocale: "zh-CN" },
+        createElement(ToolLayout, {
+          toolId: "tool-layout-cursor-action",
+          icon: createElement("span", { "aria-hidden": true }, "icon"),
+          kindLabel: "子代理",
+          primaryText: "Explore",
+          summaryAction: { ariaLabel: "打开子代理", onActivate: vi.fn() },
+          renderContent: () => createElement("div", null, "detail"),
+        }),
+      ),
+    );
+    expect(actionable).toMatch(
+      /data-testid="tool-summary-trigger-tool-layout-cursor-action"[^>]*class="[^"]*\bcursor-pointer\b[^"]*"/,
+    );
+  });
+
   it("activates summary actions from Enter and Space only", () => {
     const onActivate = vi.fn();
     const preventDefault = vi.fn();

@@ -48,6 +48,8 @@
 - 实现用 `.summary-hover-text:hover { -webkit-text-fill-color: var(--color-foreground) }`，而不是 `color`：思考运行态的扫光类把 `color` 设成 transparent，只有文字填充色能同时覆盖扫光与子元素自己的 `text-foreground-subtle/subtlest`。
 - 身份色子代理名、失败行的 diff 计数/`≈ tok` 用 `data-summary-preserve-color` 保持自身颜色；正常悬停时固定小尾巴仍随整行加深。
 - 只在 `@media (hover: hover)` 生效，触屏不引入常驻加深。
+- 轮次底部「已工作 x 分 xx 秒 / 已出错 · 执行 N 个命令…」同样在悬停时整行加深（`transition-colors hover:text-foreground`），箭头随 `group-hover/history-message` 加深；高速模式的紫色时长保持自身颜色。
+- 光标语义按是否导航区分：可展开/收起的工具摘要（如「终端」）保持默认箭头；真正跳转或打开侧边栏的条目（子代理、工作流、文件名 chip）显示手型。`renderFileChip({ clickable: true })` 补 `cursor-pointer`，`ToolSummaryRow` 的可展开分支保留 `cursor-default`。
 
 ### 失败摘要统一着色
 
@@ -134,7 +136,7 @@
 - 时间线：`packages/ui/src/v4/ConversationTimeline.tsx` 管滚动来源与 guard；`timelineScrollAnchor.ts` 提供纯函数 `isViewportGeometryReflow`。
 - 遮罩拦截：`ConversationTimeline.tsx` 根节点底部透明层。
 - 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText(input, mode)`，`execute-group.tsx` 复用；失败染红在同一文件（secondaryText）与 `edit.tsx`（`fileNameClassName`）/`renderers.tsx`（`renderFileChip`）完成。
-- 摘要悬停与失败统一着色：`packages/ui/src/styles.css` 的 `.summary-hover-text` / `[data-summary-failed]`；`ToolLayout.tsx` 把 `showFailureStatus` 传给 `ToolSummaryRow.tsx`；固定小尾巴与身份色通过 `data-summary-preserve-color` 保留。
+- 摘要悬停与失败统一着色：`packages/ui/src/styles.css` 的 `.summary-hover-text` / `[data-summary-failed]`；`ToolLayout.tsx` 把 `showFailureStatus` 传给 `ToolSummaryRow.tsx`；固定小尾巴与身份色通过 `data-summary-preserve-color` 保留。轮次状态行悬停在 `v4/ConversationTurnGroup.tsx` 的 `AssistantHistoryStatus`；可点击文件 chip 的光标在 `ToolCallBlocks/renderers.tsx` 的 `renderFileChip`。
 - 读取/搜索展开：`ToolCallBlocks/renderers/read.tsx`、`search.tsx`；结果文本由 `ToolCallBlocks/renderers.tsx` 的 `extractToolCallOutputText` 统一提取（经 `shared.tsx` 导出）。
 - 轮次操作汇总：`v4/conversationAssistantWorkItems.ts` 的 `collectAssistantOperationCounts` / `formatAssistantOperationSummary` / `formatAssistantWorkOperations`（WeakMap 缓存按行派生结果）；`v4/ConversationTurnGroup.tsx` 的 `AssistantHistoryStatus` 渲染。
 - 合并组失败：`execute-group.tsx` / `changes-group.tsx` 统计子调用失败并设置 `showFailureStatus`；`cua-group.tsx` 内联失败字样。
@@ -152,7 +154,8 @@
 - 子智能体会话离底时点击渐隐区不会命中后面消息；滚轮仍可滚动。
 - Bash 调用带 description 时摘要按模式显示 description / 指令 / 两者，展开仍显示真实命令；结果框最高 10 行。
 - 失败的工具调用摘要文字变红：执行工具染红描述或指令，编辑工具染红文件名与路径（`+N/-N` 不变）；类型标签与图标颜色不变。
-- 悬停工具/思考摘要行时文字与图标加深；失败行悬停仍保持红色；子代理身份色与 `≈ tok` 不被覆盖。
+- 悬停工具/思考摘要行时文字与图标加深；失败行悬停仍保持红色；子代理身份色与 `≈ tok` 不被覆盖。轮次「已工作/已出错」行悬停同样加深。
+- 可展开工具摘要（终端等）悬停不改变光标；可跳转子代理/工作流/文件名 chip 悬停显示手型。
 - 读取块展开能看到模型读到的文件文本（含行号），搜索块展开能看到 grep/glob 结果；无结果的失败卡片展开能看到错误正文。
 - 终端块展开后描述/命令摘要仍显示；待办摘要标题使用 `text-foreground-subtle`。
 - 轮次结束/失败后，「已工作…」行后出现操作数量；同一文件多次读取/修改只计一次，失败写入不计入修改；无操作时只显示时长/状态。
