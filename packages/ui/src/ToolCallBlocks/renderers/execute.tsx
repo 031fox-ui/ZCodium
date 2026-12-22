@@ -8,6 +8,7 @@ import { ExecuteOutput } from "@/ToolCallBlocks/renderers/ExecuteOutput.js";
 import { SquareTerminalIcon } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
+import { estimateApproximateTokenCount, formatTokenCount } from "@/lib/tokenNumberFormat.js";
 import { ToolSnapshotFieldNotice } from "@/ToolCallBlocks/ToolSnapshotFieldNotice.js";
 import { ToolLayout } from "../ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "../shared.js";
@@ -347,7 +348,7 @@ function extractExecuteResultText(output: unknown): string | null {
 }
 
 export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, isOfficeMode = false } = context;
   const { toolCall } = toolCallNode;
   const inputWriting = isToolCallInputStreaming(toolCall);
@@ -357,6 +358,11 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
   );
   const contentParts = getExecuteContentParts(toolCall.input);
   const outputText = extractExecuteResultText(toolCall.output);
+  // 终端结果整段发给模型：与读取/MCP 同一概算口径；设置关闭时不计算。
+  const approxTokens = useMemo(
+    () => (context.showApproxTokenCount === false ? 0 : estimateApproximateTokenCount(outputText)),
+    [context.showApproxTokenCount, outputText],
+  );
   const rawOutputText = isPlainRecord(toolCall.raw)
     ? extractExecuteResultText(toolCall.raw.rawOutput)
     : null;
@@ -464,6 +470,16 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
               intl.formatMessage({ id: "chat.toolCall.execute.execute" }))
         }
         secondaryText={isOfficeMode ? undefined : secondaryTextNode}
+        summaryTrailing={
+          approxTokens > 0 ? (
+            <span
+              className="shrink-0 whitespace-nowrap text-foreground-subtle"
+              data-testid="execute-approx-token-count"
+            >
+              ≈ {formatTokenCount(approxTokens, locale)} tok
+            </span>
+          ) : undefined
+        }
         statusLabel={statusLabel}
         statusTooltip={isOfficeMode ? undefined : failureVisibleText}
         showFailureStatus={toolCall.status === "failed"}

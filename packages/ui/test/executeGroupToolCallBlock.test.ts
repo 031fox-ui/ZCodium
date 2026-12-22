@@ -7,7 +7,12 @@ import { ExecuteGroupToolCallBlock } from "@/ToolCallBlocks/renderers/execute-gr
 function renderExecuteGroup(
   locale: "zh-CN" | "en-US",
   statuses: Array<"pending" | "completed" | "failed" | "stopped" | "in_progress">,
-  options: { forceOpen?: boolean; inputStreaming?: boolean } = {},
+  options: {
+    forceOpen?: boolean;
+    inputStreaming?: boolean;
+    showApproxTokenCount?: boolean;
+    output?: string;
+  } = {},
 ) {
   return renderToStaticMarkup(
     createElement(
@@ -31,7 +36,7 @@ function renderExecuteGroup(
               kind: "execute",
               title: "Bash",
               input: { command: index === 0 ? "pnpm install" : "pnpm test" },
-              output: status === "failed" ? "failed output" : "ok",
+              output: options.output ?? (status === "failed" ? "failed output" : "ok"),
               status,
               ...(options.inputStreaming && status === "pending"
                 ? { raw: { v4Status: "inputStreaming" } }
@@ -60,6 +65,9 @@ function renderExecuteGroup(
         forceOpen: options.forceOpen ?? false,
         canToggle: true,
         showIcon: true,
+        ...(options.showApproxTokenCount === undefined
+          ? {}
+          : { showApproxTokenCount: options.showApproxTokenCount }),
       }),
     ),
   );
@@ -95,6 +103,23 @@ describe("ExecuteGroupToolCallBlock", () => {
     expect(html).not.toContain("正在执行");
     expect(enHtml).toContain('<span class="shrink-0 text-foreground-subtle">Writing</span>');
     expect(html).toContain("pnpm test");
+  });
+
+  it("shows an approximate token count for grouped commands", () => {
+    const longOutput = "command output line\n".repeat(40);
+    const html = renderExecuteGroup("zh-CN", ["completed", "in_progress"], {
+      output: longOutput,
+    });
+
+    expect(html).toContain("≈");
+    expect(html).toContain("tok");
+    expect(html).toContain('data-testid="execute-group-approx-token-count"');
+    expect(
+      renderExecuteGroup("zh-CN", ["completed", "in_progress"], {
+        output: longOutput,
+        showApproxTokenCount: false,
+      }),
+    ).not.toContain("≈");
   });
 
   it("shows only the command count in the expanded running summary", () => {
