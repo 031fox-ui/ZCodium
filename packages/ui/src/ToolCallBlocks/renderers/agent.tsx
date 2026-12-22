@@ -408,6 +408,7 @@ export function AgentToolCallBlock(context: ToolCallBlockRenderContext) {
         // 右侧 tab / 手机抽屉查看，因此这里既不自动展开，也不提供手动展开入口。
         kindLabel={fallbackLabel}
         expandedKindLabel={fallbackLabel}
+        kindLabelMode="identity"
         kindDetail={agentNameDetail}
         expandedKindDetail={agentNameDetail}
         sourceLabel={sourceLabel}

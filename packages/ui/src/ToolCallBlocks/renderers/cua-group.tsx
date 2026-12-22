@@ -260,6 +260,7 @@ export function CuaGroupToolCallBlock(context: CuaGroupRenderProps) {
       kindLabel={
         isRunning ? null : intl.formatMessage({ id: "chat.toolCall.cua.group.completedLabel" })
       }
+      kindLabelMode="identity"
       primaryText={isRunning ? primaryText : null}
       prioritizePrimaryText
       diffCount={diffCount}

@@ -16,9 +16,11 @@ import { resolveToolCallRenderer } from "@/ToolCallBlocks/resolveRenderer.js";
 import * as PluginUi from "@/plugin-ui/index.js";
 import { resolveToolCallIdentity } from "@/lib/toolIdentity.js";
 import {
+  isToolCallInputStreaming,
   readRawToolCallFileSummaries,
   type ToolCallBlockRenderContext,
 } from "@/ToolCallBlocks/shared.js";
+import { ToolInputWritingContext } from "@/ToolCallBlocks/ToolLayout.js";
 import type { MessageFileLinkTarget } from "@/components/ai-elements/message.js";
 import type { ConversationCuaGroupEvent } from "@/v4/conversationCuaGroups.js";
 
@@ -231,6 +233,7 @@ function ToolCallBlockComponent({
     ],
   );
   const isRunning = isCompactToolCallRunningState(toolState);
+  const inputWriting = isToolCallInputStreaming(toolCall);
   const statusLabel = intl.formatMessage({
     id: getCompactToolCallStatusMessageId(toolState, toolCall.status),
   });
@@ -396,16 +399,18 @@ function ToolCallBlockComponent({
       data-status={toolCall.status}
       data-zcode-tool-stream-animate={shouldPlayEntranceAnimation ? "true" : undefined}
     >
-      {toolCall.kind === "cuaGroup" ? (
-        <CuaGroupToolCallBlock
-          {...renderContext}
-          events={cuaGroupEvents}
-          renderAssistantMessage={renderCuaAssistantMessage}
-          renderReasoning={renderCuaReasoning}
-        />
-      ) : (
-        <ToolCallRenderer {...renderContext} />
-      )}
+      <ToolInputWritingContext.Provider value={inputWriting}>
+        {toolCall.kind === "cuaGroup" ? (
+          <CuaGroupToolCallBlock
+            {...renderContext}
+            events={cuaGroupEvents}
+            renderAssistantMessage={renderCuaAssistantMessage}
+            renderReasoning={renderCuaReasoning}
+          />
+        ) : (
+          <ToolCallRenderer {...renderContext} />
+        )}
+      </ToolInputWritingContext.Provider>
     </div>
   );
 }

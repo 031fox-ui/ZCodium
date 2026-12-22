@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { ZCodeIntlProvider } from "@/i18n/IntlProvider.js";
-import { ToolLayout } from "../src/ToolCallBlocks/ToolLayout.js";
+import { ToolInputWritingContext, ToolLayout } from "../src/ToolCallBlocks/ToolLayout.js";
 import { handleToolSummaryActionKeyDown } from "../src/ToolCallBlocks/ToolSummaryRow.js";
 
 describe("ToolLayout", () => {
@@ -205,5 +205,52 @@ describe("ToolLayout", () => {
     );
     expect(onActivate).toHaveBeenCalledTimes(2);
     expect(preventDefault).toHaveBeenCalledTimes(2);
+  });
+
+  it("replaces running action labels with input writing while streaming arguments", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        ZCodeIntlProvider,
+        { initialLocale: "zh-CN" },
+        createElement(
+          ToolInputWritingContext.Provider,
+          { value: true },
+          createElement(ToolLayout, {
+            toolId: "tool-layout-input-writing",
+            icon: createElement("span", { "aria-hidden": true }, "icon"),
+            kindLabel: "正在读取",
+            primaryText: "src/App.tsx",
+            isRunning: true,
+          }),
+        ),
+      ),
+    );
+
+    expect(html).toContain("正在书写");
+    expect(html).not.toContain("正在读取");
+  });
+
+  it("keeps identity kind labels while streaming arguments", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        ZCodeIntlProvider,
+        { initialLocale: "zh-CN" },
+        createElement(
+          ToolInputWritingContext.Provider,
+          { value: true },
+          createElement(ToolLayout, {
+            toolId: "tool-layout-input-writing-identity",
+            icon: createElement("span", { "aria-hidden": true }, "icon"),
+            kindLabel: "MCP",
+            kindLabelMode: "identity",
+            primaryText: "filesystem",
+            isRunning: true,
+          }),
+        ),
+      ),
+    );
+
+    expect(html).toContain("MCP");
+    expect(html).not.toContain("正在书写");
   });
 });

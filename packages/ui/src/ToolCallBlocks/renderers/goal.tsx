@@ -192,6 +192,7 @@ export function GoalToolCallBlock(context: ToolCallBlockRenderContext) {
         canToggle={context.canToggle ?? true}
         forceOpen={context.forceOpen ?? false}
         kindLabel={goalLabel}
+        kindLabelMode="identity"
         sourceLabel={context.sourceLabel}
         primaryText={primaryText}
         secondaryText={toolCall.status === "failed" ? undefined : context.statusLabel}

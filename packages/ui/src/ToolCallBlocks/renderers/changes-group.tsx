@@ -304,6 +304,7 @@ export function ChangesGroupToolCallBlock(context: ToolCallBlockRenderContext) {
       canToggle={!context.isOfficeMode && (context.canToggle ?? true)}
       forceOpen={!context.isOfficeMode && (context.forceOpen ?? false)}
       kindLabel={intl.formatMessage({ id: "chat.toolCall.changesGroup.label" })}
+      kindLabelMode="identity"
       primaryText={context.isRunning ? runningPrimaryText : completedSummary}
       secondaryText={context.isRunning ? runningSecondaryText : undefined}
       summaryContentSeparator="·"

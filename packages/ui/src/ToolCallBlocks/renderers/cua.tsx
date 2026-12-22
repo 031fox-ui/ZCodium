@@ -490,6 +490,7 @@ export function CuaToolCallBlock(context: ToolCallBlockRenderContext) {
         (context.forceOpen ?? false)
       }
       kindLabel={summary.appName}
+      kindLabelMode="identity"
       primaryText={summary.primaryText}
       statusLabel={
         summary.isFailed ? intl.formatMessage({ id: "chat.toolCall.status.failed" }) : undefined

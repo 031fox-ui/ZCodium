@@ -457,6 +457,7 @@ export function ExploreToolCallBlock(context: ToolCallBlockRenderContext) {
         forceOpen={context.forceOpen ?? false}
         kindLabel={kindLabel}
         expandedKindLabel={kindLabel}
+        kindLabelMode="identity"
         sourceLabel={context.sourceLabel}
         primaryText={collapsedChildSummary ? collapsedChildSummary.primaryText : summary}
         expandedPrimaryText={summary}

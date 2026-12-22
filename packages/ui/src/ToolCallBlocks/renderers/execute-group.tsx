@@ -133,6 +133,7 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
       canToggle={!isOfficeMode && (context.canToggle ?? true)}
       forceOpen={!isOfficeMode && (context.forceOpen ?? false)}
       kindLabel={intl.formatMessage({ id: "chat.toolCall.executeGroup.label" })}
+      kindLabelMode="identity"
       expandedKindLabel={intl.formatMessage({
         id: "chat.toolCall.executeGroup.label",
       })}

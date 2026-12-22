@@ -1,4 +1,12 @@
-import { memo, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  memo,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible.js";
 import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
@@ -20,6 +28,13 @@ const TOOL_CONTENT_COLLAPSE_UNMOUNT_DELAY_MS = 300;
 const TOOL_CONTENT_SHELL_CLASSNAME = "text-popover-foreground outline-none";
 const TOOL_CONTENT_SPACING_CLASSNAME = "pt-2";
 
+/**
+ * 当前工具行是否仍在流式书写入参。由 ToolCallBlock 提供：
+ * 这类行的动作标签（正在读取/正在执行等）还没真正开始，统一改显示「正在书写」。
+ * identity 类别标签（MCP、子代理类型、终端等）不做替换。
+ */
+export const ToolInputWritingContext = createContext(false);
+
 interface ToolLayoutProps {
   toolId: string;
   persistOpenKey?: string;
@@ -30,6 +45,8 @@ interface ToolLayoutProps {
   autoOpen?: boolean;
   autoCollapseOnComplete?: boolean;
   kindLabel: ReactNode;
+  /** 类别标签是动作词还是稳定身份词；流式入参时只替换动作词。 */
+  kindLabelMode?: "action" | "identity";
   expandedKindLabel?: ReactNode;
   kindDetail?: ReactNode;
   expandedKindDetail?: ReactNode;
@@ -76,6 +93,7 @@ function ToolLayoutComponent({
   autoOpen = false,
   autoCollapseOnComplete = false,
   kindLabel,
+  kindLabelMode = "action",
   expandedKindLabel,
   kindDetail,
   expandedKindDetail,
@@ -107,6 +125,7 @@ function ToolLayoutComponent({
   summaryAction,
 }: ToolLayoutProps) {
   const { intl } = useZCodeIntl();
+  const inputWriting = useContext(ToolInputWritingContext);
   const resolvedPersistOpenKey = persistOpenKey ?? toolId;
   const [isOpen, setIsOpen] = useState(
     () => toolLayoutOpenState.get(resolvedPersistOpenKey) ?? false,
@@ -126,7 +145,14 @@ function ToolLayoutComponent({
     : null;
   const summaryPrimaryText =
     isExpanded && expandedPrimaryText != null ? expandedPrimaryText : primaryText;
-  const summaryKindLabel = isExpanded && expandedKindLabel != null ? expandedKindLabel : kindLabel;
+  const inputWritingKindLabel =
+    inputWriting && isRunning && kindLabelMode === "action"
+      ? intl.formatMessage({ id: "chat.toolCall.inputWriting" })
+      : undefined;
+  const summaryKindLabel =
+    isExpanded && expandedKindLabel != null
+      ? (inputWritingKindLabel ?? expandedKindLabel)
+      : (inputWritingKindLabel ?? kindLabel);
   const summaryKindDetail =
     isExpanded && expandedKindDetail !== undefined ? expandedKindDetail : kindDetail;
   const summarySecondaryText =

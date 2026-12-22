@@ -252,6 +252,7 @@ export function CreateWorkflowToolCallBlock(context: ToolCallBlockRenderContext)
               ),
             })
           }
+          kindLabelMode="identity"
           sourceLabel={context.sourceLabel}
           primaryText={diagnosticsPrimaryText}
           // 稿号在展开后仍留在行上：它说的是「这是第几稿」，不是折叠时的摘要。

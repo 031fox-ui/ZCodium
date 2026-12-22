@@ -120,6 +120,7 @@ export function PlanGuidanceToolCallBlock(context: ToolCallBlockRenderContext) {
         canToggle={context.canToggle ?? true}
         forceOpen={context.forceOpen ?? false}
         kindLabel={intl.formatMessage({ id: "planTool.guidance.enterMode" })}
+        kindLabelMode="identity"
         sourceLabel={context.sourceLabel}
         primaryText={null}
         secondaryText={undefined}
