@@ -35,6 +35,7 @@
 
 - 时间线底部淡出遮罩区域在「离底、无 composer dock」时渲染一个与遮罩同高的透明拦截层（`data-v4-message-mask-guard`），只拦点击，滚轮/触摸仍冒泡。
 - 层级低于回到底部按钮（z-30）与 composer dock（z-20）；贴底或存在 composer dock 时不渲染。
+- 无 composer dock 的只读会话分支必须给「回到底部」按钮显式 `pointer-events-auto z-30`；该按钮与拦截层同为时间线根节点的 absolute 子元素，省略 z-index 时 DOM 靠后的拦截层（z-10）会盖住按钮。
 
 ### 工具调用摘要
 
