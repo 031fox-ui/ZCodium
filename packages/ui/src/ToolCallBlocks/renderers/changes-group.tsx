@@ -11,6 +11,7 @@ import {
 } from "@/ToolCallBlocks/shared.js";
 import {
   getEditKindLabelMessageId,
+  isToolCallInputStreaming,
   renderDiffCount,
   renderFileChip,
   renderFilePath,
@@ -183,6 +184,7 @@ export function ChangesGroupToolCallBlock(context: ToolCallBlockRenderContext) {
   }, [childSummaries, context.workspacePath]);
   const latest = childSummaries.findLast((entry) => entry.summaries.length > 0);
   const latestFile = latest?.summaries.at(-1);
+  const latestInputStreaming = latest ? isToolCallInputStreaming(latest.child.toolCall) : false;
   const hasResolvedFiles = files.length > 0;
   const count = hasResolvedFiles ? files.length : childToolCalls.length;
   // Write/Edit 的流式 JSON 可能先到 content、后到 file_path。
@@ -206,6 +208,7 @@ export function ChangesGroupToolCallBlock(context: ToolCallBlockRenderContext) {
           latest.summaries.map((summary) => summary.actionLabel),
           true,
           latest.child.toolCall,
+          latestInputStreaming,
         ),
       })
     : null;

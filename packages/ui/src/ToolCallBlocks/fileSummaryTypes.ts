@@ -325,6 +325,7 @@ export interface EditKindSource {
 
 export type EditOperationKind = "write" | "edit" | "update" | "delete";
 export type EditKindLabelId =
+  | "chat.toolCall.inputWriting"
   | "chat.toolCall.edit.writing"
   | "chat.toolCall.edit.updating"
   | "chat.toolCall.edit.deleting"

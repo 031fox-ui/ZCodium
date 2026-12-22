@@ -15,6 +15,7 @@ function renderChangesGroup(options: {
   multiFile?: boolean;
   singleFile?: boolean;
   unresolvedCount?: number;
+  latestInputStreaming?: boolean;
 }) {
   const children = options.unresolvedCount
     ? Array.from({ length: options.unresolvedCount }, (_, index) => ({
@@ -68,8 +69,9 @@ function renderChangesGroup(options: {
               additions: 2,
               deletions: 1,
             },
+            ...(options.latestInputStreaming ? { v4Status: "inputStreaming" } : {}),
           },
-          status: "completed",
+          status: options.latestInputStreaming ? "pending" : "completed",
         },
         ...(options.multiFile
           ? [
@@ -176,6 +178,15 @@ describe("ChangesGroupToolCallBlock", () => {
     expect(summary).toContain('data-animate-initial="true"');
     expect(summary.indexOf("2 files")).toBeLessThan(summary.indexOf("Editing"));
     expect(summary).toContain("relative inline-flex min-w-0 items-center gap-2 overflow-hidden");
+  });
+
+  it("shows input writing while the latest edit input is still streaming", () => {
+    const summary = parentSummary(
+      renderChangesGroup({ running: true, latestInputStreaming: true }),
+    );
+
+    expect(summary).toContain("Writing");
+    expect(summary).not.toContain("Editing");
   });
 
   it("keeps initial diff animation enabled for expanded child edits", () => {

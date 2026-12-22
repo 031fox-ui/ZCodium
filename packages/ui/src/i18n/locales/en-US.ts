@@ -6351,6 +6351,7 @@ const enUS: Record<string, string> = {
   "chat.toolCall.kind.taskStop": "Stop task",
   "chat.toolCall.kind.todo": "Todos",
   "chat.toolCall.goal.label": "Goal",
+  "chat.toolCall.inputWriting": "Writing",
   "chat.toolCall.edit.writing": "Writing",
   "chat.toolCall.edit.wrote": "Wrote",
   "chat.toolCall.edit.updating": "Updating",

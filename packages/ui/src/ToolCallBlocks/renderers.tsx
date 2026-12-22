@@ -183,12 +183,29 @@ export function renderFilePath(
   );
 }
 
+/**
+ * 模型是否仍在流式书写工具入参（v4 `inputStreaming`）。
+ * 此时调用还没真正开始，摘要动作标签不能提前显示「正在执行/正在编辑」。
+ */
+export function isToolCallInputStreaming(toolCall: { raw?: unknown }): boolean {
+  const raw = toolCall.raw;
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
+    return false;
+  }
+  return (raw as { v4Status?: unknown }).v4Status === "inputStreaming";
+}
+
 export function getEditKindLabelMessageId(
   operationKinds: EditOperationKind[],
   actionLabels: Array<RawToolCallFileSummary["actionLabel"]>,
   isRunning: boolean,
   source?: EditKindSource,
+  inputStreaming = false,
 ): EditKindLabelId {
+  if (inputStreaming) {
+    return "chat.toolCall.inputWriting";
+  }
+
   const inferredOperation = inferEditOperation(operationKinds, actionLabels, source);
 
   if (inferredOperation === "write") {

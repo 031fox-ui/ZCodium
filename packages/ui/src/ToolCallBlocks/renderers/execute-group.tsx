@@ -4,6 +4,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolCallBlock } from "@/ToolCallBlocks.js";
 import { ToolLayout } from "@/ToolCallBlocks/ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "@/ToolCallBlocks/shared.js";
+import { isToolCallInputStreaming } from "@/ToolCallBlocks/shared.js";
 import {
   ExecuteSummaryContent,
   getExecuteSummaryParts,
@@ -63,8 +64,14 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
     !isOfficeMode && latestChild
       ? getExecuteSummaryParts(latestChild.toolCall.input, context.toolCallSummaryMode)
       : undefined;
+  const latestActiveInputStreaming =
+    latestActiveChild !== undefined && isToolCallInputStreaming(latestActiveChild.toolCall);
   const runningActionLabel = latestCommand
-    ? intl.formatMessage({ id: "chat.toolCall.execute.running" })
+    ? intl.formatMessage({
+        id: latestActiveInputStreaming
+          ? "chat.toolCall.inputWriting"
+          : "chat.toolCall.execute.running",
+      })
     : undefined;
   const runningPrimaryText = useMemo(
     () =>
