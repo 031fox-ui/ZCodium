@@ -2250,7 +2250,9 @@ function ConversationTimelineImpl({
       </div>
       {backToBottomVisible && !bottomDock ? (
         <ConversationBackToBottomButton
-          className="absolute bottom-3 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 shadow-sm"
+          // 没有 composer dock 时按钮挂在时间线根部；必须高于底部透明拦截层（z-10），
+          // 否则只读子代理会话里遮罩会盖住按钮，导致「回到底部」点不动。
+          className="pointer-events-auto absolute bottom-3 start-1/2 z-30 -translate-x-1/2 rtl:translate-x-1/2 shadow-sm"
           label={intl.formatMessage({ id: "chat.scrollToBottom" })}
           onClick={handleBackToBottom}
         />
