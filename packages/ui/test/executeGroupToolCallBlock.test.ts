@@ -7,7 +7,7 @@ import { ExecuteGroupToolCallBlock } from "@/ToolCallBlocks/renderers/execute-gr
 function renderExecuteGroup(
   locale: "zh-CN" | "en-US",
   statuses: Array<"pending" | "completed" | "failed" | "stopped" | "in_progress">,
-  options: { forceOpen?: boolean } = {},
+  options: { forceOpen?: boolean; inputStreaming?: boolean } = {},
 ) {
   return renderToStaticMarkup(
     createElement(
@@ -33,6 +33,9 @@ function renderExecuteGroup(
               input: { command: index === 0 ? "pnpm install" : "pnpm test" },
               output: status === "failed" ? "failed output" : "ok",
               status,
+              ...(options.inputStreaming && status === "pending"
+                ? { raw: { v4Status: "inputStreaming" } }
+                : {}),
             },
             childToolCalls: [],
           })),
@@ -78,6 +81,20 @@ describe("ExecuteGroupToolCallBlock", () => {
       '<code class="min-w-0 truncate font-sans"><span class="text-foreground-subtlest">pnpm test</span></code>',
     );
     expect(html).toContain("relative inline-flex min-w-0 items-center gap-2 overflow-hidden");
+  });
+
+  it("shows input writing before a streamed command starts executing", () => {
+    const html = renderExecuteGroup("zh-CN", ["completed", "pending"], {
+      inputStreaming: true,
+    });
+    const enHtml = renderExecuteGroup("en-US", ["completed", "pending"], {
+      inputStreaming: true,
+    });
+
+    expect(html).toContain("正在书写");
+    expect(html).not.toContain("正在执行");
+    expect(enHtml).toContain('<span class="shrink-0 text-foreground-subtle">Writing</span>');
+    expect(html).toContain("pnpm test");
   });
 
   it("shows only the command count in the expanded running summary", () => {

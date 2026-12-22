@@ -11,6 +11,7 @@ export { readRawToolCallFileSummaries } from "@/ToolCallBlocks/fileSummaries.js"
 export {
   extractToolCallOutputText,
   getEditKindLabelMessageId,
+  isToolCallInputStreaming,
   renderDiffCount,
   renderFileChip,
   renderFilePath,

@@ -21,6 +21,7 @@ const stableKinds = {
 } as const;
 
 const runningActions = {
+  "chat.toolCall.inputWriting": ["正在书写", "Writing"],
   "chat.toolCall.edit.writing": ["正在写入", "Writing"],
   "chat.toolCall.edit.editing": ["正在编辑", "Editing"],
   "chat.toolCall.edit.deleting": ["正在删除", "Deleting"],

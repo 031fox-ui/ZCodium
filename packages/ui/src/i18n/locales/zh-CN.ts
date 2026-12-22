@@ -6010,6 +6010,7 @@ const zhCN: Record<string, string> = {
   "chat.toolCall.kind.taskStop": "停止任务",
   "chat.toolCall.kind.todo": "待办",
   "chat.toolCall.goal.label": "Goal",
+  "chat.toolCall.inputWriting": "正在书写",
   "chat.toolCall.edit.writing": "正在写入",
   "chat.toolCall.edit.wrote": "已写入",
   "chat.toolCall.edit.updating": "更新中",

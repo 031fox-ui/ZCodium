@@ -141,6 +141,7 @@ export function TodoToolCallBlock(context: ToolCallBlockRenderContext) {
       canToggle={context.canToggle ?? true}
       forceOpen={context.forceOpen ?? false}
       kindLabel={kindLabel}
+      kindLabelMode="identity"
       sourceLabel={context.sourceLabel}
       primaryText={primaryTextNode}
       secondaryText={secondaryTextNode}

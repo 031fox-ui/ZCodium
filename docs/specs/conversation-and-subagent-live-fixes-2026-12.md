@@ -70,6 +70,12 @@
 
 - 终端（execute）块收起与展开都保留描述/命令摘要；展开后不再用 `hideSecondaryTextWhenOpen` 隐藏它，避免看完整命令时丢失模型写的动作说明。
 
+### 流式入参的动作标签
+
+- v4 `inputStreaming`（模型仍在写工具入参）期间，所有动作类工具（终端、编辑、读取、搜索、技能、会话上下文、消息、任务控制、提问、Node REPL、工作流执行类等）的类别标签统一显示「正在书写」，不再提前显示「正在执行 / 正在编辑 / 正在读取 / 正在搜索」等动作词。
+- 稳定身份标签不替换：MCP、子代理类型、Goal、待办、查阅、CUA 应用名，以及终端/更改等合并组标题；这些词说明「这是什么」，不是「它正在做什么」。
+- `inputStreaming` 结束、真正开始执行后恢复原动作标签；判定读 `toolCall.raw.v4Status`，不新增协议字段，历史快照与实时流共用同一路径。`ToolCallBlock` 用 `ToolInputWritingContext` 下发，`ToolLayout` 统一替换；身份类渲染器通过 `kindLabelMode="identity"` 退出替换。
+
 ### 轮次操作数量汇总
 
 - 「已工作 x 分 xx 秒」「已处理」「已停止」「已出错」这一行后面追加本工作段的操作数量，例如「已工作 2 分 13 秒 · 执行 5 个命令 · 读取 3 个文件 · 修改 2 个文件」。没有可统计操作时只显示原时长/状态。
@@ -136,7 +142,7 @@
 
 - 时间线：`packages/ui/src/v4/ConversationTimeline.tsx` 管滚动来源与 guard；`timelineScrollAnchor.ts` 提供纯函数 `isViewportGeometryReflow`。
 - 遮罩拦截：`ConversationTimeline.tsx` 根节点底部透明层。
-- 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText(input, mode)`，`execute-group.tsx` 复用；失败染红在同一文件（secondaryText）与 `edit.tsx`（`fileNameClassName`）/`renderers.tsx`（`renderFileChip`）完成。
+- 工具摘要：`ToolCallBlocks/renderers/execute.tsx` 的 `getExecuteSummaryText(input, mode)`，`execute-group.tsx` 复用；失败染红在同一文件（secondaryText）与 `edit.tsx`（`fileNameClassName`）/`renderers.tsx`（`renderFileChip`）完成。流式入参判定统一走 `renderers.tsx` 的 `isToolCallInputStreaming`（读 `raw.v4Status`）；`ToolCallBlock` 通过 `ToolLayout.tsx` 的 `ToolInputWritingContext` 下发，动作类标签由 `ToolLayout` 统一替换，身份类渲染器传 `kindLabelMode="identity"`。
 - 摘要悬停与失败统一着色：`packages/ui/src/styles.css` 的 `.summary-hover-text` / `[data-summary-failed]`；`ToolLayout.tsx` 把 `showFailureStatus` 传给 `ToolSummaryRow.tsx`；固定小尾巴与身份色通过 `data-summary-preserve-color` 保留。轮次状态行悬停在 `v4/ConversationTurnGroup.tsx` 的 `AssistantHistoryStatus`；可点击文件 chip 的光标在 `ToolCallBlocks/renderers.tsx` 的 `renderFileChip`。
 - 读取/搜索展开：`ToolCallBlocks/renderers/read.tsx`、`search.tsx`；结果文本由 `ToolCallBlocks/renderers.tsx` 的 `extractToolCallOutputText` 统一提取（经 `shared.tsx` 导出）。
 - 轮次操作汇总：`v4/conversationAssistantWorkItems.ts` 的 `collectAssistantOperationCounts` / `formatAssistantOperationSummary` / `formatAssistantWorkOperations`（WeakMap 缓存按行派生结果）；`v4/ConversationTurnGroup.tsx` 的 `AssistantHistoryStatus` 渲染。
@@ -159,6 +165,7 @@
 - 可展开工具摘要（终端等）悬停不改变光标；可跳转子代理/工作流/文件名 chip 悬停显示手型。
 - 读取块展开能看到模型读到的文件文本（含行号），搜索块展开能看到 grep/glob 结果；无结果的失败卡片展开能看到错误正文。
 - 终端块展开后描述/命令摘要仍显示；待办摘要标题使用 `text-foreground-subtle`。
+- 模型流式书写工具入参时，所有动作类工具摘要显示「正在书写」；入参写完开始执行后恢复各自的「正在执行 / 正在编辑 / 正在读取 / 正在搜索」等标签，MCP、子代理类型等身份标签保持原样。
 - 轮次结束/失败后，「已工作…」行后出现操作数量；同一文件多次读取/修改只计一次，失败写入不计入修改；无操作时只显示时长/状态。
 - 在 `@` 面板搜索插件，`node-repl-host` 显示「Node REPL 宿主」及本地化描述（中文界面）。
 - 选择目标回复语言后，提醒词包含「工具调用短动作描述也用该语言」，且不包含具体示例文案。

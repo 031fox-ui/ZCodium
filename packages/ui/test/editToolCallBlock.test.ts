@@ -49,6 +49,15 @@ describe("getEditKindLabelMessageId", () => {
     expect(getEditKindLabelMessageId(["write"], [], false)).toBe("chat.toolCall.kind.write");
     expect(getEditKindLabelMessageId(["delete"], [], false)).toBe("chat.toolCall.kind.delete");
   });
+
+  it("shows input writing while the model is still streaming the tool arguments", () => {
+    expect(getEditKindLabelMessageId(["update"], [], true, undefined, true)).toBe(
+      "chat.toolCall.inputWriting",
+    );
+    expect(getEditKindLabelMessageId(["write"], [], true, undefined, true)).toBe(
+      "chat.toolCall.inputWriting",
+    );
+  });
 });
 
 describe("renderFileChip failure color", () => {

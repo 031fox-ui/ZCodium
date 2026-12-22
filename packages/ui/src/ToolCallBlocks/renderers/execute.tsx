@@ -11,6 +11,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolSnapshotFieldNotice } from "@/ToolCallBlocks/ToolSnapshotFieldNotice.js";
 import { ToolLayout } from "../ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "../shared.js";
+import { isToolCallInputStreaming } from "../shared.js";
 
 const EXECUTE_TOOL_ICON = <SquareTerminalIcon className="size-4 shrink-0 text-foreground-subtle" />;
 
@@ -349,6 +350,7 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
   const { intl } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, errorText, isOfficeMode = false } = context;
   const { toolCall } = toolCallNode;
+  const inputWriting = isToolCallInputStreaming(toolCall);
   const summaryParts = useMemo(
     () => getExecuteSummaryParts(toolCall.input, context.toolCallSummaryMode),
     [toolCall.input, context.toolCallSummaryMode],
@@ -446,7 +448,11 @@ export function ExecuteToolCallBlock(context: ToolCallBlockRenderContext) {
               })
             : context.kindLabelOverride) ??
           intl.formatMessage({
-            id: isRunning ? "chat.toolCall.execute.running" : "chat.toolCall.kind.terminal",
+            id: inputWriting
+              ? "chat.toolCall.inputWriting"
+              : isRunning
+                ? "chat.toolCall.execute.running"
+                : "chat.toolCall.kind.terminal",
           })
         }
         sourceLabel={context.sourceLabel}

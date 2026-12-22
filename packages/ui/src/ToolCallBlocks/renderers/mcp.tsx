@@ -352,6 +352,7 @@ export function McpToolCallBlock(context: ToolCallBlockRenderContext) {
       canToggle={!isSummaryOnlyLifecycle && (context.canToggle ?? true)}
       forceOpen={!isSummaryOnlyLifecycle && (context.forceOpen ?? false)}
       kindLabel="MCP"
+      kindLabelMode="identity"
       // 失败时服务器名、工具名与分隔点一起改红：类别标签 MCP、图标与 ≈ tok 保持原色，
       // 与 edit/execute 的「只把摘要正文改红」一致，避免固定类别文案也跟着变红。
       kindDetail={

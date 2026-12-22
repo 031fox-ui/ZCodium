@@ -59,10 +59,16 @@ function renderExecuteBlock({
   status = "completed",
   input = SUMMARY_INPUT,
   toolCallSummaryMode,
+  raw = null,
+  isRunning = false,
+  statusLabel = "Completed",
 }: {
   status?: string;
   input?: Record<string, unknown>;
   toolCallSummaryMode?: "description" | "command" | "both";
+  raw?: unknown;
+  isRunning?: boolean;
+  statusLabel?: string;
 } = {}) {
   return renderToStaticMarkup(
     createElement(
@@ -77,7 +83,7 @@ function renderExecuteBlock({
             input,
             output: { stdout: "ok", exitCode: status === "failed" ? 1 : 0 },
             status,
-            raw: null,
+            raw,
           },
           childToolCalls: [],
         },
@@ -94,8 +100,8 @@ function renderExecuteBlock({
         },
         viewerSource: null,
         rawFileSummaries: [],
-        isRunning: false,
-        statusLabel: "Completed",
+        isRunning,
+        statusLabel,
         childToolList: null,
         forceOpen: false,
         canToggle: true,
@@ -142,5 +148,19 @@ describe("ExecuteToolCallBlock summary", () => {
 
     expect(html).not.toContain('<span class="text-foreground-subtlest"> · npm install</span>');
     expect(html).toContain(" · npm install");
+  });
+
+  it("shows input writing before a streamed command starts executing", () => {
+    const html = renderExecuteBlock({
+      status: "pending",
+      input: { command: "pnpm test" },
+      raw: { v4Status: "inputStreaming" },
+      isRunning: true,
+      statusLabel: "等待中",
+    });
+
+    expect(html).toContain("正在书写");
+    expect(html).not.toContain("正在执行");
+    expect(html).toContain("pnpm test");
   });
 });

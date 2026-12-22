@@ -10,6 +10,7 @@ import type { ToolCallBlockRenderContext } from "../shared.js";
 import { EditInlineDiffContent } from "@/ToolCallBlocks/renderers/EditInlineDiffContent.js";
 import {
   getEditKindLabelMessageId,
+  isToolCallInputStreaming,
   renderDiffCount,
   renderFilePath,
   renderJoinedFileChips,
@@ -164,6 +165,7 @@ export function EditToolCallBlock(context: ToolCallBlockRenderContext) {
         output: toolCall.output,
         raw: toolCall.raw,
       } satisfies EditKindSource,
+      isToolCallInputStreaming(toolCall),
     ),
   });
   const layoutConfig = hasMultipleFiles
@@ -385,7 +387,13 @@ function EditFileSummaryBlock({
 }) {
   const { intl } = useZCodeIntl();
   const kindLabel = intl.formatMessage({
-    id: getEditKindLabelMessageId([summary.operationKind], [summary.actionLabel], isRunning),
+    id: getEditKindLabelMessageId(
+      [summary.operationKind],
+      [summary.actionLabel],
+      isRunning,
+      undefined,
+      isToolCallInputStreaming(toolCall),
+    ),
   });
   const inlinePreviewOverride = buildEditInlinePreview(summary);
   const openFilePreview = useCallback(() => {
