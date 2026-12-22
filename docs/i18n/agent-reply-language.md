@@ -76,11 +76,12 @@ CLI 主线程每次收集输入附件（轮首 / 完整工具批次后 / 纯文�
 
 ```text
 # Language
-Always respond in <Language>. Use <Language> for all explanations, comments, and communications with the user, including short action descriptions you write for tool calls. Technical terms, file paths, commands, and code identifiers should remain in their original form.
+Always respond in <Language>. Use <Language> for all explanations, comments, and communications with the user, including every short user-visible description you write for tool calls and other actions (such as the Bash command description and subagent task description); never fall back to English for these descriptions unless the reply language is English. Technical terms, file paths, commands, and code identifiers should remain in their original form.
 Maintain full orthographic correctness for <Language>, including all required diacritical marks, accents, and special characters. Never substitute accented characters with their ASCII equivalents (e.g., never write "nao" for "não", "fur" for "für", or "loeschen" for "löschen").
 ```
 
 - 转义：插入正文前把 `&`、`<`、`>` 转成 `&amp;`、`&lt;`、`&gt;`，把控制字符（`\x00-\x1f`、`\x7f-\x9f`、`U+2028`、`U+2029`）转成 `&#N;`。用户输入不能破坏 `<system-reminder>` 标签，也不能换行插入额外的段落。引号不转义。
+- 工具 schema 侧同步：Bash `description` 与 Agent `description` 的字段提示词各自要求「与回复相同的语言」。公告只在语言值变化时注入一次，长会话里离生成位置很远；字段说明紧邻生成位置，必须自己带语言要求，否则模型会沿用附近的英文示例。
 - 来源名 `language`，持久化的 system reminder；支持 MCS 时走 mid-conversation system，否则是 user 侧 `<system-reminder>`。
 - 顺序：environment → model → output_style_instructions → language。公告的门控与 environment、model 相同（context 有 `env_info` 时），且只对 `main_turn`；拉取只看 `main_turn` 与端口是否注入。
 - 清除公告正文：`The language preference was cleared. Match the user's language.`。只在 Host 回答 `null` 且最近一条 `language` 公告是某个语言时发。

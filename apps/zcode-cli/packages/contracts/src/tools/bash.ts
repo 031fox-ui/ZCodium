@@ -14,6 +14,8 @@ const FALSE_BOOLEAN_STRINGS = new Set(["false", "0", "no", "n", "off"]);
 const BASH_DESCRIPTION_FIELD_PROMPT = [
   'Clear, concise description of what this command does in active voice. Never use words like "complex" or "risk" in the description - just describe what it does.',
   "",
+  "Write the description in the same language as your reply to the user.",
+  "",
   "For simple commands (git, npm, standard CLI tools), keep it brief (5-10 words):",
   '- ls → "List files in current directory"',
   '- git status → "Show working tree status"',
@@ -41,6 +43,7 @@ export const BashInputSchema = z
     /**
      * Clear, concise description of what this command does in active voice.
      * Never use words like "complex" or "risk" in the description - just describe what it does.
+     * Write the description in the same language as your reply to the user.
      *
      * For simple commands (git, npm, standard CLI tools), keep it brief (5-10 words):
      * - ls → "List files in current directory"

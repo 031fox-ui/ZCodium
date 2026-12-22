@@ -16,7 +16,11 @@ export const AgentType = {
 export type AgentType = string;
 
 export const AgentInputSchema = z.object({
-  description: z.string().describe("A short (3-5 word) description of the task"),
+  description: z
+    .string()
+    .describe(
+      "A short (3-5 word) description of the task, written in the same language as your reply to the user",
+    ),
   prompt: z.string().describe("The task for the agent to perform"),
   subagent_type: z
     .string()
