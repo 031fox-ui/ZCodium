@@ -4359,6 +4359,10 @@ export function SessionPane({
 
   // subagent 右侧 child tab 是观察视图；复用普通 SessionPane 时
   // 若仍创建 composer，会让用户误以为可以直接向 child session 继续输入。
+  // 会话连接中只是发送和 Runtime 能力未就绪：编辑器仍允许起草（草稿按 session scope 持久化），
+  // 不能把 connecting 塞进 editingDisabled，否则用户连字都打不了。
+  const composerEditingDisabled =
+    draftRuntimeRebuilding || queueEditActiveForCurrentComposer || quotaBanner.state.blocksSubmit;
   const composerNode = readOnly ? null : (
     <ConversationComposer
       key="conversation-composer"
@@ -4387,12 +4391,8 @@ export function SessionPane({
       externalTextInsertRequest={focused && sessionId === null ? composerTextInsertRequest : null}
       onExternalTextInsertApplied={handleExternalTextInsertApplied}
       autoFocusEnabled={focused}
-      disabled={
-        connecting ||
-        draftRuntimeRebuilding ||
-        queueEditActiveForCurrentComposer ||
-        quotaBanner.state.blocksSubmit
-      }
+      disabled={connecting || composerEditingDisabled}
+      editingDisabled={composerEditingDisabled}
       isWebRemoteControl={compactForRemoteControl}
       workspacePath={workspacePath}
       workspaceIdentity={workspaceIdentity}

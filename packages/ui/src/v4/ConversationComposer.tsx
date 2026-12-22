@@ -123,7 +123,11 @@ import {
   resolveComposerAutoFocus,
   type ComposerAutoFocusOptions,
 } from "@/v4/composer/composerAutoFocus.js";
-import { V4_DRAFT_SCOPE_ROOT, type V4ComposerDraft } from "@/v4/composer/composerDraftStore.js";
+import {
+  shouldRestorePersistedDraft,
+  V4_DRAFT_SCOPE_ROOT,
+  type V4ComposerDraft,
+} from "@/v4/composer/composerDraftStore.js";
 import {
   resolveOppositeFollowupDelivery,
   resolveFollowupModifierTooltip,
@@ -400,6 +404,11 @@ export interface ConversationComposerProps {
   blockingRequestId?: string | null;
   disabled?: boolean;
   /**
+   * 编辑器可编辑门禁。默认与 `disabled` 一致；会话连接中这类“等待加载但允许起草”的场景
+   * 可由宿主单独放开，发送仍由 `submissionReady` 单独门禁。
+   */
+  editingDisabled?: boolean;
+  /**
    * 是否在新建任务 / 切换会话 / 挂载后自动把光标聚焦到输入框（默认开）。
    * 竖切多 pane 时由宿主传入 SessionPane.focused，仅焦点 pane 聚焦、后台 pane 不抢焦点。
    */
@@ -512,6 +521,7 @@ function ConversationComposerImpl({
   workingDurationMs,
   blockingRequestId = null,
   disabled = false,
+  editingDisabled = disabled,
   autoFocusEnabled = true,
   workspacePath,
   workspaceIdentity,
@@ -859,16 +869,16 @@ function ConversationComposerImpl({
   const reversePointerDeliveryRef = useRef(false);
   const appliedComposerRestoreRequestRef = useRef<number | null>(null);
   const appliedExternalTextInsertRequestRef = useRef<number | null>(null);
-  // 决策入参经 ref 读取，避免把 autoFocusEnabled/disabled/viewport 灌进 scope effect 依赖，
-  // 触发多余的草稿重恢复（disabled 变化本不应重放草稿）。
+  // 决策入参经 ref 读取，避免把 autoFocusEnabled/editingDisabled/viewport 灌进 scope effect
+  // 依赖，触发多余的草稿重恢复（可编辑门禁变化本不应重放草稿）。
   const focusOptsRef = useRef<ComposerAutoFocusOptions>({
     autoFocusEnabled,
-    disabled,
+    disabled: editingDisabled,
     isMobileViewport: false,
   });
   focusOptsRef.current = {
     autoFocusEnabled,
-    disabled,
+    disabled: editingDisabled,
     isMobileViewport: false,
   };
   const flushPendingFocus = useCallback(() => {
@@ -1025,8 +1035,19 @@ function ConversationComposerImpl({
     const applyDraft = () => {
       const api = inputApiRef.current;
       if (!api) return;
+      // 同一 scope 内草稿可能晚于用户输入才恢复（会话仍在加载）。用户已经输入的正文优先，
+      // 不能被随后到达的旧草稿覆盖；真正的 scope/workspace 切换仍照常恢复目标草稿。
+      if (
+        !shouldRestorePersistedDraft({
+          targetChanged,
+          currentText: snapshotDraftOfEditor().text,
+          draftText: draft?.text,
+        })
+      ) {
+        return;
+      }
       restoreDraftInto(api);
-      // 草稿恢复后把光标交还输入框（切会话/切草稿/挂载）；连接中会话待可编辑后兑现。
+      // 草稿恢复后把光标交还输入框（切会话/切草稿/挂载）；连接中也可立即起草。
       requestComposerFocus();
     };
     // Lexical root 可能晚一帧就绪；draft 恢复排到下一帧（与旧 initialValue 回填同款时序）。
@@ -1098,10 +1119,10 @@ function ConversationComposerImpl({
     requestComposerFocus();
   }, [draftFocusVersion, requestComposerFocus]);
 
-  // 切到需连接的会话时 disabled=true，聚焦意图 defer；连接完成 disabled→false 时兑现一次。
+  // 切到需连接的会话时编辑器仍可起草，聚焦意图不再等 runtime ready；只有真正不可编辑时 defer。
   useEffect(() => {
     flushPendingFocus();
-  }, [disabled, flushPendingFocus]);
+  }, [editingDisabled, flushPendingFocus]);
 
   // 刷新/关窗前落盘当前草稿。
   useEffect(() => {
@@ -2197,7 +2218,8 @@ function ConversationComposerImpl({
           taskId={sessionId}
           skillCatalogSessionId={skillCatalogSessionId}
           placeholder={normalPlaceholder}
-          disabled={disabled || mode === "reject"}
+          disabled={editingDisabled || mode === "reject"}
+          actionMenuDisabled={disabled || mode === "reject"}
           submitting={pending}
           submitDisabled={pending || !routingAllowsSend || !attachmentsReady || !submissionReady}
           allowSubmitWhenEmpty={
