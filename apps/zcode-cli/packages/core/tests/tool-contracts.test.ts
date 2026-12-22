@@ -1109,7 +1109,7 @@ describe("tool contract declarations", () => {
     const bashInput = byName.get("Bash")?.inputSchema as any;
 
     expect(agentInput.properties.description.description).toBe(
-      "A short (3-5 word) description of the task",
+      "A short (3-5 word) description of the task, written in the same language as your reply to the user",
     );
     expect(agentInput.properties.prompt.description).toBe("The task for the agent to perform");
     expect(agentInput.properties.subagent_type.description).toBe(
@@ -1128,6 +1128,8 @@ describe("tool contract declarations", () => {
     expect(bashInput.properties.description.description).toBe(
       [
         'Clear, concise description of what this command does in active voice. Never use words like "complex" or "risk" in the description - just describe what it does.',
+        "",
+        "Write the description in the same language as your reply to the user.",
         "",
         "For simple commands (git, npm, standard CLI tools), keep it brief (5-10 words):",
         '- ls → "List files in current directory"',
