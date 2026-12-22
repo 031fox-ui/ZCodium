@@ -41,7 +41,7 @@
 
 - 执行工具（Bash 等）摘要行按设置 `toolCallSummaryMode` 显示：优先描述（默认，缺失回退指令）、指令、或 `描述 · 指令`；展开态仍显示真实命令。单条与合并组（execute-group）一致，主会话/子代理共用同一渲染路径。模式细节见 `settings-custom-modifications-sticky-tokps.md`。
 - 工具调用失败（`toolCall.status === "failed"`）时摘要文字用 `text-destructive`：执行工具把描述/指令染红；编辑工具把文件名与所在路径一起染红，`+N/-N` 计数保持原色。类型标签、图标与固定前缀保持原色。
-- 思考头部实时秒数与约数 token（`showApproxTokenCount`）同见上述设置 spec；读取工具摘要尾部追加 `≈ N tok`（与描述同色 `text-foreground-subtle`，不再以 `·` 分隔）。
+- 思考头部实时秒数与约数 token（`showApproxTokenCount`）同见上述设置 spec；读取工具与终端（execute、execute-group）摘要尾部追加 `≈ N tok`（与描述同色 `text-foreground-subtle`，不再以 `·` 分隔）。
 
 ### 摘要悬停加深（官方 4.2 对齐）
 

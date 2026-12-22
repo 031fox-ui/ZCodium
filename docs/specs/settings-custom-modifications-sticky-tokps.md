@@ -40,11 +40,12 @@
 - 思考块流式头部：`正在思考 N秒 · ≈ N tok`（秒数每秒刷新，收起/展开都显示）；完成后：`思考 · 持续了 N 秒 ≈ N tok`。
 - 读取工具摘要尾部追加 `≈ N tok`（与描述同色 `text-foreground-subtle`，不再加分隔点）；窗口变窄时后缀 `shrink-0` 优先保留，前面的路径文本先收缩。
 - MCP 工具摘要尾部同样追加 `≈ N tok`：结果整段发给模型，按 `stringifyMcpResult(output)` 的文本用同一概算口径估算，颜色/窄宽度规则与读取工具一致。
+- 终端（execute）单条与合并组摘要尾部同样追加 `≈ N tok`：按模型可见结果文本估算；合并组累加各子命令结果。颜色/窄宽度规则与读取工具一致。
 - 工具摘要描述（文件名、指令、标题）与文件名 chip 同色（`text-foreground-subtle`），比类别标签更醒目；类型标签与图标保持 `text-foreground-subtlest`。
 - 概算口径（本地计算，不代表服务商 usage）：按字符类校准——CJK 0.65 token/字、拉丁 0.23、空白 0.15、数字 0.35、标点/符号 0.5、emoji/星界符号 1、非拉丁文字 0.5；一次性文本额外把 24 字符以上的 hex 串按 0.5、长 base64 按 0.75 计，避免哈希/编码数据被严重低估。
 - 流式思考走增量计数（`createApproximateTokenCounter`）：只累计新追加字符的类权重，文本替换/回退时全量重算；避免超长思考每个 chunk 都重扫全文（O(n²)）。流式路径不识别跨 chunk 的长 base64/hex，完成态改用一次性估算。
 - 压缩过程 marker 的实时 `≈ N tok` 在 CLI 用同一组权重估算（`compact-active.ts` 的 `approximateTokenUnits`），完成后仍以服务端真实 usage 为准。
-- 关闭后思考头部、读取工具与 MCP 工具都不渲染 tok 后缀。
+- 关闭后思考头部、读取工具、终端与 MCP 工具都不渲染 tok 后缀。
 
 ### 吸顶实现（技术约束）
 

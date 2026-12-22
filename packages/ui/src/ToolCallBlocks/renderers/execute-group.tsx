@@ -4,7 +4,8 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { ToolCallBlock } from "@/ToolCallBlocks.js";
 import { ToolLayout } from "@/ToolCallBlocks/ToolLayout.js";
 import type { ToolCallBlockRenderContext } from "@/ToolCallBlocks/shared.js";
-import { isToolCallInputStreaming } from "@/ToolCallBlocks/shared.js";
+import { extractToolCallOutputText, isToolCallInputStreaming } from "@/ToolCallBlocks/shared.js";
+import { estimateApproximateTokenCount, formatTokenCount } from "@/lib/tokenNumberFormat.js";
 import {
   ExecuteSummaryContent,
   getExecuteSummaryParts,
@@ -49,7 +50,7 @@ function formatCompletedSummary(
 }
 
 export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
-  const { intl } = useZCodeIntl();
+  const { intl, locale } = useZCodeIntl();
   const { toolCallNode, isRunning, statusLabel, isOfficeMode = false } = context;
   const { toolCall, childToolCalls } = toolCallNode;
   const latestActiveChild = childToolCalls.findLast((child) =>
@@ -66,6 +67,15 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
       : undefined;
   const latestActiveInputStreaming =
     latestActiveChild !== undefined && isToolCallInputStreaming(latestActiveChild.toolCall);
+  // 合并组把每条命令的模型可见结果相加；设置关闭或结果尚未到达时不显示。
+  const approxTokens = useMemo(() => {
+    if (context.showApproxTokenCount === false) return 0;
+    return childToolCalls.reduce(
+      (sum, child) =>
+        sum + estimateApproximateTokenCount(extractToolCallOutputText(child.toolCall.output)),
+      0,
+    );
+  }, [childToolCalls, context.showApproxTokenCount]);
   const runningActionLabel = latestCommand
     ? intl.formatMessage({
         id: latestActiveInputStreaming
@@ -139,6 +149,16 @@ export function ExecuteGroupToolCallBlock(context: ToolCallBlockRenderContext) {
       })}
       primaryText={isRunning && runningActionLabel ? runningPrimaryText : completedSummary}
       secondaryText={isRunning ? runningSecondaryText : undefined}
+      summaryTrailing={
+        approxTokens > 0 ? (
+          <span
+            className="shrink-0 whitespace-nowrap text-foreground-subtle"
+            data-testid="execute-group-approx-token-count"
+          >
+            ≈ {formatTokenCount(approxTokens, locale)} tok
+          </span>
+        ) : undefined
+      }
       summaryContentSeparator="·"
       expandedPrimaryText={completedSummary}
       // ToolLayout 默认会在展开态沿用 secondaryText，导致命令数量后残留当前命令。

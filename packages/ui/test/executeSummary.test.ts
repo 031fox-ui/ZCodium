@@ -62,6 +62,8 @@ function renderExecuteBlock({
   raw = null,
   isRunning = false,
   statusLabel = "Completed",
+  showApproxTokenCount,
+  output,
 }: {
   status?: string;
   input?: Record<string, unknown>;
@@ -69,6 +71,8 @@ function renderExecuteBlock({
   raw?: unknown;
   isRunning?: boolean;
   statusLabel?: string;
+  showApproxTokenCount?: boolean;
+  output?: unknown;
 } = {}) {
   return renderToStaticMarkup(
     createElement(
@@ -81,7 +85,7 @@ function renderExecuteBlock({
             kind: "execute",
             title: "运行命令",
             input,
-            output: { stdout: "ok", exitCode: status === "failed" ? 1 : 0 },
+            output: output ?? { stdout: "ok", exitCode: status === "failed" ? 1 : 0 },
             status,
             raw,
           },
@@ -107,6 +111,7 @@ function renderExecuteBlock({
         canToggle: true,
         showIcon: true,
         ...(toolCallSummaryMode ? { toolCallSummaryMode } : {}),
+        ...(showApproxTokenCount === undefined ? {} : { showApproxTokenCount }),
       }),
     ),
   );
@@ -162,5 +167,21 @@ describe("ExecuteToolCallBlock summary", () => {
     expect(html).toContain("正在书写");
     expect(html).not.toContain("正在执行");
     expect(html).toContain("pnpm test");
+  });
+
+  it("shows an approximate token count for the terminal result", () => {
+    const html = renderExecuteBlock({
+      output: { stdout: "command output line\n".repeat(40) },
+    });
+
+    expect(html).toContain("≈");
+    expect(html).toContain("tok");
+    expect(html).toContain('data-testid="execute-approx-token-count"');
+    expect(
+      renderExecuteBlock({
+        output: { stdout: "command output line\n".repeat(40) },
+        showApproxTokenCount: false,
+      }),
+    ).not.toContain("≈");
   });
 });

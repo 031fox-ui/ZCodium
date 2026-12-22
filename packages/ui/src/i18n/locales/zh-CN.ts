@@ -2792,7 +2792,7 @@ const zhCN: Record<string, string> = {
   "settings.toolCallSummaryMode.both": "描述 + 指令",
   "settings.showApproxTokenCount": "显示约计 token 数",
   "settings.showApproxTokenCountDescription":
-    "在思考过程、读取工具与 MCP 工具结果后显示 ≈ token 数（本地粗略估算，不是服务端计数）。",
+    "在思考过程、读取工具、终端与 MCP 工具结果后显示 ≈ token 数（本地粗略估算，不是服务端计数）。",
   "settings.auxiliaryModel": "辅助模型",
   "settings.auxiliaryModelDescription":
     "WebFetch 摘要、会话标题、跨会话上下文、记忆抽取与召回等辅助调用使用的模型；上下文压缩仍使用主模型。修改后在新建会话或重启恢复的会话中生效。",
