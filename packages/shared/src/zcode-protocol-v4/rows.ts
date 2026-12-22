@@ -185,6 +185,10 @@ export const reasoningRowSchema = z.object({
   text: z.string(),
   state: z.enum(["streaming", "complete", "interrupted"]),
   durationMs: z.number().optional(),
+  // 思考 token 事实：provider 上报的真实 reasoning 用量（=）或本步输出减去
+  // 非思考文本的派生值（≈）。optional 兼容旧 CLI 快照；UI 缺省回退文本估算。
+  reasoningTokens: z.number().int().nonnegative().optional(),
+  reasoningTokensSource: z.enum(["provider", "derived"]).optional(),
 });
 export type ReasoningRow = z.infer<typeof reasoningRowSchema>;
 

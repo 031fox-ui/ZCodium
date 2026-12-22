@@ -254,6 +254,41 @@ describe("Reasoning layout", () => {
     expect(completedHtml).toContain("≈ 65 tok");
   });
 
+  it("uses = for provider reasoning usage and ≈ for derived values", () => {
+    const providerHtml = renderReasoningContent(
+      "先分析，再回答。",
+      { defaultOpen: false, duration: 5, isStreaming: false },
+      {},
+      "zh-CN",
+      { showTokenCount: true, tokenCount: 128, tokenSource: "provider" },
+    );
+    expect(providerHtml).toContain("= 128 tok");
+    expect(providerHtml).not.toContain("≈ 128 tok");
+
+    const derivedHtml = renderReasoningContent(
+      "先分析，再回答。",
+      { defaultOpen: false, duration: 5, isStreaming: false },
+      {},
+      "zh-CN",
+      { showTokenCount: true, tokenCount: 77, tokenSource: "derived" },
+    );
+    expect(derivedHtml).toContain("≈ 77 tok");
+    expect(derivedHtml).not.toContain("= 77 tok");
+  });
+
+  it("keeps the streaming estimate even when a token fact is already on the row", () => {
+    const html = renderReasoningContent(
+      "abcd".repeat(100),
+      { defaultOpen: false, duration: 3, isStreaming: true },
+      {},
+      "zh-CN",
+      { showTokenCount: true, tokenCount: 999, tokenSource: "provider" },
+    );
+
+    expect(html).toContain("≈ 92 tok");
+    expect(html).not.toContain("= 999 tok");
+  });
+
   it("omits the approximate token suffix when the setting is off", () => {
     const html = renderReasoningContent(
       "思考内容",

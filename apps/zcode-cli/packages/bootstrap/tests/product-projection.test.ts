@@ -604,6 +604,71 @@ describe("ProductProjection 黄金测试（L1）", () => {
     expect(rows.find((row) => row.kind === "toolCall")?.assistantResponseId).toBe("assistant-cua");
   });
 
+  it("ModelComplete 把思考 token 事实写到同 response 的最后一条 reasoning row", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(
+      SessionEventType.TurnStarted,
+      { turnNumber: 1, input: "解释实现" },
+      { turnId: "turn-reasoning-token" },
+    );
+    for (const [partId, text] of [
+      ["reasoning-part-1", "先读代码。"],
+      ["reasoning-part-2", "再给结论。"],
+    ]) {
+      log.push(
+        SessionEventType.ModelStreaming,
+        {
+          kind: "reasoning_start",
+          delta: "",
+          done: false,
+          assistantMessageId: "assistant-reasoning",
+          partId,
+        },
+        { turnId: "turn-reasoning-token" },
+      );
+      log.push(
+        SessionEventType.ModelStreaming,
+        {
+          kind: "reasoning_delta",
+          delta: text,
+          done: false,
+          assistantMessageId: "assistant-reasoning",
+          partId,
+        },
+        { turnId: "turn-reasoning-token" },
+      );
+      log.push(
+        SessionEventType.ModelStreaming,
+        { kind: "reasoning_end", delta: "", done: false, partId },
+        { turnId: "turn-reasoning-token" },
+      );
+    }
+    log.push(
+      SessionEventType.ModelComplete,
+      {
+        content: "",
+        stopReason: "end_turn",
+        querySource: "main_turn",
+        assistantMessageId: "assistant-reasoning",
+        reasoningTokenInfo: { tokens: 128, source: "provider" },
+        usage: { inputTokens: 100, outputTokens: 256, reasoningTokens: 128 },
+      },
+      { turnId: "turn-reasoning-token" },
+    );
+
+    const reasoningRows = runAll(log.events)
+      .projection.getSnapshot()
+      .rows.window.filter((row) => row.kind === "reasoning");
+
+    expect(reasoningRows).toHaveLength(2);
+    expect(reasoningRows[0]).not.toHaveProperty("reasoningTokens");
+    expect(reasoningRows[1]).toMatchObject({
+      reasoningTokens: 128,
+      reasoningTokensSource: "provider",
+    });
+  });
+
   it("preserves topic originals and attachment ownership when replaying accepted turn events", () => {
     const source = {
       provider: "feishu",

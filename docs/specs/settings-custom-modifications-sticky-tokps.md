@@ -35,9 +35,10 @@
 - `both`：`描述 · 指令`；缺一侧时只显示存在的一侧。
 - 只影响摘要行文字；展开态仍显示真实命令。`getExecuteSummaryText(input, mode)` 是唯一实现，单条执行与合并组（execute-group）共用。
 
-### 约数 token 显示（`showApproxTokenCount`，默认 true）
+### token 数显示（`showApproxTokenCount`，默认 true）
 
-- 思考块流式头部：`正在思考 N秒 · ≈ N tok`（秒数每秒刷新，收起/展开都显示）；完成后：`思考 · 持续了 N 秒 ≈ N tok`。
+- 思考块流式头部：`正在思考 N秒 · ≈ N tok`（秒数每秒刷新，收起/展开都显示）；完成后优先使用服务端真实 reasoning 用量，显示 `思考 · 持续了 N 秒 = N tok`。
+- 真实 reasoning 用量缺失、但本步输出 token 可计算时，显示 `≈ max(0, 本步输出 token − 非思考文本估算) tok`；两者都缺失才回退思考文本估算。详见 `reasoning-token-usage-display.md`。
 - 读取工具摘要尾部追加 `≈ N tok`（与描述同色 `text-foreground-subtle`，不再加分隔点）；窗口变窄时后缀 `shrink-0` 优先保留，前面的路径文本先收缩。
 - MCP 工具摘要尾部同样追加 `≈ N tok`：结果整段发给模型，按 `stringifyMcpResult(output)` 的文本用同一概算口径估算，颜色/窄宽度规则与读取工具一致。
 - 终端（execute）单条与合并组摘要尾部同样追加 `≈ N tok`：按模型可见结果文本估算；合并组累加各子命令结果。颜色/窄宽度规则与读取工具一致。

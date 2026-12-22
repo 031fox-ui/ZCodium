@@ -2956,9 +2956,9 @@ const enUS: Record<string, string> = {
   "settings.toolCallSummaryMode.description": "Prefer description",
   "settings.toolCallSummaryMode.command": "Show command",
   "settings.toolCallSummaryMode.both": "Description + command",
-  "settings.showApproxTokenCount": "Show approximate token count",
+  "settings.showApproxTokenCount": "Show token count",
   "settings.showApproxTokenCountDescription":
-    "Show an approximate token count after reasoning, read, terminal, and MCP results (local rough estimate, not a server count).",
+    "Show token counts after reasoning, read, terminal, and MCP results. Once reasoning completes, uses = when the provider reports real reasoning usage, otherwise ≈ for a local estimate; other locations use ≈ local estimates.",
   "settings.auxiliaryModel": "Auxiliary model",
   "settings.auxiliaryModelDescription":
     "The model used for auxiliary calls such as WebFetch summaries, session titles, cross-session context, and memory extraction/recall; context compaction still uses the main model. Changes apply to new sessions or sessions restored after a restart.",

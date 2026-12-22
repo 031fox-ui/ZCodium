@@ -779,6 +779,12 @@ export type ModelStreamingKind =
   | "finish"
   | "error";
 
+/** 思考块 token 事实来源：provider 上报真实 reasoning 用量，derived 为本步输出减非思考文本。 */
+export interface ReasoningTokenInfo {
+  source: "provider" | "derived";
+  tokens: number;
+}
+
 export interface ModelStreamingPayload {
   delta: string;
   done: boolean;
@@ -789,6 +795,8 @@ export interface ModelStreamingPayload {
   toolName?: string;
   input?: unknown;
   providerExecuted?: boolean;
+  // 冷恢复在 reasoning_end 上携带持久化 token 事实；live 流由 ModelComplete 补齐。
+  reasoningTokenInfo?: ReasoningTokenInfo;
 }
 
 export type ModelNetworkStatusPayload = ModelNetworkStatusEvent;
@@ -851,6 +859,10 @@ export interface ModelCompletePayload {
   fileChanges?: TurnFileChangeSummary;
   querySource?: string;
   stopReason: string;
+  /** 当前模型请求对应的 assistant message；用于把 token 事实准确定位到同 response 的思考行。 */
+  assistantMessageId?: MessageId;
+  /** 思考块 token 事实；provider 真实值与派生值二选一，缺失表示由 UI 回退文本估算。 */
+  reasoningTokenInfo?: ReasoningTokenInfo;
   /** 当前模型请求组装出的完整 tool call 数量；旧事件可能缺失。 */
   toolCallCount?: number;
   usage: TokenUsage | ModelUsage;

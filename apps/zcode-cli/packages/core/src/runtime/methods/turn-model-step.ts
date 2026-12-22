@@ -1,4 +1,5 @@
 import type { ToolSearchExecutionContext } from "@zcode/contracts";
+import { resolveReasoningTokenInfo } from "@zcode/shared";
 import { getTurnTools } from "./turn-tool-visibility.js";
 import { isOffPeakUserTakeover, refreshOffPeakTurnAfterTakeover } from "../off-peak/turn.js";
 
@@ -543,6 +544,19 @@ async function runModelBackedTurnStepImpl(
     state.modelResponse = buildAutomationCreateLimitFallback(state.input);
   }
   const usage = result.usage ?? {};
+  // 思考行 token：provider 上报真实 reasoning 用量优先；缺失时用本步输出 token
+  // 减去正文与工具入参估算，得到派生值。两者都不可用则由 UI 回退思考文本估算。
+  const reasoningTokenInfo = resolveReasoningTokenInfo({
+    reasoningTokens: usage.reasoningTokens,
+    outputTokens: usage.outputTokens,
+    nonReasoningText:
+      (usage.reasoningTokens ?? 0) > 0
+        ? undefined
+        : [
+            state.modelResponse,
+            ...toolCalls.map((toolCall) => JSON.stringify(toolCall.input ?? {}) ?? ""),
+          ].join("\n"),
+  });
   const responseLength = state.modelResponse.length;
   const rawFinishReason = readRawFinishReason(result.providerMetadata);
   // Automation create-limit 已经接管当前响应的终止语义；若在清空
@@ -672,6 +686,8 @@ async function runModelBackedTurnStepImpl(
     SessionEventType.ModelComplete,
     {
       content: state.modelResponse,
+      assistantMessageId,
+      ...(reasoningTokenInfo ? { reasoningTokenInfo } : {}),
       // 桌面 continuous 实时事件只携带当前 model_complete payload。
       // 如果主轮次只发 usage 不发 contextWindow，旧 task stream 无法生成 usage_update，
       // 长程任务中输入栏会拿不到 context meter 的 size 而隐藏。
