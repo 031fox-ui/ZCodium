@@ -25,6 +25,7 @@ import type {
   PluginUiAppToolCallRequestedPayload,
   PluginUiResourceListChangedPayload,
   PluginUiResourceUpdatedPayload,
+  ReasoningTokenInfo,
   SessionEvent,
   SessionForkedPayload,
   SessionInputPromotedPayload,
@@ -2673,7 +2674,7 @@ export class ProductProjection {
         ];
       }
       case "reasoning_end":
-        return this.closeReasoningRow("complete", this.ms(event));
+        return this.closeReasoningRow("complete", this.ms(event), payload.reasoningTokenInfo);
       case "tool_input_start":
         return this.openToolRow(event, payload, fact.entityId);
       case "tool_input_delta": {
@@ -2860,6 +2861,7 @@ export class ProductProjection {
   private closeReasoningRow(
     state: "complete" | "interrupted" = "complete",
     closedAtMs?: number,
+    reasoningTokenInfo?: ReasoningTokenInfo,
   ): ConversationDelta[] {
     if (this.streamingReasoningRowId === null) return [];
     const row = this.findRow(this.streamingReasoningRowId);
@@ -2874,9 +2876,52 @@ export class ProductProjection {
     return [
       {
         op: "row.upserted",
-        row: { ...row, state, ...(durationMs !== undefined ? { durationMs } : {}) },
+        row: {
+          ...row,
+          state,
+          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...(reasoningTokenInfo
+            ? {
+                reasoningTokens: reasoningTokenInfo.tokens,
+                reasoningTokensSource: reasoningTokenInfo.source,
+              }
+            : {}),
+        },
       },
     ];
+  }
+
+  /**
+   * ModelComplete 携带的思考 token 事实只更新同 assistant response 的最后一条思考行。
+   * 一次请求级 usage 覆盖该 response 的全部 reasoning segment，逐行写入会把总量重复放大。
+   */
+  private applyReasoningTokenInfo(payload: ModelCompletePayload): ConversationDelta[] {
+    const info = payload.reasoningTokenInfo;
+    const assistantMessageId = payload.assistantMessageId
+      ? String(payload.assistantMessageId)
+      : undefined;
+    if (!info || !assistantMessageId) return [];
+    const rows = this.snapshot.rows.window;
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = rows[index];
+      if (row.kind !== "reasoning" || row.assistantResponseId !== assistantMessageId) {
+        continue;
+      }
+      if (row.reasoningTokens === info.tokens && row.reasoningTokensSource === info.source) {
+        return [];
+      }
+      return [
+        {
+          op: "row.upserted",
+          row: {
+            ...row,
+            reasoningTokens: info.tokens,
+            reasoningTokensSource: info.source,
+          },
+        },
+      ];
+    }
+    return [];
   }
 
   private closeStreamingRows(
@@ -4885,7 +4930,9 @@ export class ProductProjection {
     // fileChanges 是 child session 自己的 workspace 事实，必须独立投影到 child turn header。
     const supportsFileChangeSummary = isMainTurn || payload.querySource === "subagent";
     const usage = payload.usage as ModelUsage;
-    const deltas: ConversationDelta[] = [];
+    // 思考行在 reasoning_end 已收口，但真实 reasoning usage 直到本事件才到达；
+    // 只有携带 assistantMessageId 的 per-step ModelComplete 才能精确归属到同 response 的行。
+    const deltas: ConversationDelta[] = this.applyReasoningTokenInfo(payload);
     const turnId = this.turnIdOf(event);
     const headerRowId = this.turnHeaderRowIdByTurnId.get(turnId);
     const headerRow = headerRowId !== undefined ? this.findRow(headerRowId) : undefined;

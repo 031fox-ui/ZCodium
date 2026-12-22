@@ -427,6 +427,80 @@ describe("transcript→event 合成", () => {
     expect(rows.find((row) => row.kind === "toolCall")?.assistantResponseId).toBe("a-cua");
   });
 
+  it("冷恢复从持久化 assistant tokens 恢复思考 token 事实", () => {
+    const providerMessage = assistantMessageWithParts(
+      "a-token-provider",
+      "u-token-provider",
+      [
+        {
+          id: "a-token-provider-reasoning" as never,
+          sessionID: "s1" as never,
+          messageID: "a-token-provider" as never,
+          type: "reasoning",
+          text: "先想一想",
+          time: { start: 1001, end: 1002 },
+        },
+      ],
+      1001,
+    );
+    if (providerMessage.info.role === "assistant") {
+      providerMessage.info.tokens = {
+        input: 100,
+        output: 200,
+        reasoning: 64,
+        cache: { read: 0, write: 0 },
+      };
+    }
+    const providerRows = reduce([
+      userMessage("u-token-provider", "回答", 1000),
+      providerMessage,
+    ]).projection.getSnapshot().rows.window;
+    expect(providerRows.find((row) => row.kind === "reasoning")).toMatchObject({
+      reasoningTokens: 64,
+      reasoningTokensSource: "provider",
+    });
+
+    const derivedMessage = assistantMessageWithParts(
+      "a-token-derived",
+      "u-token-derived",
+      [
+        {
+          id: "a-token-derived-reasoning" as never,
+          sessionID: "s1" as never,
+          messageID: "a-token-derived" as never,
+          type: "reasoning",
+          text: "先想一想",
+          time: { start: 1001, end: 1002 },
+        },
+        {
+          id: "a-token-derived-text" as never,
+          sessionID: "s1" as never,
+          messageID: "a-token-derived" as never,
+          type: "text",
+          text: "abcd",
+        },
+      ],
+      1001,
+    );
+    if (derivedMessage.info.role === "assistant") {
+      derivedMessage.info.tokens = {
+        input: 100,
+        output: 10,
+        reasoning: 0,
+        cache: { read: 0, write: 0 },
+      };
+    }
+    const derivedRows = reduce([
+      userMessage("u-token-derived", "回答", 1000),
+      derivedMessage,
+    ]).projection.getSnapshot().rows.window;
+    expect(derivedRows.find((row) => row.kind === "reasoning")).toMatchObject({
+      // "abcd" 概算 1 token，本步输出 10 → 派生 9。
+      reasoningTokens: 9,
+      reasoningTokensSource: "derived",
+    });
+  });
+
   it("legacy /compact 缺 visibility 时由 CLI hydration 归一化，不下发 visible user row", () => {
     const compactHost = assistantMessageWithParts(
       "a-compact-legacy",

@@ -15,6 +15,7 @@ import {
 } from "../ui/collapsible.js";
 import { cn } from "../lib/utils.js";
 import { TID_CHAT_REASONING_CONTENT, TID_CHAT_REASONING_TRIGGER } from "@zcode/shared";
+import type { ReasoningTokenInfo } from "@zcode/shared";
 import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import {
@@ -253,8 +254,11 @@ export const Reasoning = memo(
 export type ReasoningTriggerProps = ComponentProps<typeof CollapsibleTrigger> & {
   getThinkingMessage?: (isStreaming: boolean, duration?: number) => ReactNode;
   streamingText?: string;
-  /** 由设置 showApproxTokenCount 下行；开启后在标签末尾追加“· ≈ N tok”约数。 */
+  /** 由设置 showApproxTokenCount 下行；开启后在标签末尾追加 token 后缀。 */
   showTokenCount?: boolean;
+  /** 行上携带的思考 token 事实；完成态优先于本地估算。 */
+  tokenCount?: number;
+  tokenSource?: ReasoningTokenInfo["source"];
 };
 
 export function scrollReasoningSummaryToEnd(
@@ -307,6 +311,8 @@ export const ReasoningTrigger = memo(
     getThinkingMessage,
     streamingText = "",
     showTokenCount = false,
+    tokenCount,
+    tokenSource,
     ...props
   }: ReasoningTriggerProps) => {
     const { isStreaming, isOpen, duration } = useReasoning();
@@ -315,12 +321,17 @@ export const ReasoningTrigger = memo(
       expanded: isOpen,
     });
     const { intl, locale } = useZCodeIntl();
+    // 流式期间一律使用思考文本估算；真实/派生 token 只在完成态生效。
+    const providedTokens =
+      showTokenCount && !isStreaming && tokenCount !== undefined && tokenCount > 0
+        ? tokenCount
+        : undefined;
     // 与读取工具的 token 概算同一口径；流式文本走增量计数器，只扫描新追加的后缀，
     // 避免超长思考在当前 chunk 对累计全文重扫（O(n²)）。完成后改用一次性估算，
     // 以便识别流式路径无法处理的长 base64/hex 串。
     const tokenCounterRef = useRef<ApproximateTokenCounter | null>(null);
     const approxTokens = useMemo(() => {
-      if (!showTokenCount) {
+      if (!showTokenCount || providedTokens !== undefined) {
         return 0;
       }
       if (!isStreaming) {
@@ -328,7 +339,7 @@ export const ReasoningTrigger = memo(
       }
       tokenCounterRef.current ??= createApproximateTokenCounter();
       return tokenCounterRef.current.count(streamingText);
-    }, [showTokenCount, streamingText, isStreaming]);
+    }, [showTokenCount, providedTokens, streamingText, isStreaming]);
     const streamingSummary =
       isStreaming && !isOpen ? resolveReasoningStreamingSummary(streamingText) : null;
     const streamingSummaryRef = useRef<HTMLSpanElement | null>(null);
@@ -368,10 +379,13 @@ export const ReasoningTrigger = memo(
 
     // 流式期间无论展开与否都显示“正在思考 N秒”，与每秒刷新的 duration 同步。
     const streamingSeconds = Math.max(1, duration ?? 0);
+    // provider 真实 reasoning 用量用 =，派生值与回退估算保持 ≈。
+    const displayTokens = providedTokens ?? approxTokens;
+    const tokenSymbol = providedTokens !== undefined && tokenSource === "provider" ? "=" : "≈";
     const tokenSuffix =
-      approxTokens > 0 ? (
+      displayTokens > 0 ? (
         <span className="font-normal text-foreground-subtle">
-          ≈ {formatTokenCount(approxTokens, locale)} tok
+          {tokenSymbol} {formatTokenCount(displayTokens, locale)} tok
         </span>
       ) : null;
 

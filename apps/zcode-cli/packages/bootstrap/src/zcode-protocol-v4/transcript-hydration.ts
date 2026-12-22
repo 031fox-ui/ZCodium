@@ -19,7 +19,8 @@ import type {
   TurnFileChangeSummary,
   TurnInputIntentMetadata,
 } from "@zcode/contracts";
-import { isHighspeedProviderId } from "@zcode/shared";
+import { isHighspeedProviderId, resolveReasoningTokenInfo } from "@zcode/shared";
+import type { ReasoningTokenInfo } from "@zcode/shared";
 import type { EventId, SessionEvent, SessionId, TraceId, TurnId } from "@zcode/contracts";
 import {
   CompactTimelineStatus,
@@ -698,11 +699,57 @@ function synthesizeTextPart(
   );
 }
 
+function findLastReasoningPartId(parts: readonly MessagePart[]): string | undefined {
+  for (let index = parts.length - 1; index >= 0; index -= 1) {
+    const part = parts[index];
+    // 空 reasoning part 不会合成思考行；token 事实要挂到最后一条真正可见的行。
+    if (part.type === "reasoning" && part.text.length > 0) return String(part.id);
+  }
+  return undefined;
+}
+
+function serializeToolInputForEstimate(input: unknown): string {
+  try {
+    return JSON.stringify(input ?? {}) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 冷恢复没有 live ModelComplete 的 per-step usage，但 assistant message 持久化了本次
+ * 请求的 tokens.reasoning / tokens.output。用与 live 相同的优先级重建思考 token 事实：
+ * provider 真实值优先；缺失时用输出 token 减正文与工具入参估算。
+ * 多个 reasoning part 共享一次请求级 usage，只挂到最后一条，避免重复展示总量。
+ */
+function resolveMessageReasoningTokenInfo(
+  message: MessageWithParts,
+): ReasoningTokenInfo | undefined {
+  if (message.info.role !== "assistant") {
+    return undefined;
+  }
+  const reasoningTokens = message.info.tokens.reasoning;
+  const outputTokens = message.info.tokens.output;
+  if (reasoningTokens > 0) {
+    return resolveReasoningTokenInfo({ reasoningTokens, outputTokens });
+  }
+  const nonReasoningText = message.parts
+    .map((part) => {
+      if (part.type === "text") return part.ignored === true ? "" : part.text;
+      if (part.type === "tool") return serializeToolInputForEstimate(part.state.input);
+      return "";
+    })
+    .filter((text) => text.length > 0)
+    .join("\n");
+  return resolveReasoningTokenInfo({ reasoningTokens, outputTokens, nonReasoningText });
+}
+
 function synthesizeReasoningPart(
   part: Extract<MessagePart, { type: "reasoning" }>,
   assistantMessageId: string,
   push: PushEvent,
   turnId: string,
+  reasoningTokenInfo?: ReasoningTokenInfo,
 ): void {
   if (part.text.length === 0) return;
   push(
@@ -731,7 +778,13 @@ function synthesizeReasoningPart(
   );
   push(
     SessionEventType.ModelStreaming,
-    { kind: "reasoning_end", delta: "", done: false, partId: part.id },
+    {
+      kind: "reasoning_end",
+      delta: "",
+      done: false,
+      partId: part.id,
+      ...(reasoningTokenInfo ? { reasoningTokenInfo } : {}),
+    },
     turnId,
     part.time.end ?? part.time.start,
   );
@@ -1256,6 +1309,9 @@ function synthesizeAssistantParts(
           "cancelled"
         : "success";
   let toolCallCount = 0;
+  const lastReasoningPartId = findLastReasoningPartId(message.parts);
+  const reasoningTokenInfo =
+    lastReasoningPartId === undefined ? undefined : resolveMessageReasoningTokenInfo(message);
   for (const part of message.parts) {
     switch (part.type) {
       case "text":
@@ -1270,7 +1326,13 @@ function synthesizeAssistantParts(
       case "reasoning":
         // cold hydration 过去没有把 transcript assistant message 身份带到
         // reasoning_start，导致恢复后的 ReasoningRow 无法复用 live projection 的 response 边界。
-        synthesizeReasoningPart(part, String(message.info.id), push, turnId);
+        synthesizeReasoningPart(
+          part,
+          String(message.info.id),
+          push,
+          turnId,
+          String(part.id) === lastReasoningPartId ? reasoningTokenInfo : undefined,
+        );
         break;
       case "tool": {
         const state = synthesizeToolPart(part, String(message.info.id), push, turnId);

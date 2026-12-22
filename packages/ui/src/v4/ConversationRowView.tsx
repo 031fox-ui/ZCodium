@@ -1789,7 +1789,14 @@ const ReasoningRowView = memo(function ReasoningRowView({
         {...(durationSeconds !== undefined ? { duration: durationSeconds } : {})}
       >
         {/* 附件重构合并时误丢了 streamingText 接线，导致摘要组件仍在但永远收到空文本。 */}
-        <ReasoningTrigger streamingText={row.text} showTokenCount={showTokenCount} />
+        <ReasoningTrigger
+          streamingText={row.text}
+          showTokenCount={showTokenCount}
+          {...(row.reasoningTokens !== undefined ? { tokenCount: row.reasoningTokens } : {})}
+          {...(row.reasoningTokensSource !== undefined
+            ? { tokenSource: row.reasoningTokensSource }
+            : {})}
+        />
         <div data-conversation-selectable="true">
           <ReasoningContent variant={contentVariant}>{row.text}</ReasoningContent>
         </div>

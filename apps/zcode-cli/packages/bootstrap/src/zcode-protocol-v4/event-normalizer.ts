@@ -116,6 +116,7 @@ export interface CanonicalModelStream {
   toolName?: string;
   input?: unknown;
   providerExecuted?: boolean;
+  reasoningTokenInfo?: ModelStreamingPayload["reasoningTokenInfo"];
 }
 
 export interface CanonicalAssistantSegmentFact extends CanonicalConversationFactBase {
@@ -361,6 +362,7 @@ function normalizeModelStreaming(
       ...(payload.providerExecuted !== undefined
         ? { providerExecuted: payload.providerExecuted }
         : {}),
+      ...(payload.reasoningTokenInfo ? { reasoningTokenInfo: payload.reasoningTokenInfo } : {}),
     },
   };
 }

@@ -56,7 +56,7 @@
 - 「描述 + 指令」模式下只把指令恢复为更淡的 `text-foreground-subtlest`：命令文字与「 · 」分隔符一起用淡色，描述保持 `text-foreground-subtle`；`command` 模式或描述缺失回退到命令时，命令同样用淡色。
 - 失败调用整段摘要文字仍统一 `text-destructive`，命令段落不叠加淡色。
 - 读取工具摘要尾部为 `≈ N tok`，与前文之间不再有 `·` 分隔，颜色同为 `text-foreground-subtle`。
-- 思考头部完成后显示 `思考 · 持续了 N 秒 ≈ N tok`（开启约数 token 时），约数 token 同为 `text-foreground-subtle`。
+- 思考头部完成后显示 `思考 · 持续了 N 秒 = N tok`（服务端上报真实 reasoning 用量时）或 `≈ N tok`（派生/估算值），token 同为 `text-foreground-subtle`。详见 `reasoning-token-usage-display.md`。
 
 ### i18n
 
