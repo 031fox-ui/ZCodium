@@ -70,6 +70,22 @@ function isVisibleAssistantWorkRow(row: AssistantWorkRow): boolean {
     // render-unit 边界裁掉它，避免 completed 状态绕过 streaming renderer 的空行过滤。
     return false;
   }
+  if (row.kind === "assistantText" && row.text.trim().length === 0) {
+    // Bug 根因：模型思考结束、调用工具前常先产生只含换行的 text part（text_start
+    // 即建行，内容可能是 "\n\n"）。这类行渲染成 height 0 的 flex 子项，本身不可见，
+    // 但仍占位，使 gap-4 在思考行与下一行之间生效两次——思考块下方因此多出 16px，
+    // 且随工具/正文顺序变化，表现为“底部各种间隙宽度”。
+    // 无实际动作的空白正文行在 render-unit 边界丢弃；带 fork/retry 等动作的保留，
+    // 空回复轮仍需要操作入口，不能连行一起消失。
+    const actions = row.actions;
+    return (
+      actions !== undefined &&
+      (actions.canFork === true ||
+        actions.canEdit === true ||
+        actions.canRetry === true ||
+        actions.canRewindFiles === true)
+    );
+  }
   // EnterPlanMode 只是内部模式切换边界，把它当普通工具放进“已工作”，
   // 会显示一条没有用户价值的“工具调用已执行”。只在 render unit 过滤，不改写协议投影，
   // 以保留 desktop continuous / web remote replayable 共用的运行态与恢复语义。
