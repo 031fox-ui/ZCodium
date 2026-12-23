@@ -94,6 +94,8 @@ export interface ZCodeProtocolSessionRecord {
   auxiliaryModelFallbackToMainEnabled: boolean;
   webSearchEnabled: boolean;
   webFetchEnabled: boolean;
+  /** 自定义修改：回复语言是否也作用于子代理；默认关闭。fork 继承父值。 */
+  subagentReplyLanguageEnabled: boolean;
   modelContextBudgetStrategy: ZCodeModelContextBudgetStrategy;
   createdAt: number;
   deliveryKind?: ZCodeDeliveryKind;

@@ -75,6 +75,8 @@ export interface ConversationRowRenderContext {
   stickyWorkProcessHeaderEnabled?: boolean;
   /** 自定义修改：思考 / 工具调用等可折叠块展开时头部吸顶（默认开启）。 */
   stickyExpandableBlockHeaderEnabled?: boolean;
+  /** 自定义修改：模型思考（流式）时自动展开思考块，完成后自动折叠（默认开启）。 */
+  autoExpandReasoningWhileStreaming?: boolean;
   /** 自定义修改：工具调用摘要显示模式；缺省按 description 处理。 */
   toolCallSummaryMode?: ToolCallSummaryMode;
   /** 自定义修改：在思考过程、读取与 MCP 工具结果上显示约计 token 数（默认开启）。 */

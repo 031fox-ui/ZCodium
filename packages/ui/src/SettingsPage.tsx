@@ -670,6 +670,10 @@ export function SettingsPage({
   const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
   const stickyExpandableBlockHeaderEnabled =
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
+  const autoExpandReasoningWhileStreaming =
+    sharedSettings?.autoExpandReasoningWhileStreaming !== false;
+  const subagentReplyLanguageEnabled =
+    sharedSettings?.subagentReplyLanguageEnabled === true;
   const subagentMaxParallel = sharedSettings?.subagentMaxParallel ?? 0;
   const toolCallSummaryMode = sharedSettings?.toolCallSummaryMode ?? "description";
   const showApproxTokenCount = sharedSettings?.showApproxTokenCount !== false;
@@ -894,6 +898,18 @@ export function SettingsPage({
   const handleStickyExpandableBlockHeaderEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ stickyExpandableBlockHeaderEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleAutoExpandReasoningWhileStreamingChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ autoExpandReasoningWhileStreaming: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleSubagentReplyLanguageEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ subagentReplyLanguageEnabled: enabled });
     },
     [updateSharedSettings],
   );
@@ -1561,6 +1577,16 @@ export function SettingsPage({
                             stickyExpandableBlockHeaderEnabled={stickyExpandableBlockHeaderEnabled}
                             onStickyExpandableBlockHeaderEnabledChange={
                               handleStickyExpandableBlockHeaderEnabledChange
+                            }
+                            autoExpandReasoningWhileStreaming={
+                              autoExpandReasoningWhileStreaming
+                            }
+                            onAutoExpandReasoningWhileStreamingChange={
+                              handleAutoExpandReasoningWhileStreamingChange
+                            }
+                            subagentReplyLanguageEnabled={subagentReplyLanguageEnabled}
+                            onSubagentReplyLanguageEnabledChange={
+                              handleSubagentReplyLanguageEnabledChange
                             }
                             subagentMaxParallel={subagentMaxParallel}
                             onSubagentMaxParallelChange={handleSubagentMaxParallelChange}

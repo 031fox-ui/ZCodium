@@ -5,6 +5,8 @@ import {
   TID_SETTINGS_ASK_USER_QUESTION_AUTO_RESOLUTION_SWITCH,
   TID_SETTINGS_AUXILIARY_MODEL_FALLBACK_SWITCH,
   TID_SETTINGS_AUXILIARY_MODEL_SELECT,
+  TID_SETTINGS_AUTO_EXPAND_REASONING_SWITCH,
+  TID_SETTINGS_SUBAGENT_REPLY_LANGUAGE_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
   TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH,
@@ -385,6 +387,10 @@ export function CustomModificationsSection({
   onStickyWorkProcessHeaderEnabledChange,
   stickyExpandableBlockHeaderEnabled,
   onStickyExpandableBlockHeaderEnabledChange,
+  autoExpandReasoningWhileStreaming,
+  onAutoExpandReasoningWhileStreamingChange,
+  subagentReplyLanguageEnabled,
+  onSubagentReplyLanguageEnabledChange,
   subagentMaxParallel,
   onSubagentMaxParallelChange,
   toolCallSummaryMode,
@@ -404,6 +410,10 @@ export function CustomModificationsSection({
   onStickyWorkProcessHeaderEnabledChange: (enabled: boolean) => Promise<void>;
   stickyExpandableBlockHeaderEnabled: boolean;
   onStickyExpandableBlockHeaderEnabledChange: (enabled: boolean) => Promise<void>;
+  autoExpandReasoningWhileStreaming: boolean;
+  onAutoExpandReasoningWhileStreamingChange: (enabled: boolean) => Promise<void>;
+  subagentReplyLanguageEnabled: boolean;
+  onSubagentReplyLanguageEnabledChange: (enabled: boolean) => Promise<void>;
   subagentMaxParallel: number;
   onSubagentMaxParallelChange: (value: number) => Promise<void>;
   toolCallSummaryMode: ToolCallSummaryMode;
@@ -481,6 +491,40 @@ export function CustomModificationsSection({
               data-testid={TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH}
               onCheckedChange={(checked) => {
                 void onStickyExpandableBlockHeaderEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        {/* 思考时自动展开：流式期间展开，完成由 autoCollapseKey 折叠。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.autoExpandReasoningWhileStreaming" })}
+          description={intl.formatMessage({
+            id: "settings.autoExpandReasoningWhileStreamingDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.autoExpandReasoningWhileStreaming" })}
+              checked={autoExpandReasoningWhileStreaming}
+              data-testid={TID_SETTINGS_AUTO_EXPAND_REASONING_SWITCH}
+              onCheckedChange={(checked) => {
+                void onAutoExpandReasoningWhileStreamingChange(checked);
+              }}
+            />
+          }
+        />
+        {/* 回复语言是否作用于子代理；默认关闭。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.subagentReplyLanguage" })}
+          description={intl.formatMessage({
+            id: "settings.subagentReplyLanguageDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.subagentReplyLanguage" })}
+              checked={subagentReplyLanguageEnabled}
+              data-testid={TID_SETTINGS_SUBAGENT_REPLY_LANGUAGE_SWITCH}
+              onCheckedChange={(checked) => {
+                void onSubagentReplyLanguageEnabledChange(checked);
               }}
             />
           }

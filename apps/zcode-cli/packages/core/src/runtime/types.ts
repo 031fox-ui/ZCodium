@@ -228,6 +228,11 @@ export interface AgentRuntimeConfig {
    * 只在主会话的工具面上裁剪，子代理 / 工作流子会话始终按注册表可用。
    */
   webTools?: { search?: boolean; fetch?: boolean };
+  /**
+   * 自定义修改：回复语言是否也作用于子代理；缺省 false，只影响主线程。
+   * 子代理创建时继承父会话该快照。
+   */
+  subagentReplyLanguageEnabled?: boolean;
   parentSessionId?: SessionId;
   taskType?: SessionTaskType;
   /**

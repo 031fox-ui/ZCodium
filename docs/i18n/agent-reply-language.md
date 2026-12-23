@@ -8,8 +8,17 @@
 - 一轮执行中途改设置，下一次收集输入附件时生效（完整工具批次之后，或下一条输入）。
 - 清空设置后，如果最近一次公告是某个语言，追加一次清除公告，让模型改为跟随用户语言。
 - compaction 之后重述最近一次语言公告；最近一次是清除公告时不重述。
-- subagent、workflow actor 等非主线程不收到语言公告。
+- subagent、workflow actor 等非主线程默认不收到语言公告；「回复语言对子代理生效」开关开启后，子代理也收到（见下节）。
 - 会话标题与 goal 摘要标题用最近一次公告的语言生成；历史里没有语言公告或最近一次是清除公告时跟随用户语言。
+
+## 回复语言对子代理生效（`subagentReplyLanguageEnabled`，默认 false）
+
+- 默认关闭：回复语言只作用于主线程，子代理保持跟随对话语言，与改造前一致。
+- 开启后：子代理（`subagent_child`）在每次收集输入附件时同样向 Host 读取回复语言并追加 `language` 公告，规则与主线程一致（值变化才公告、清空发清除公告、读取失败跳过）。
+- 作用范围仅 `subagent_child`；工作流父/子会话（`workflow_*`）不在此列，仍只按主线程规则处理。
+- 生效时机：作为运行期偏好随会话创建 / 冷恢复写入 `runtimeConfig`，子代理创建时继承父会话该快照；已有 Runtime 不重读，旧对话重启后生效、新对话立即生效。
+- 唯一判定点在 `apps/zcode-cli/packages/core/src/runtime/methods/reply-language.ts` 的 `readCurrentReplyLanguage`：主线程恒读；子代理仅在 `config.subagentReplyLanguageEnabled === true` 时读。
+- 设置入口在「自定义修改」分区（不是回复语言输入框旁），因为它是本仓库自研的额外行为，默认关闭。
 
 ## 设置入口
 

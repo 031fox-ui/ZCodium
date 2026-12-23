@@ -14,7 +14,7 @@
 ### 自定义修改分区
 
 - 位于「Agent 能力」分组首位，其后依次为个性化、行为与工具、…（`settingsPageConfig.ts` 的 `BASE_SETTINGS_SECTIONS` 顺序决定）。
-- 当前收纳：两个吸顶开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（见 `conversation-and-subagent-live-fixes-2026-12.md`）、辅助模型选择与失败退回开关、WebSearch / WebFetch 主会话开关（见下节）。
+- 当前收纳：两个吸顶开关、思考块流式自动展开开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（见 `conversation-and-subagent-live-fixes-2026-12.md`）、辅助模型选择与失败退回开关、WebSearch / WebFetch 主会话开关（见下节）。
 - 多数是纯 UI 展示偏好；需要影响 CLI 的三类经 Host 运行期偏好下发：子代理并行数量（每轮快照）、辅助模型/失败退回与 Web 工具开关（会话创建或冷恢复时固定）。
 
 ### 任务过程头部吸顶（`stickyWorkProcessHeaderEnabled`，默认 true）
@@ -27,6 +27,15 @@
 
 - 展开任一 reasoning / tool-call 块后，其标题栏（trigger）以同样方式在所属块内吸顶。
 - 关闭开关后不吸顶。
+
+### 思考块流式自动展开（`autoExpandReasoningWhileStreaming`，默认 true）
+
+- 开启时，模型正在思考（reasoning 行处于 streaming 状态）的思考块自动展开，实时显示思考正文；思考结束后该块自动折叠。
+- 关闭时保持既有行为：流式与完成态都默认收起，只保留运行态文案，用户可手动展开。
+- 与「完成自动折叠」的关系：完成折叠由 `autoCollapseKey` 在状态边界触发，与本开关正交；本开关只负责流式期间的初始展开。
+- 用户手动操作优先：用户在流式期间手动收起后，本次流式内不再强制展开；一旦用户手动操作过，完成时也不再自动折叠（`shouldAutoCollapseReasoning` 已有的交互优先规则）。
+- 切走再切回来：虚拟列表回收后重新挂载时，若该行仍在流式，组件以展开态初始化（不在挂载后再由副作用展开），避免先收起再展开的一帧闪烁。
+- 仅影响会话时间线里的思考块渲染，不影响只读分享时间线（后者仍按 `autoCollapseKey` 默认收起）。
 
 ### 工具摘要显示模式（`toolCallSummaryMode`，默认 `description`）
 
@@ -63,7 +72,7 @@
 
 ## 所有权与接口
 
-- `packages/shared/src/validationAppSettings.ts`：吸顶布尔、`toolCallSummaryMode`、`showApproxTokenCount` 的唯一 schema 默认值（完整 schema `.default(...)`、patch schema `.optional()`）。
+- `packages/shared/src/validationAppSettings.ts`：吸顶布尔、`autoExpandReasoningWhileStreaming`、`toolCallSummaryMode`、`showApproxTokenCount` 的唯一 schema 默认值（完整 schema `.default(...)`、patch schema `.optional()`）。
 - `packages/shared/src/protocol.ts`：`AppSettings` 对应可选字段（`ToolCallSummaryMode` 类型也定义在这里）。
 - `packages/ui/src/lib/settingsNavigation.ts` + `packages/ui/src/settings/settingsPageConfig.ts`：新增 `customModifications` 分区与顺序。
 - `packages/ui/src/settings/AgentBehaviorSection.tsx`：分区 UI（`CustomModificationsSection` 内联在这里，arch 策略下不新增文件）。
@@ -72,6 +81,7 @@
 - `packages/ui/src/ToolCallBlocks.tsx` → `ToolCallBlockRenderContext`：把两项继续下发到各 renderer。
 - `packages/ui/src/lib/tokenNumberFormat.ts`：`estimateApproximateTokenCount` 唯一概算实现。
 - `packages/ui/src/components/ui/collapsible.tsx`：`StickyExpandedHeaderProvider` + `useStickyExpandedHeader` + 纯函数 `computeStickyTranslateOffset`（同样内联）。
+- `packages/ui/src/components/ai-elements/reasoning.tsx`：`Reasoning` 的 `autoExpandWhileStreaming` prop 与展开决策；`autoCollapseKey` 保留完成折叠职责。
 - 头部/块归属：任务过程 `ConversationTurnGroup.tsx`（`AssistantHistoryStatus` + 两处 `Collapsible` `data-sticky-block`）；思考 `reasoning.tsx`（`Reasoning` 根 + `ReasoningTrigger`）；工具 `ToolLayout.tsx`（根）+ `ToolSummaryRow.tsx`（trigger）。
 
 ### 辅助模型 / 失败退回 / Web 工具开关（2026-12-21）
@@ -112,7 +122,8 @@
 
 ## 验收
 
-- 「Agent 能力」组首项为「自定义修改」，其内两个吸顶开关与约数 token 开关默认开启，工具摘要模式默认「优先显示描述」；个性化紧随其后。
+- 「Agent 能力」组首项为「自定义修改」，其内两个吸顶开关、思考块流式自动展开开关与约数 token 开关默认开启，工具摘要模式默认「优先显示描述」；个性化紧随其后。
+- 思考块流式自动展开开关开启时，模型思考期间思考块自动展开并实时显示正文，思考结束自动折叠；关闭后流式与完成态均默认收起。用户手动收起后本次流式不再被强制展开。
 - 「自定义修改」内可见辅助模型选择（默认「跟随主模型」）、失败退回开关（默认开）、WebSearch 与 WebFetch 开关（默认开）；模型清单来自本机模型注册表。
 - 设置辅助模型并新建会话后，WebFetch 摘要 / 会话标题 / ReadSessionContext / 记忆抽取使用所选模型；上下文压缩仍使用主模型；未设置时行为与改造前一致。
 - 辅助模型请求失败且开关开启时，同一请求由主模型重试一次并留下 warn 日志；关闭开关后不再重试。

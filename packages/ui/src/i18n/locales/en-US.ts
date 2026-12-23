@@ -2946,6 +2946,12 @@ const enUS: Record<string, string> = {
   "settings.stickyExpandableBlockHeader": "Pin thinking & tool block headers when expanded",
   "settings.stickyExpandableBlockHeaderDescription":
     "When thinking or tool-call blocks are expanded, their title bars stay pinned to the top, so you can collapse them anytime while scrolling.",
+  "settings.autoExpandReasoningWhileStreaming": "Auto-expand while thinking",
+  "settings.autoExpandReasoningWhileStreamingDescription":
+    "Automatically expand the thinking block while the model is reasoning to show its content live, then collapse it when thinking finishes. When off, thinking blocks stay collapsed by default.",
+  "settings.subagentReplyLanguage": "Apply reply language to subagents",
+  "settings.subagentReplyLanguageDescription":
+    "When on, subagents also reply in the configured reply language. Off by default; subagents follow the conversation language. Changes take effect immediately for new sessions and after a restart for existing ones.",
   "settings.subagentMaxParallel": "Subagent parallelism",
   "settings.subagentMaxParallelDescription":
     "Maximum number of subagents running at the same time in one session. Changes take effect from the next message; running subagents are not interrupted.",

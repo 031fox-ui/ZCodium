@@ -2780,6 +2780,12 @@ const zhCN: Record<string, string> = {
   "settings.stickyExpandableBlockHeader": "思考与工具块展开时头部吸顶",
   "settings.stickyExpandableBlockHeaderDescription":
     "展开思考、工具调用等可折叠块后，标题栏会固定在顶部，向下翻看时也能随时收起。",
+  "settings.autoExpandReasoningWhileStreaming": "思考时自动展开",
+  "settings.autoExpandReasoningWhileStreamingDescription":
+    "模型思考时自动展开思考块，实时显示思考内容；思考完成后自动折叠。关闭后思考块默认收起。",
+  "settings.subagentReplyLanguage": "回复语言对子代理生效",
+  "settings.subagentReplyLanguageDescription":
+    "开启后子代理也用「回复语言」设置的语言回复；默认关闭，子代理跟随对话语言。修改后新会话立即生效，旧对话重启后生效。",
   "settings.subagentMaxParallel": "子代理并行数量",
   "settings.subagentMaxParallelDescription":
     "单个会话中同时运行的子代理数量上限。修改后从下一条消息开始生效；正在运行的子代理不会被中断。",

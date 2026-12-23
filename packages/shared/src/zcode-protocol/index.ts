@@ -2111,6 +2111,8 @@ export const zcodeSessionRuntimePreferencesResultSchema = z
     auxiliaryModelFallbackToMainEnabled: z.boolean().default(true),
     webSearchEnabled: z.boolean().default(true),
     webFetchEnabled: z.boolean().default(true),
+    // 自定义修改「回复语言对子代理生效」：缺省关闭，兼容旧 Host 保持只影响主线程。
+    subagentReplyLanguageEnabled: z.boolean().default(false),
     // 兼容旧 Host：缺少字段时在协议解析边界使用当前默认策略。
     modelContextBudgetStrategy: zcodeModelContextBudgetStrategySchema.default(
       DEFAULT_ZCODE_MODEL_CONTEXT_BUDGET_STRATEGY,
