@@ -442,6 +442,36 @@ describe("buildConversationTurnRenderUnits", () => {
     expect(units[0]?.renderRows.map((row) => row.rowId)).toEqual([2, 5]);
   });
 
+  it("hides whitespace-only assistant text rows so they do not double the flex gap", () => {
+    // Bug 根因：思考结束后、工具调用前的 "\n\n" text part 会渲染成 height 0 的行，
+    // 让 gap-4 在思考/工具之间生效两次，思考块下方多出 16px。
+    const units = buildConversationTurnRenderUnits([
+      turnHeader(1),
+      userInput(2, "继续"),
+      reasoning(3, "思考"),
+      assistantText(4, "\n\n"),
+      toolCall(5),
+      assistantText(6, "结果"),
+    ]);
+
+    expect(units[0]?.assistantWorkRows.map((row) => row.rowId)).toEqual([3, 5, 6]);
+    expect(units[0]?.renderRows.map((row) => row.rowId)).toEqual([2, 3, 5, 6]);
+    expect(units[0]?.assistantTextRows.map((row) => row.rowId)).toEqual([6]);
+  });
+
+  it("keeps a whitespace-only assistant text row when it is the only action anchor", () => {
+    // 空回复轮没有可见正文，但 retry/fork 入口挂在最后一条 assistantText 上；
+    // 这类带动作的空白行必须保留，不能随间隙修复一起消失。
+    const units = buildConversationTurnRenderUnits([
+      turnHeader(1),
+      userInput(2, "继续"),
+      assistantText(3, "\n\n", { actions: { canRetry: true } }),
+    ]);
+
+    expect(units[0]?.renderRows.map((row) => row.rowId)).toEqual([2, 3]);
+    expect(units[0]?.latestAssistantTextRow?.rowId).toBe(3);
+  });
+
   it("keeps latest assistant text visible and collapses previous work for completed non-last turns", () => {
     const units = buildConversationTurnRenderUnits([
       turnHeader(1, { turnId: "turn-1", activeMs: 9_000 }),
