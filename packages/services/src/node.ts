@@ -2490,6 +2490,8 @@ export function createLocalServices(options: {
                 settings.auxiliaryModelFallbackToMainEnabled !== false,
               webSearchEnabled: settings.webSearchEnabled !== false,
               webFetchEnabled: settings.webFetchEnabled !== false,
+              // 自定义修改：回复语言是否也作用于子代理；默认关闭，只影响主线程。
+              subagentReplyLanguageEnabled: settings.subagentReplyLanguageEnabled === true,
               // user-execution 只消费 Shell；共享默认策略是统一 result schema 的兼容占位，
               // 不会覆盖 runtime-materialization 阶段已经固定的 strategy。
               ...(scope === "user-execution" && settings.integratedTerminalShell

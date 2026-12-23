@@ -37,8 +37,13 @@ export async function readCurrentReplyLanguage(
   signal?: AbortSignal,
 ): Promise<string | null | undefined> {
   const read = runtime.readReplyLanguage;
-  // 回复语言是 Host 级设置，只给主线程注入；subagent / workflow 子运行时不读。
-  if (!read || querySourceForTask(runtime.config.taskType) !== "main_turn") return undefined;
+  // 主线程恒读；子代理仅在「回复语言对子代理生效」开关打开时读（随父会话快照继承）；
+  // workflow 子运行始终不读。见 docs/i18n/agent-reply-language.md。
+  const readsReplyLanguage =
+    querySourceForTask(runtime.config.taskType) === "main_turn" ||
+    (runtime.config.taskType === "subagent_child" &&
+      runtime.config.subagentReplyLanguageEnabled === true);
+  if (!read || !readsReplyLanguage) return undefined;
   try {
     // await 同时接住端口的同步 throw 与 reject。
     return await read({ sessionId: runtime.sessionId, signal, traceContext });

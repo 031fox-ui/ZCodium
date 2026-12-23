@@ -1763,16 +1763,21 @@ const ReasoningRowView = memo(function ReasoningRowView({
   row,
   contentVariant,
   showTokenCount,
+  autoExpandWhileStreaming,
 }: {
   row: ReasoningRow;
   contentVariant?: "default" | "nested";
   showTokenCount?: boolean;
+  /** 自定义修改：思考时自动展开；关闭后流式与完成态都默认收起。 */
+  autoExpandWhileStreaming?: boolean;
 }) {
   const streaming = row.state === "streaming";
   // 外观对齐旧 ThoughtBlock（旧版 chatMessageParts）：ai-elements Reasoning
   // 折叠组件。交互调整原因：流式 reasoning 默认展开会持续挤压工具和正文空间；
   // 现在 streaming/complete 都默认收起，只保留运行态文案，用户可手动展开。
   // autoCollapseKey 仍保证状态边界不会覆盖已经发生过的用户交互。
+  // 自定义修改 autoExpandWhileStreaming 打开时，流式期间自动展开（含切走切回来重挂载），
+  // 完成仍由 autoCollapseKey 折叠，两条规则正交。
   const durationSeconds =
     row.durationMs !== undefined ? Math.max(1, Math.ceil(row.durationMs / 1000)) : undefined;
   if (streaming && row.text.length === 0) {
@@ -1784,6 +1789,7 @@ const ReasoningRowView = memo(function ReasoningRowView({
         className="w-full"
         isStreaming={streaming}
         autoCollapseKey={streaming ? null : row.state}
+        autoExpandWhileStreaming={autoExpandWhileStreaming}
         // 实时秒数从行创建时间续算：切会话/虚拟列表重挂载不再把「持续了 N 秒」重置。
         startedAt={row.createdAt}
         {...(durationSeconds !== undefined ? { duration: durationSeconds } : {})}
@@ -2369,6 +2375,7 @@ function ConversationRowViewImpl({
           row={row}
           contentVariant={reasoningContentVariant}
           showTokenCount={context.showApproxTokenCount !== false}
+          autoExpandWhileStreaming={context.autoExpandReasoningWhileStreaming !== false}
         />
       ) : null;
     case "turnHeader":

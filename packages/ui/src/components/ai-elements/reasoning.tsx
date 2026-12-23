@@ -65,6 +65,11 @@ export const useReasoning = () => {
 export type ReasoningProps = ComponentProps<typeof Collapsible> & {
   isStreaming?: boolean;
   autoCollapseKey?: string | number | null;
+  /**
+   * 自定义修改：模型思考（流式）期间自动展开本块，思考完成后由 autoCollapseKey 折叠。
+   * 组件默认关闭，只有会话时间线按设置开启；只读分享时间线不传入，保持默认收起。
+   */
+  autoExpandWhileStreaming?: boolean;
   open?: boolean;
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -109,6 +114,7 @@ export const Reasoning = memo(
     className,
     isStreaming = false,
     autoCollapseKey = null,
+    autoExpandWhileStreaming = false,
     open,
     defaultOpen = false,
     onOpenChange,
@@ -118,8 +124,11 @@ export const Reasoning = memo(
     ...props
   }: ReasoningProps) => {
     const isOpenControlled = open !== undefined;
+    // 自定义修改：流式期间自动展开。初始展开态直接由挂载时是否在流式决定，
+    // 否则虚拟列表回收后切走切回来会先渲染收起态、再由副作用展开，产生一帧闪烁。
+    const initialOpen = defaultOpen || (autoExpandWhileStreaming && isStreaming);
     const [isOpen, setIsOpen] = useControllableState<boolean>({
-      defaultProp: defaultOpen,
+      defaultProp: initialOpen,
       onChange: onOpenChange,
       prop: open,
     });
@@ -132,6 +141,10 @@ export const Reasoning = memo(
     const contentUnmountDelayRef = useRef<number | null>(null);
     const userInteractedRef = useRef(false);
     const previousAutoCollapseKeyRef = useRef<string | number | null>(null);
+    // 上一次渲染的流式状态：用于识别 false→true 的边界，避免每个 chunk 都强制展开。
+    // 初始为 false：虚拟列表回收后切走再切回来会重新挂载组件，此时若仍在流式应重新展开，
+    // 与「思考时默认打开」一致；否则重挂载会停在收起态，与开关语义不符。
+    const previousIsStreamingRef = useRef(false);
     const [shouldRenderContent, setShouldRenderContent] = useState(() => isOpen);
     const handleOpenChange = useCallback(
       (nextOpen: boolean) => {
@@ -191,6 +204,21 @@ export const Reasoning = memo(
         setIsOpen(false);
       }
     }, [autoCollapseKey, isOpenControlled, setIsOpen]);
+
+    // 自定义修改：进入流式时自动展开一次，配合 autoCollapseKey 在完成时折叠。
+    // 只在 false→true 的边界展开，避免每个 chunk 重渲染都强制展开；用户手动收起后
+    // （userInteracted）不再覆盖其选择，与自动折叠的「交互优先」规则保持一致。
+    useEffect(() => {
+      const wasStreaming = previousIsStreamingRef.current;
+      previousIsStreamingRef.current = isStreaming;
+
+      if (isOpenControlled || !autoExpandWhileStreaming) {
+        return;
+      }
+      if (isStreaming && !wasStreaming && !userInteractedRef.current) {
+        setIsOpen(true);
+      }
+    }, [autoExpandWhileStreaming, isOpenControlled, isStreaming, setIsOpen]);
 
     useEffect(() => {
       if (isOpen) {

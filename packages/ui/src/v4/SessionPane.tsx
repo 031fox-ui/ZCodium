@@ -1430,6 +1430,8 @@ export function SessionPane({
   const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
   const stickyExpandableBlockHeaderEnabled =
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
+  const autoExpandReasoningWhileStreaming =
+    sharedSettings?.autoExpandReasoningWhileStreaming !== false;
   const toolCallSummaryMode = sharedSettings?.toolCallSummaryMode ?? "description";
   const showApproxTokenCount = sharedSettings?.showApproxTokenCount !== false;
   const snapshotSessionId = snapshot?.sessionId ?? null;
@@ -2241,6 +2243,7 @@ export function SessionPane({
       toolGroupingChangesEnabled,
       stickyWorkProcessHeaderEnabled,
       stickyExpandableBlockHeaderEnabled,
+      autoExpandReasoningWhileStreaming,
       toolCallSummaryMode,
       showApproxTokenCount,
       onNavigateToRow: handleNavigateToRow,
@@ -2303,6 +2306,7 @@ export function SessionPane({
       toolGroupingChangesEnabled,
       stickyWorkProcessHeaderEnabled,
       stickyExpandableBlockHeaderEnabled,
+      autoExpandReasoningWhileStreaming,
       toolCallSummaryMode,
       showApproxTokenCount,
       handleNavigateToRow,

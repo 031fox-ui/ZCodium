@@ -333,6 +333,8 @@ export function createDefaultSubagentPort(
             // 自定义修改「辅助模型」是调用级偏好，不是会话级开关：子代理里的 WebFetch 摘要
             // 与记忆类辅助调用同样使用它。WebSearch/WebFetch 的开关则按 taskType 不作用于子会话。
             auxiliaryModel: this.config.auxiliaryModel,
+            // 自定义修改「回复语言对子代理生效」：随父会话快照继承；关闭时子代理不读回复语言。
+            subagentReplyLanguageEnabled: this.config.subagentReplyLanguageEnabled,
             subagents: {
               backgroundBashMaxMs: this.config.subagents?.backgroundBashMaxMs,
               enabled: false,
@@ -416,6 +418,8 @@ export function createDefaultSubagentPort(
                 });
               },
             },
+            // 回复语言端口继承父 runtime：是否真正读取由子 runtime 的开关与 reply-language 门控决定。
+            readReplyLanguage: this.readReplyLanguage,
             logger: this.logger,
             traceContext: request.traceContext,
           },

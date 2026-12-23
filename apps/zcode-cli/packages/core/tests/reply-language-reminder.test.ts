@@ -267,6 +267,25 @@ it("does not read the reply language for a subagent child", async () => {
   expect(languageEntries(internal)).toEqual([]);
 });
 
+it("reads the reply language for a subagent child when the switch is on", async () => {
+  const readReplyLanguage = vi.fn<ReadReplyLanguage>(async () => "日本語");
+  const { runtime, internal } = fixture(
+    done,
+    {
+      taskType: "subagent_child",
+      subagentReplyLanguageEnabled: true,
+      subagentContext: { agentPrompt: "Dedicated child identity." },
+      subagents: { enabled: false },
+    },
+    { readReplyLanguage },
+  );
+  await runtime.executeTurn("child task");
+  expect(readReplyLanguage).toHaveBeenCalled();
+  expect(languageEntries(internal).map((entry) => entry.content)).toEqual([
+    LANGUAGE_BODY("日本語"),
+  ]);
+});
+
 it("restates the latest language after compact unless the kept tail has one", () => {
   const chinese = systemReminderAttachmentEntry("language", LANGUAGE_BODY("简体中文"));
   const japanese = systemReminderAttachmentEntry("language", LANGUAGE_BODY("日本語"));

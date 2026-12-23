@@ -369,6 +369,12 @@ export const TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH =
 export const TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT = "settings-subagent-max-parallel-select";
 /** 自定义修改中“工具调用摘要显示”选择器 */
 export const TID_SETTINGS_TOOL_CALL_SUMMARY_MODE_SELECT = "settings-tool-call-summary-mode-select";
+/** 自定义修改中“思考块流式自动展开”开关 */
+export const TID_SETTINGS_AUTO_EXPAND_REASONING_SWITCH =
+  "settings-auto-expand-reasoning-switch";
+/** 自定义修改中“回复语言对子代理生效”开关 */
+export const TID_SETTINGS_SUBAGENT_REPLY_LANGUAGE_SWITCH =
+  "settings-subagent-reply-language-switch";
 /** 自定义修改中“显示约计 token 数”开关 */
 export const TID_SETTINGS_SHOW_APPROX_TOKEN_COUNT_SWITCH =
   "settings-show-approx-token-count-switch";

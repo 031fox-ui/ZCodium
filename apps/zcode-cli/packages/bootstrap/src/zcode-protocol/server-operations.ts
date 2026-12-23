@@ -176,6 +176,8 @@ interface SessionStartupPreferences {
   auxiliaryModelFallbackToMainEnabled: boolean;
   webSearchEnabled: boolean;
   webFetchEnabled: boolean;
+  /** 自定义修改：回复语言是否也作用于子代理；默认关闭。 */
+  subagentReplyLanguageEnabled: boolean;
   resolveInitialBashShellSelection: () => Promise<ExecutionShellSelection | undefined>;
 }
 
@@ -3366,6 +3368,8 @@ async function requestSessionRuntimePreferences(
         auxiliaryModelFallbackToMainEnabled: true,
         webSearchEnabled: true,
         webFetchEnabled: true,
+        // 旧 Host 无该开关：保持默认关闭，回复语言只影响主线程。
+        subagentReplyLanguageEnabled: false,
       };
     }
     throw error;
@@ -3393,6 +3397,7 @@ async function resolveSessionStartupPreferences(
       auxiliaryModelFallbackToMainEnabled: source.parent.auxiliaryModelFallbackToMainEnabled,
       webSearchEnabled: source.parent.webSearchEnabled,
       webFetchEnabled: source.parent.webFetchEnabled,
+      subagentReplyLanguageEnabled: source.parent.subagentReplyLanguageEnabled,
       resolveInitialBashShellSelection: async () => inheritedShellSelection,
     };
   }
@@ -3419,6 +3424,7 @@ async function resolveSessionStartupPreferences(
     auxiliaryModelFallbackToMainEnabled: runtimePreferences.auxiliaryModelFallbackToMainEnabled,
     webSearchEnabled: runtimePreferences.webSearchEnabled,
     webFetchEnabled: runtimePreferences.webFetchEnabled,
+    subagentReplyLanguageEnabled: runtimePreferences.subagentReplyLanguageEnabled,
     resolveInitialBashShellSelection: async () => {
       const executionPreferences = await requestSessionRuntimePreferences(
         context,
@@ -3540,6 +3546,8 @@ async function createRecord(
         search: startupPreferences.webSearchEnabled,
         fetch: startupPreferences.webFetchEnabled,
       },
+      // 自定义修改「回复语言对子代理生效」：随 runtimeConfig 固定，子代理创建时继承父快照。
+      subagentReplyLanguageEnabled: startupPreferences.subagentReplyLanguageEnabled,
       workingDirectory: workspace.workspacePath,
       // 身份隔离与路径执行分开：core 只把 identity 写入 session.workspace_id，
       // workingDirectory 仍是远端机器上的实际路径；本地 workspace 保持 undefined。
@@ -3614,6 +3622,7 @@ async function createRecord(
     auxiliaryModelFallbackToMainEnabled: startupPreferences.auxiliaryModelFallbackToMainEnabled,
     webSearchEnabled: startupPreferences.webSearchEnabled,
     webFetchEnabled: startupPreferences.webFetchEnabled,
+    subagentReplyLanguageEnabled: startupPreferences.subagentReplyLanguageEnabled,
     ...(parentSessionId ? { parentSessionId } : {}),
     persistence: "persistence" in params ? (params.persistence ?? "immediate") : "immediate",
     protocolEventSequences: new Map(),
