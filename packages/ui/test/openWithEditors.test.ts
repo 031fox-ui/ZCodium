@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { EditorInfo } from "@zcode/shared";
-import { isFileManagerOpenTarget, sortInstalledEditorsForOpenWith } from "@/lib/openWithEditors.js";
+import {
+  isFileManagerOpenTarget,
+  resolveQuickOpenFileManager,
+  sortInstalledEditorsForOpenWith,
+} from "@/lib/openWithEditors.js";
 
 function makeEditor(id: string): EditorInfo {
   return {
@@ -47,5 +51,52 @@ describe("open-with editor ordering", () => {
       "cursor",
       "vscode",
     ]);
+  });
+
+  it("并排文件管理器仅在开启、当前不是它且有其他打开方式时返回", () => {
+    const explorer = makeEditor("explorer");
+    const vscode = makeEditor("vscode");
+    const availableEditors = [explorer, vscode];
+
+    // 默认开启：当前编辑器是 VS Code 时，文件管理器作为外部图标按钮返回。
+    expect(
+      resolveQuickOpenFileManager({
+        availableEditors,
+        selectedEditorId: "vscode",
+        enabled: true,
+      })?.id,
+    ).toBe("explorer");
+    // 开关关闭时不额外显示。
+    expect(
+      resolveQuickOpenFileManager({
+        availableEditors,
+        selectedEditorId: "vscode",
+        enabled: false,
+      }),
+    ).toBeNull();
+    // 当前默认编辑器本身就是文件管理器，不重复显示第二个图标。
+    expect(
+      resolveQuickOpenFileManager({
+        availableEditors,
+        selectedEditorId: "explorer",
+        enabled: true,
+      }),
+    ).toBeNull();
+    // 只有文件管理器、没有其他打开方式时，主按钮已经展示它，不再重复。
+    expect(
+      resolveQuickOpenFileManager({
+        availableEditors: [explorer],
+        selectedEditorId: "explorer",
+        enabled: true,
+      }),
+    ).toBeNull();
+    // 没有文件管理器（如 SSH 工作区）时不显示。
+    expect(
+      resolveQuickOpenFileManager({
+        availableEditors: [vscode],
+        selectedEditorId: "vscode",
+        enabled: true,
+      }),
+    ).toBeNull();
   });
 });

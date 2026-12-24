@@ -2780,6 +2780,9 @@ const zhCN: Record<string, string> = {
   "settings.stickyExpandableBlockHeader": "思考与工具块展开时头部吸顶",
   "settings.stickyExpandableBlockHeaderDescription":
     "展开思考、工具调用等可折叠块后，标题栏会固定在顶部，向下翻看时也能随时收起。",
+  "settings.fileManagerQuickOpen": "文件管理器并排显示",
+  "settings.fileManagerQuickOpenDescription":
+    "在右上角打开方式按钮旁并排显示文件管理器图标，点击直接打开当前工作区且不改变默认编辑器；关闭后仅保留在下拉菜单中。当前已是文件管理器或没有其他打开方式时不重复显示。",
   "settings.autoExpandReasoningWhileStreaming": "思考时自动展开",
   "settings.autoExpandReasoningWhileStreamingDescription":
     "模型思考时自动展开思考块，实时显示思考内容；思考完成后自动折叠。关闭后思考块默认收起。",

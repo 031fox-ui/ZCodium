@@ -580,6 +580,8 @@ const appSettingsObjectSchema = z.object({
   stickyWorkProcessHeaderEnabled: z.boolean().default(true),
   /** 思考 / 工具调用等可折叠块展开时头部吸顶；默认开启。 */
   stickyExpandableBlockHeaderEnabled: z.boolean().default(true),
+  /** 自定义修改：打开方式按钮组旁并排显示文件管理器图标；默认开启。 */
+  fileManagerQuickOpenEnabled: z.boolean().default(true),
   /** 自定义修改：模型思考（流式）时自动展开思考块，思考完成后自动折叠；默认开启。 */
   autoExpandReasoningWhileStreaming: z.boolean().default(true),
   /** 自定义修改：回复语言也作用于子代理；默认关闭，保持只影响主线程。 */
@@ -714,6 +716,7 @@ export const appSettingsPatchSchema = z.object({
   agentAlwaysBackgroundEnabled: z.boolean().optional(),
   stickyWorkProcessHeaderEnabled: z.boolean().optional(),
   stickyExpandableBlockHeaderEnabled: z.boolean().optional(),
+  fileManagerQuickOpenEnabled: z.boolean().optional(),
   autoExpandReasoningWhileStreaming: z.boolean().optional(),
   subagentReplyLanguageEnabled: z.boolean().optional(),
   subagentMaxParallel: z.number().int().min(0).max(50).optional(),

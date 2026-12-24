@@ -382,6 +382,8 @@ export interface AppSettings {
   stickyWorkProcessHeaderEnabled?: boolean;
   /** 思考 / 工具调用等可折叠块展开时头部吸顶；默认开启。 */
   stickyExpandableBlockHeaderEnabled?: boolean;
+  /** 自定义修改：打开方式按钮组旁并排显示文件管理器图标；默认开启。 */
+  fileManagerQuickOpenEnabled?: boolean;
   /** 自定义修改：模型思考（流式）时自动展开思考块，思考完成后自动折叠；默认开启。 */
   autoExpandReasoningWhileStreaming?: boolean;
   /** 自定义修改：回复语言也作用于子代理；默认关闭，保持只影响主线程。 */

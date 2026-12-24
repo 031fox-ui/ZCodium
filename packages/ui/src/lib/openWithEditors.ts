@@ -16,3 +16,20 @@ export function sortInstalledEditorsForOpenWith(editors: EditorInfo[]): EditorIn
 
   return [...pinnedEditors, ...regularEditors];
 }
+
+/**
+ * 右上角打开方式按钮组外并排显示的文件管理器：仅在开关开启、存在文件管理器、
+ * 当前默认编辑器不是它，且列表里还有其它打开方式时返回该条目，避免重复图标。
+ */
+export function resolveQuickOpenFileManager(params: {
+  availableEditors: readonly EditorInfo[];
+  selectedEditorId?: string;
+  enabled: boolean;
+}): EditorInfo | null {
+  if (!params.enabled) return null;
+  const fileManager = params.availableEditors.find(isFileManagerOpenTarget) ?? null;
+  if (!fileManager) return null;
+  if (fileManager.id === params.selectedEditorId) return null;
+  if (!params.availableEditors.some((editor) => editor.id !== fileManager.id)) return null;
+  return fileManager;
+}

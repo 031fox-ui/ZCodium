@@ -2946,6 +2946,9 @@ const enUS: Record<string, string> = {
   "settings.stickyExpandableBlockHeader": "Pin thinking & tool block headers when expanded",
   "settings.stickyExpandableBlockHeaderDescription":
     "When thinking or tool-call blocks are expanded, their title bars stay pinned to the top, so you can collapse them anytime while scrolling.",
+  "settings.fileManagerQuickOpen": "Show file manager alongside open-with",
+  "settings.fileManagerQuickOpenDescription":
+    "Show the file manager icon next to the open-with button in the header to open the workspace directly without changing the default editor; when off, it stays only in the dropdown. Not duplicated when the file manager is already the current option or no other openers are available.",
   "settings.autoExpandReasoningWhileStreaming": "Auto-expand while thinking",
   "settings.autoExpandReasoningWhileStreamingDescription":
     "Automatically expand the thinking block while the model is reasoning to show its content live, then collapse it when thinking finishes. When off, thinking blocks stay collapsed by default.",

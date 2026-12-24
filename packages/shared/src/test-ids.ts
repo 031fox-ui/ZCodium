@@ -365,6 +365,9 @@ export const TID_SETTINGS_STICKY_WORK_PROCESS_SWITCH = "settings-sticky-work-pro
 /** 自定义修改中“思考与工具块展开时头部吸顶”开关 */
 export const TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH =
   "settings-sticky-expandable-block-switch";
+/** 自定义修改中“文件管理器并排快捷按钮”开关 */
+export const TID_SETTINGS_FILE_MANAGER_QUICK_OPEN_SWITCH =
+  "settings-file-manager-quick-open-switch";
 /** 自定义修改中“子代理并行数量”选择器 */
 export const TID_SETTINGS_SUBAGENT_MAX_PARALLEL_SELECT = "settings-subagent-max-parallel-select";
 /** 自定义修改中“工具调用摘要显示”选择器 */
