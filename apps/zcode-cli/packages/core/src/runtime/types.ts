@@ -866,6 +866,10 @@ export interface ActiveTurnSteeringState {
   steerable: boolean;
   traceContext: TraceContext;
   turnId: TurnId;
+  /** 输入框暂停请求/挂起态；只在当前 active turn 的循环边界阻塞下一步模型请求。 */
+  paused?: boolean;
+  /** 等待循环边界恢复的唤醒回调；resume 或 abort 时清空并逐个唤醒。 */
+  pauseWaiters?: Set<() => void>;
   /** 本轮的 inputId（与 TurnStarted.inputId 同源）；regular turn 在 beginActiveTurn 时记下。 */
   inputId?: string;
 }

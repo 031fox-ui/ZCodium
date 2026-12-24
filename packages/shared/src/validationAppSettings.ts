@@ -582,6 +582,10 @@ const appSettingsObjectSchema = z.object({
   stickyExpandableBlockHeaderEnabled: z.boolean().default(true),
   /** 自定义修改：打开方式按钮组旁并排显示文件管理器图标；默认开启。 */
   fileManagerQuickOpenEnabled: z.boolean().default(true),
+  /** 自定义修改：模型请求错误/中断时在输入框右下角显示重试按钮；默认开启。 */
+  composerRetryButtonEnabled: z.boolean().default(true),
+  /** 自定义修改：会话活跃时在输入框右下角显示暂停/继续按钮；默认开启。 */
+  sessionPauseButtonEnabled: z.boolean().default(true),
   /** 自定义修改：模型思考（流式）时自动展开思考块，思考完成后自动折叠；默认开启。 */
   autoExpandReasoningWhileStreaming: z.boolean().default(true),
   /** 自定义修改：回复语言也作用于子代理；默认关闭，保持只影响主线程。 */
@@ -717,6 +721,8 @@ export const appSettingsPatchSchema = z.object({
   stickyWorkProcessHeaderEnabled: z.boolean().optional(),
   stickyExpandableBlockHeaderEnabled: z.boolean().optional(),
   fileManagerQuickOpenEnabled: z.boolean().optional(),
+  composerRetryButtonEnabled: z.boolean().optional(),
+  sessionPauseButtonEnabled: z.boolean().optional(),
   autoExpandReasoningWhileStreaming: z.boolean().optional(),
   subagentReplyLanguageEnabled: z.boolean().optional(),
   subagentMaxParallel: z.number().int().min(0).max(50).optional(),

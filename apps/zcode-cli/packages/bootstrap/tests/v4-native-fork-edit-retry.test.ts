@@ -14,6 +14,7 @@ import type { CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
 import { V4CommandExecutor } from "../src/zcode-protocol-v4/commands/executor.js";
 import {
   V4EditTargetUnavailableError,
+  V4RetryLastTurnUnavailableError,
   V4RetryTargetNotLatestError,
   V4RowTranslationError,
 } from "../src/zcode-protocol-v4/commands/handlers/fork-edit-retry.js";
@@ -1370,6 +1371,48 @@ describe("v4 原生 retryTurn", () => {
       expect.objectContaining({ targetMessageId: "user-msg-b" }),
     );
     expect(record.app.sendInput).toHaveBeenCalled();
+  });
+
+  it("retryLastTurn：无 assistant 行时由 host 解析最近真实用户输入并 rewind+重发", async () => {
+    const app = makeApp();
+    const record = makeRecord({ app });
+    const resolveLatestRetryTarget = vi.fn().mockReturnValue({
+      ok: true,
+      action: "retryTurn",
+      row: {} as never,
+      messageId: "msg-user-failed",
+      editTarget: {
+        entityId: "msg-user-failed",
+        productTurnId: "msg-user-failed",
+        transcriptMessageId: "msg-user-failed",
+        coveredByStableCompact: false,
+        intent: { kind: "sendText", text: "失败的原始问题" },
+      },
+    });
+    const host = makeHost(record, { resolveLatestRetryTarget });
+
+    await new V4CommandExecutor(host).execute(envelope("retryLastTurn", {}));
+    await settle();
+
+    expect(resolveLatestRetryTarget).toHaveBeenCalledWith("s1");
+    expect(app.runtime.rewindConversationToMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ targetMessageId: "msg-user-failed" }),
+    );
+    expect(app.sendInput).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "失败的原始问题" }),
+      expect.objectContaining({ inputId: "cmd-1" }),
+    );
+  });
+
+  it("retryLastTurn：投影无失败目标时拒绝，不截断也不重发", async () => {
+    const app = makeApp();
+    const record = makeRecord({ app });
+    const host = makeHost(record, { resolveLatestRetryTarget: () => null });
+    await expect(
+      new V4CommandExecutor(host).execute(envelope("retryLastTurn", {})),
+    ).rejects.toThrow(V4RetryLastTurnUnavailableError);
+    expect(app.runtime.rewindConversationToMessage).not.toHaveBeenCalled();
+    expect(app.sendInput).not.toHaveBeenCalled();
   });
 
   it("非最后一轮 assistant retry 直接拒绝，不解析原文也不 rewind", async () => {

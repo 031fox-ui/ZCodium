@@ -35,6 +35,7 @@ type InputFacade = Pick<
   | "reorderQueueItem"
   | "setQueueAutoDrain"
   | "setFollowupMode"
+  | "setTurnPaused"
   | "sendInput"
   | "steerTurn"
   | "submitPrompt"
@@ -368,6 +369,13 @@ export function createInputFacade(deps: CreateInputFacadeDeps): InputFacade {
       // v4 setFollowupMode：翻转 followup 路由模式（queue/guide）。
       await deps.runtime.setFollowupMode({
         mode,
+        traceContext: options?.traceContext ?? deps.traceContext,
+      });
+    },
+    setTurnPaused: async (paused, options) => {
+      // v4 setTurnPaused：挂起/恢复当前 active turn 的下一次模型请求边界。
+      await deps.runtime.setTurnPaused({
+        paused,
         traceContext: options?.traceContext ?? deps.traceContext,
       });
     },

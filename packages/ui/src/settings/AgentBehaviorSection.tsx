@@ -6,7 +6,9 @@ import {
   TID_SETTINGS_AUXILIARY_MODEL_FALLBACK_SWITCH,
   TID_SETTINGS_AUXILIARY_MODEL_SELECT,
   TID_SETTINGS_AUTO_EXPAND_REASONING_SWITCH,
+  TID_SETTINGS_COMPOSER_RETRY_SWITCH,
   TID_SETTINGS_FILE_MANAGER_QUICK_OPEN_SWITCH,
+  TID_SETTINGS_SESSION_PAUSE_SWITCH,
   TID_SETTINGS_SUBAGENT_REPLY_LANGUAGE_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
@@ -390,6 +392,10 @@ export function CustomModificationsSection({
   onStickyExpandableBlockHeaderEnabledChange,
   fileManagerQuickOpenEnabled,
   onFileManagerQuickOpenEnabledChange,
+  composerRetryButtonEnabled,
+  onComposerRetryButtonEnabledChange,
+  sessionPauseButtonEnabled,
+  onSessionPauseButtonEnabledChange,
   autoExpandReasoningWhileStreaming,
   onAutoExpandReasoningWhileStreamingChange,
   subagentReplyLanguageEnabled,
@@ -415,6 +421,10 @@ export function CustomModificationsSection({
   onStickyExpandableBlockHeaderEnabledChange: (enabled: boolean) => Promise<void>;
   fileManagerQuickOpenEnabled: boolean;
   onFileManagerQuickOpenEnabledChange: (enabled: boolean) => Promise<void>;
+  composerRetryButtonEnabled: boolean;
+  onComposerRetryButtonEnabledChange: (enabled: boolean) => Promise<void>;
+  sessionPauseButtonEnabled: boolean;
+  onSessionPauseButtonEnabledChange: (enabled: boolean) => Promise<void>;
   autoExpandReasoningWhileStreaming: boolean;
   onAutoExpandReasoningWhileStreamingChange: (enabled: boolean) => Promise<void>;
   subagentReplyLanguageEnabled: boolean;
@@ -513,6 +523,40 @@ export function CustomModificationsSection({
               data-testid={TID_SETTINGS_FILE_MANAGER_QUICK_OPEN_SWITCH}
               onCheckedChange={(checked) => {
                 void onFileManagerQuickOpenEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        {/* 输入框重试按钮：仅错误中断态出现，可连续重试。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.composerRetryButton" })}
+          description={intl.formatMessage({
+            id: "settings.composerRetryButtonDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.composerRetryButton" })}
+              checked={composerRetryButtonEnabled}
+              data-testid={TID_SETTINGS_COMPOSER_RETRY_SWITCH}
+              onCheckedChange={(checked) => {
+                void onComposerRetryButtonEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        {/* 输入框暂停/继续按钮：会话活跃时出现，暂停后切换为继续。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.sessionPauseButton" })}
+          description={intl.formatMessage({
+            id: "settings.sessionPauseButtonDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.sessionPauseButton" })}
+              checked={sessionPauseButtonEnabled}
+              data-testid={TID_SETTINGS_SESSION_PAUSE_SWITCH}
+              onCheckedChange={(checked) => {
+                void onSessionPauseButtonEnabledChange(checked);
               }}
             />
           }

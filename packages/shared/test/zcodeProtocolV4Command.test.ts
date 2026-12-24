@@ -627,6 +627,7 @@ describe("zcode-protocol-v4 command", () => {
         "reorderQueueItem",
         "resumeGoal",
         "retryTurn",
+        "retryLastTurn",
         "sendQueuedNow",
         "setAssistantFeedback",
         "setAutoDrain",
@@ -635,6 +636,45 @@ describe("zcode-protocol-v4 command", () => {
         "switchModelConfig",
       ].sort(),
     );
+  });
+
+  it("parses retryLastTurn (CAS) and setTurnPaused (streaming-safe)", () => {
+    const retry = parseCommandEnvelope({
+      commandId: "cmd-retry-last",
+      clientId: "desktop-1",
+      sessionId: "s-1",
+      baseRevision: 3,
+      type: "retryLastTurn",
+      payload: {},
+      issuedAt: 1000,
+    });
+    expect(retry.ok).toBe(true);
+    if (retry.ok) {
+      expect(retry.envelope.type).toBe("retryLastTurn");
+      expect(retry.envelope.payload).toEqual({});
+    }
+    const retryWithoutRevision = parseCommandEnvelope({
+      commandId: "cmd-retry-last-invalid",
+      clientId: "desktop-1",
+      sessionId: "s-1",
+      type: "retryLastTurn",
+      payload: {},
+      issuedAt: 1000,
+    });
+    expect(retryWithoutRevision.ok).toBe(false);
+
+    const paused = parseCommandEnvelope({
+      commandId: "cmd-pause",
+      clientId: "desktop-1",
+      sessionId: "s-1",
+      type: "setTurnPaused",
+      payload: { paused: true },
+      issuedAt: 1000,
+    });
+    expect(paused.ok).toBe(true);
+    if (paused.ok) {
+      expect(paused.envelope.payload).toEqual({ paused: true });
+    }
   });
 
   it("parses persisted Highspeed completion metrics", () => {

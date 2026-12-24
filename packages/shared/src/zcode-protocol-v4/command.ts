@@ -188,6 +188,10 @@ export const commandPayloadSchemas = {
     })
     .superRefine(requireModelSelectionForExecution),
   retryTurn: z.object({ target: conversationRowTargetSchema }),
+  // 输入框错误态重试：重发最近一轮真实用户输入（无需先有 assistantText 行）。
+  retryLastTurn: z.object({}),
+  // 输入框暂停/继续：只翻转当前 active turn 的暂停门，不取消 turn、不触发 CAS。
+  setTurnPaused: z.object({ paused: z.boolean() }),
   // （2026-09-12）：原 setToolWidgetState / setSessionPluginUiState 已删除——插件 UI widgetState
   // 回退为宿主 renderer 内存保存，不再写 CLI 会话存储；模型可见信息改走 ui/update-model-context。
   setAssistantFeedback: z.object({
@@ -327,6 +331,7 @@ export const COMMANDS_REQUIRING_BASE_REVISION: ReadonlySet<CommandType> = new Se
   "forkAssistant",
   "editUserQuery",
   "retryTurn",
+  "retryLastTurn",
   "setAssistantFeedback",
   "sendQueuedNow",
   "editQueueItem",

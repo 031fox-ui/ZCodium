@@ -173,6 +173,11 @@ export interface V4CommandCoreHost {
    * assistantText row。false/null 都由 handler 拒绝，避免旧客户端绕过 UI。
    */
   isLatestRetryAssistantRow?(sessionId: string, rowId: number): boolean | null;
+  /**
+   * retryLastTurn 的目标解析：当前投影处于请求错误态时取最近真实用户输入的
+   * canonical editTarget；无投影/非错误态/无可解析目标返回 null。
+   */
+  resolveLatestRetryTarget?(sessionId: string): ConversationRowTargetResolution | null;
   /** rowId → product turnId（editUserQuery 无 assistant anchor 时回查 store 用）。 */
   getTurnIdForRow?(sessionId: string, rowId: number): string | null;
   /**

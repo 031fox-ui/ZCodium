@@ -549,6 +549,11 @@ export class ConversationTopicPublisher {
     return this.projection.isLatestRetryAssistantRow(rowId);
   }
 
+  /** 请求中断态重试：解析最近一轮真实用户输入的 canonical editTarget。 */
+  resolveLatestRetryTarget(): ConversationRowTargetResolution {
+    return this.projection.resolveLatestRetryTarget();
+  }
+
   /** rowId → product turnId（editUserQuery 无 assistant anchor 时回查 user messageId）。 */
   getTurnIdForRow(rowId: number): string | null {
     return this.projection.getTurnIdForRow(rowId);

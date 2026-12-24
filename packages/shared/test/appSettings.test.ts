@@ -66,6 +66,32 @@ describe("app settings", () => {
     ).toBeUndefined();
   });
 
+  it("defaults composer retry and session pause buttons to enabled", () => {
+    const defaults = appSettingsSchema.parse({});
+    expect(defaults.composerRetryButtonEnabled).toBe(true);
+    expect(defaults.sessionPauseButtonEnabled).toBe(true);
+    expect(
+      appSettingsSchema.parse({
+        composerRetryButtonEnabled: false,
+        sessionPauseButtonEnabled: false,
+      }),
+    ).toMatchObject({
+      composerRetryButtonEnabled: false,
+      sessionPauseButtonEnabled: false,
+    });
+    expect(
+      appSettingsPatchSchema.parse({
+        composerRetryButtonEnabled: false,
+        sessionPauseButtonEnabled: false,
+      }),
+    ).toMatchObject({
+      composerRetryButtonEnabled: false,
+      sessionPauseButtonEnabled: false,
+    });
+    expect(appSettingsPatchSchema.parse({}).composerRetryButtonEnabled).toBeUndefined();
+    expect(appSettingsPatchSchema.parse({}).sessionPauseButtonEnabled).toBeUndefined();
+  });
+
   it("defaults the auxiliary model to follow-main and the web tools to enabled", () => {
     const defaults = appSettingsSchema.parse({});
     expect(defaults.auxiliaryModelSelection).toBeUndefined();

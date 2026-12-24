@@ -39,6 +39,7 @@ export function createInitialConversationSnapshot(
       activeWorks: [],
       lastError: null,
       apiRetry: null,
+      turnPaused: false,
     },
     availability: computeAvailability({
       phase: "draft",

@@ -14,7 +14,7 @@
 ### 自定义修改分区
 
 - 位于「Agent 能力」分组首位，其后依次为个性化、行为与工具、…（`settingsPageConfig.ts` 的 `BASE_SETTINGS_SECTIONS` 顺序决定）。
-- 当前收纳：两个吸顶开关、文件管理器快捷按钮开关、思考块流式自动展开开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（见 `conversation-and-subagent-live-fixes-2026-12.md`）、辅助模型选择与失败退回开关、WebSearch / WebFetch 主会话开关（见下节）。
+- 当前收纳：两个吸顶开关、文件管理器快捷按钮开关、请求中断重试按钮开关、会话暂停按钮开关、思考块流式自动展开开关、工具摘要显示模式下拉（描述/指令/两者）、约数 token 显示开关、「子代理并行数量」下拉（见 `conversation-and-subagent-live-fixes-2026-12.md`）、辅助模型选择与失败退回开关、WebSearch / WebFetch 主会话开关（见下节）。
 - 多数是纯 UI 展示偏好；需要影响 CLI 的三类经 Host 运行期偏好下发：子代理并行数量（每轮快照）、辅助模型/失败退回与 Web 工具开关（会话创建或冷恢复时固定）。
 
 ### 任务过程头部吸顶（`stickyWorkProcessHeaderEnabled`，默认 true）
@@ -35,6 +35,12 @@
 - 若当前选中的默认编辑器本身就是文件管理器，或可用列表里除文件管理器外没有其他打开方式，不额外渲染第二个文件管理器按钮，避免重复图标。
 - 远程工作区按既有可用性过滤：SSH / Docker 无文件管理器条目不显示；WSL 的 Explorer 可作为并排按钮。
 - 关闭开关后恢复原有行为：文件管理器只出现在打开方式下拉菜单中（默认开启）。
+
+### 输入框暂停/继续与请求错误重试按钮（`sessionPauseButtonEnabled` / `composerRetryButtonEnabled`，默认 true）
+
+- 会话活跃时输入框右下角显示暂停按钮；暂停后变为继续。暂停在当前模型步骤（含工具调用）结束后、下一次模型请求前生效；暂停期间可输入提示词以 guide 插话并恢复，或不输入内容直接继续，会话不切轮。
+- 模型请求错误/中断（`control.phase === "error"` 或 `control.lastError` 且非运行中）时输入框右下角显示重试按钮；点击重发最近一轮真实用户输入，再失败可再次点击。
+- 行为与协议细节见 `composer-pause-retry.md`；关闭对应开关后不渲染按钮。
 
 ### 思考块流式自动展开（`autoExpandReasoningWhileStreaming`，默认 true）
 
@@ -80,7 +86,7 @@
 
 ## 所有权与接口
 
-- `packages/shared/src/validationAppSettings.ts`：吸顶布尔、`fileManagerQuickOpenEnabled`、`autoExpandReasoningWhileStreaming`、`toolCallSummaryMode`、`showApproxTokenCount` 的唯一 schema 默认值（完整 schema `.default(...)`、patch schema `.optional()`）。
+- `packages/shared/src/validationAppSettings.ts`：吸顶布尔、`fileManagerQuickOpenEnabled`、`sessionPauseButtonEnabled`、`composerRetryButtonEnabled`、`autoExpandReasoningWhileStreaming`、`toolCallSummaryMode`、`showApproxTokenCount` 的唯一 schema 默认值（完整 schema `.default(...)`、patch schema `.optional()`）。
 - `packages/shared/src/protocol.ts`：`AppSettings` 对应可选字段（`ToolCallSummaryMode` 类型也定义在这里）。
 - `packages/ui/src/lib/settingsNavigation.ts` + `packages/ui/src/settings/settingsPageConfig.ts`：新增 `customModifications` 分区与顺序。
 - `packages/ui/src/settings/AgentBehaviorSection.tsx`：分区 UI（`CustomModificationsSection` 内联在这里，arch 策略下不新增文件）。
@@ -144,6 +150,7 @@
 - 展开长思考/工具块并滚动：标题栏吸附视口顶部；关闭设置后不吸顶。
 - 底部指示器仅显示「⚡ xx tok/s」，无 ↑prefill 段；闪电为实心、颜色与同处文字一致。
 - 文件管理器并排开关默认开启：打开方式按钮组左侧出现文件管理器图标按钮，点击直接打开且不改变已选编辑器；当前编辑器为文件管理器或没有其他打开方式时不重复显示；关闭后仅保留下拉菜单入口。
+- 请求中断重试按钮与暂停按钮开关默认开启：运行中显示暂停/继续按钮，错误中断态显示重试按钮；关闭开关后对应按钮隐藏。
 - `pnpm typecheck`、`pnpm lint`、`pnpm architecture:check --changed` 与相关单测通过。
 
 ## 备注

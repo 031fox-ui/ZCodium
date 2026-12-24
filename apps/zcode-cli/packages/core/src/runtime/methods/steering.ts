@@ -344,6 +344,7 @@ export function beginActiveTurn(
   const activeTurn: ActiveTurnSteeringState = {
     goalStateChangeReminderDeferralOpen: false,
     kind,
+    paused: false,
     pendingInputs: [],
     steerable,
     traceContext,
@@ -1095,6 +1096,40 @@ export async function setFollowupMode(
     { traceId: options.traceContext.traceId },
   );
   await this.appendEvent(event, options.traceContext);
+}
+
+/**
+ * （v4 setTurnPaused）：翻转当前 active turn 的暂停门。
+ * 只挂起运行循环边界，不取消 turn、不切轮；恢复时唤醒等待门，让循环先 drain 暂停期间
+ * 已接受为 guide 的插话，再决定是否发起下一次模型请求。
+ */
+export async function setTurnPaused(
+  this: AgentRuntimeInternal,
+  options: {
+    paused: boolean;
+    traceContext?: TraceContext;
+  },
+): Promise<void> {
+  const activeTurn = this.activeTurn;
+  if (!activeTurn) return;
+  const paused = options.paused === true;
+  if (Boolean(activeTurn.paused) === paused) return;
+  const traceContext = options.traceContext ?? activeTurn.traceContext;
+  activeTurn.paused = paused;
+  // 先更新 activeTurn 状态再 append 事件：appendEvent 可能同步触发订阅者/投影，
+  // 订阅者观察到的 runtime 门与事件事实必须一致。
+  const event = createSessionEvent(
+    SessionEventType.TurnPausedChanged,
+    this.sessionId,
+    { paused },
+    { traceId: traceContext.traceId, turnId: activeTurn.turnId },
+  );
+  await this.appendEvent(event, traceContext);
+  if (!paused) {
+    const waiters = activeTurn.pauseWaiters;
+    activeTurn.pauseWaiters = undefined;
+    for (const wake of waiters ?? []) wake();
+  }
 }
 
 /**

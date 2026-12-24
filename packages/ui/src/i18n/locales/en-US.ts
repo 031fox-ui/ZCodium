@@ -2949,6 +2949,12 @@ const enUS: Record<string, string> = {
   "settings.fileManagerQuickOpen": "Show file manager alongside open-with",
   "settings.fileManagerQuickOpenDescription":
     "Show the file manager icon next to the open-with button in the header to open the workspace directly without changing the default editor; when off, it stays only in the dropdown. Not duplicated when the file manager is already the current option or no other openers are available.",
+  "settings.composerRetryButton": "Show retry button when a request is interrupted",
+  "settings.composerRetryButtonDescription":
+    "Show a retry button at the bottom-right of the composer after a model request fails or is interrupted; click it again if retrying fails again.",
+  "settings.sessionPauseButton": "Show pause button while a session is running",
+  "settings.sessionPauseButtonDescription":
+    "Show a pause button at the bottom-right of the composer while the session is active; it pauses after the current model step finishes, lets you send a prompt as a guide, or click continue to resume the session.",
   "settings.autoExpandReasoningWhileStreaming": "Auto-expand while thinking",
   "settings.autoExpandReasoningWhileStreamingDescription":
     "Automatically expand the thinking block while the model is reasoning to show its content live, then collapse it when thinking finishes. When off, thinking blocks stay collapsed by default.",
@@ -6064,6 +6070,8 @@ const enUS: Record<string, string> = {
   "chat.history.duration.second": "s",
   "chat.stop": "Stop",
   "chat.stop.short": "Stop",
+  "chat.pause": "Pause",
+  "chat.resume": "Resume",
   "chat.promptEnhance.title": "Enhance prompt",
   "chat.promptEnhance.description":
     "Refine the current draft with the selected model configuration.",

@@ -970,6 +970,7 @@ function requiresProviderRegistryRefresh(commandType: string): boolean {
     case "forkAssistant":
     case "editUserQuery":
     case "retryTurn":
+    case "retryLastTurn":
     case "sendQueuedNow":
     case "switchModelConfig":
       return true;

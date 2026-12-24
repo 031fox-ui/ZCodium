@@ -536,6 +536,8 @@ export interface AgentRuntime {
   completeExternalQueueDrain(): void;
   /** v4 setFollowupMode：翻转 followup 路由模式（queue/guide，会话级）。 */
   setFollowupMode(options: { mode: "queue" | "guide"; traceContext?: TraceContext }): Promise<void>;
+  /** v4 setTurnPaused：暂停/继续当前 active turn 的下一次模型请求边界。 */
+  setTurnPaused(options: { paused: boolean; traceContext?: TraceContext }): Promise<void>;
   /** v4 switchModelConfig：模型选型变化后补发 ModelSelected（config/marker 投影）。 */
   emitModelSelected(options: {
     modelSelection: ModelSelection;

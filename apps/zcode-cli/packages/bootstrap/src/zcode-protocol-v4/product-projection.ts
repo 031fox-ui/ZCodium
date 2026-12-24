@@ -996,6 +996,62 @@ export class ProductProjection {
     );
   }
 
+  /**
+   * 请求错误态重试：直接解析最近一轮真实用户输入的 canonical editTarget。
+   * 模型请求可能在生成任何 assistantText 行之前就失败；此时没有 row.actions.canRetry
+   * 可挂靠，但 user 行的 editTarget 已由 TurnStarted 注册，仍可安全 rewind+重发。
+   */
+  resolveLatestRetryTarget(): ConversationRowTargetResolution {
+    const { phase, lastError, canStop } = this.snapshot.control;
+    const errorInterrupted =
+      !canStop &&
+      (phase === "error" ||
+        (phase !== "running" && phase !== "prewarming" && lastError !== null));
+    if (!errorInterrupted) {
+      return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
+    }
+    const rows = this.snapshot.rows.window;
+    // 只允许重发「最后一轮」的真实用户输入；若最新 turn 是 model-only 失败（如 goal
+    // continuation），绝不能跨轮回退到更早的用户消息。
+    let latestTurnId: string | null = null;
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = rows[index]!;
+      if (row.kind === "turnHeader") {
+        if (row.state !== "failed") {
+          return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
+        }
+        latestTurnId = row.turnId;
+        break;
+      }
+    }
+    if (!latestTurnId) {
+      return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
+    }
+    for (let index = rows.length - 1; index >= 0; index -= 1) {
+      const row = rows[index]!;
+      if (
+        row.turnId !== latestTurnId ||
+        row.kind !== "userInput" ||
+        row.origin !== "realUser"
+      ) {
+        continue;
+      }
+      const entityId = this.entityIdByRowId.get(row.rowId);
+      const editTarget = entityId ? this.editTargetByEntityId.get(entityId) : undefined;
+      if (!editTarget) {
+        return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
+      }
+      return {
+        ok: true,
+        action: "retryTurn",
+        row,
+        messageId: editTarget.transcriptMessageId,
+        editTarget,
+      };
+    }
+    return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
+  }
+
   /** rowId → product turnId（命令层 running edit 在无 assistant anchor 时回查 store 用）。 */
   getTurnIdForRow(rowId: number): string | null {
     return this.findRow(rowId)?.turnId ?? null;
@@ -1038,6 +1094,9 @@ export class ProductProjection {
     event: SessionEvent,
     materializeActions: boolean,
   ): ConversationDelta[] {
+    // 暂停门是当前 active turn 的瞬态事实，不跨进程；冷恢复 replay 忽略历史暂停事件，
+    // 否则崩溃前最后一个 paused 事件会把已经结束的历史会话错误标成暂停。
+    if (event.type === SessionEventType.TurnPausedChanged && !materializeActions) return [];
     if (event.type === SessionEventType.SubagentSpawned) {
       const childSessionId = this.stringPayload(
         event.payload as Record<string, unknown>,
@@ -1499,6 +1558,8 @@ export class ProductProjection {
         return this.onQueueAutoDrainChanged(event);
       case SessionEventType.FollowupModeChanged:
         return this.onFollowupModeChanged(event);
+      case SessionEventType.TurnPausedChanged:
+        return this.onTurnPausedChanged(event);
       case SessionEventType.SessionModeChanged:
         return this.onSessionModeChanged(event);
       case SessionEventType.TurnComplete:
@@ -2228,6 +2289,7 @@ export class ProductProjection {
           // 新一轮被接受后，旧错误不再是当前事实（与旧 reducer 同一裁决）。
           lastError: null,
           apiRetry: null,
+          turnPaused: false,
         }),
       });
     }
@@ -2353,6 +2415,7 @@ export class ProductProjection {
             // 旧 V4 reducer 没有消费 ModelNetworkStatus，补投影后若 turn
             // 直接进入终态仍不清理，会让“重新连接中”残留到下一轮。
             apiRetry: null,
+            turnPaused: false,
           },
           pausedGoal,
           heldQueue,
@@ -2458,6 +2521,7 @@ export class ProductProjection {
             },
             // 同 onTurnComplete：终态是重试生命周期的兜底清理边界。
             apiRetry: null,
+            turnPaused: false,
           },
           undefined,
           heldQueue,
@@ -4172,6 +4236,22 @@ export class ProductProjection {
       {
         op: "state.updated",
         patch: this.queuePatch(queue),
+      },
+    ];
+  }
+
+  // setTurnPaused：当前 active turn 暂停门翻转。只在运行态生效；终态/冷恢复由
+  // TurnStarted/Complete/Error 与 hydration 忽略共同兜底，避免过期暂停态残留。
+  private onTurnPausedChanged(event: SessionEvent): ConversationDelta[] {
+    const { phase } = this.snapshot.control;
+    if (phase !== "running" && phase !== "prewarming") return [];
+    const payload = event.payload as { paused?: boolean };
+    const paused = payload.paused === true;
+    if (Boolean(this.snapshot.control.turnPaused) === paused) return [];
+    return [
+      {
+        op: "state.updated",
+        patch: this.controlPatch({ turnPaused: paused }),
       },
     ];
   }

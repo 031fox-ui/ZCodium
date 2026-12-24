@@ -433,4 +433,15 @@ export async function preemptActiveTurnAndWait(
   return runtimeStop?.kind === "stopped";
 }
 
-export const sessionFlowHandlers = { sendText, stop };
+/** setTurnPaused：暂停/继续当前 active turn；只翻暂停门，不取消 turn、不触发 CAS。 */
+async function setTurnPaused(
+  host: V4CommandCoreHost,
+  envelope: CommandEnvelope,
+): Promise<CommandResult | undefined> {
+  const payload = envelope.payload as CommandPayloadMap["setTurnPaused"];
+  const record = requireRecord(host, envelope.sessionId);
+  await record.app.setTurnPaused(payload.paused, { traceContext: record.traceContext });
+  return undefined;
+}
+
+export const sessionFlowHandlers = { sendText, stop, setTurnPaused };

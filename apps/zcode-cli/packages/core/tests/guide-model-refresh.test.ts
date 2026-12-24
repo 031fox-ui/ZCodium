@@ -184,3 +184,139 @@ describe("Guide refresh versus model switching", () => {
     }
   });
 });
+
+describe("Turn pause gate", () => {
+  it("在下一次模型请求前挂起；暂停期间的 guide 在恢复后先被 drain，且不切轮", async () => {
+    const requests: ModelRequest[] = [];
+    const eventStore = createTestSessionEventStore();
+    const runtime = createTestAgentRuntime(
+      createSessionId("pause-guide-turn"),
+      {
+        mode: "build",
+        planEnabled: false,
+        modelSelection: selection,
+        workingDirectory: "/fixture",
+      },
+      {
+        eventStore,
+        modelFactory: createTestModelFactory({
+          async generateText(request) {
+            requests.push(request);
+            if (requests.length === 1) {
+              // 先安排一条 guide，让 text-only step 继续循环进入边界暂停门。
+              const kick = await runtime.steerTurn({
+                expectedTurnId: runtime.getActiveTurnInfo()?.turnId,
+                input: "KICK_GUIDE",
+                delivery: "guide",
+                intent: {
+                  sourceCommandId: "kick-guide",
+                  kind: "sendText",
+                  requestedDelivery: "guide",
+                  admittedDelivery: "guide",
+                },
+              });
+              expect(kick.kind).toBe("queued");
+              await runtime.setTurnPaused({ paused: true });
+              return { text: "step one", finishReason: "stop", usage: {} };
+            }
+            return { text: "step two", finishReason: "stop", usage: {} };
+          },
+        }),
+      },
+    );
+    try {
+      const turn = runtime.executeTurn("start pause fixture");
+      // 第一请求已完成，循环应停在暂停门，不发起第二请求。
+      for (let i = 0; i < 100 && requests.length < 1; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(requests).toHaveLength(1);
+
+      const duringPause = await runtime.steerTurn({
+        expectedTurnId: runtime.getActiveTurnInfo()?.turnId,
+        input: "DURING_PAUSE_GUIDE",
+        delivery: "guide",
+        intent: {
+          sourceCommandId: "pause-guide",
+          kind: "sendText",
+          requestedDelivery: "guide",
+          admittedDelivery: "guide",
+        },
+      });
+      expect(duringPause.kind).toBe("queued");
+
+      await runtime.setTurnPaused({ paused: false });
+      await turn;
+
+      expect(requests).toHaveLength(2);
+      const secondRequestText = JSON.stringify(requests[1]!.messages);
+      expect(secondRequestText).toContain("DURING_PAUSE_GUIDE");
+      expect(secondRequestText).toContain("KICK_GUIDE");
+      const events = await eventStore.getEvents(runtime.sessionId);
+      expect(events.filter((event) => event.type === SessionEventType.TurnPausedChanged)).toEqual([
+        expect.objectContaining({ payload: { paused: true } }),
+        expect.objectContaining({ payload: { paused: false } }),
+      ]);
+      expect(events.filter((event) => event.type === SessionEventType.TurnStarted)).toHaveLength(1);
+      expect(events.filter((event) => event.type === SessionEventType.TurnComplete)).toHaveLength(1);
+    } finally {
+      runtime.beginShutdown();
+    }
+  });
+
+  it("暂停后直接恢复不产生多余请求或轮次切换", async () => {
+    const requests: ModelRequest[] = [];
+    const eventStore = createTestSessionEventStore();
+    const runtime = createTestAgentRuntime(
+      createSessionId("pause-resume-turn"),
+      {
+        mode: "build",
+        planEnabled: false,
+        modelSelection: selection,
+        workingDirectory: "/fixture",
+      },
+      {
+        eventStore,
+        modelFactory: createTestModelFactory({
+          async generateText(request) {
+            requests.push(request);
+            if (requests.length === 1) {
+              const kick = await runtime.steerTurn({
+                expectedTurnId: runtime.getActiveTurnInfo()?.turnId,
+                input: "KICK_GUIDE",
+                delivery: "guide",
+                intent: {
+                  sourceCommandId: "kick-guide-2",
+                  kind: "sendText",
+                  requestedDelivery: "guide",
+                  admittedDelivery: "guide",
+                },
+              });
+              expect(kick.kind).toBe("queued");
+              await runtime.setTurnPaused({ paused: true });
+              return { text: "step one", finishReason: "stop", usage: {} };
+            }
+            return { text: "step two", finishReason: "stop", usage: {} };
+          },
+        }),
+      },
+    );
+    try {
+      const turn = runtime.executeTurn("start pause fixture");
+      for (let i = 0; i < 100 && requests.length < 1; i += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(requests).toHaveLength(1);
+      await runtime.setTurnPaused({ paused: false });
+      await turn;
+      expect(requests).toHaveLength(2);
+      const events = await eventStore.getEvents(runtime.sessionId);
+      expect(events.filter((event) => event.type === SessionEventType.TurnStarted)).toHaveLength(1);
+      expect(events.filter((event) => event.type === SessionEventType.TurnComplete)).toHaveLength(1);
+    } finally {
+      runtime.beginShutdown();
+    }
+  });
+});

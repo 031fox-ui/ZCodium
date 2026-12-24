@@ -220,6 +220,7 @@ export interface AgentRuntimeCoreMethods {
   setQueueAutoDrain(options: { autoDrain: boolean; traceContext: TraceContext }): Promise<void>;
   completeExternalQueueDrain(): void;
   setFollowupMode(options: { mode: "queue" | "guide"; traceContext: TraceContext }): Promise<void>;
+  setTurnPaused(options: { paused: boolean; traceContext: TraceContext }): Promise<void>;
   emitModelSelected(options: {
     modelSelection: ModelSelection;
     model?: Model;

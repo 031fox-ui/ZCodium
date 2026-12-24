@@ -2783,6 +2783,12 @@ const zhCN: Record<string, string> = {
   "settings.fileManagerQuickOpen": "文件管理器并排显示",
   "settings.fileManagerQuickOpenDescription":
     "在右上角打开方式按钮旁并排显示文件管理器图标，点击直接打开当前工作区且不改变默认编辑器；关闭后仅保留在下拉菜单中。当前已是文件管理器或没有其他打开方式时不重复显示。",
+  "settings.composerRetryButton": "请求中断时显示重试按钮",
+  "settings.composerRetryButtonDescription":
+    "模型请求出错或中断后，在输入框右下角显示重试按钮；重试后仍失败可再次点击重试。",
+  "settings.sessionPauseButton": "会话运行时显示暂停按钮",
+  "settings.sessionPauseButtonDescription":
+    "会话活跃时在输入框右下角显示暂停按钮；暂停在当前模型步骤结束后生效，期间可输入提示词插话，或直接点击继续恢复会话。",
   "settings.autoExpandReasoningWhileStreaming": "思考时自动展开",
   "settings.autoExpandReasoningWhileStreamingDescription":
     "模型思考时自动展开思考块，实时显示思考内容；思考完成后自动折叠。关闭后思考块默认收起。",
@@ -5736,6 +5742,8 @@ const zhCN: Record<string, string> = {
   "chat.history.duration.second": "秒",
   "chat.stop": "停止生成",
   "chat.stop.short": "停止",
+  "chat.pause": "暂停",
+  "chat.resume": "继续",
   "chat.promptEnhance.title": "增强提示词",
   "chat.promptEnhance.description": "使用当前选中的模型配置润色这条草稿。",
   "chat.promptEnhance.cancel": "取消增强",

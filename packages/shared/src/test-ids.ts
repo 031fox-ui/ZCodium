@@ -672,6 +672,14 @@ export const TID_V4_ATTACHMENT_UPLOAD_PROGRESS = "v4-attachment-upload-progress"
 export const TID_V4_ATTACHMENT_UPLOAD_RETRY = "v4-attachment-upload-retry";
 /** v4 stop 按钮 */
 export const TID_V4_STOP = "v4-stop";
+/** v4 composer 暂停/继续按钮 */
+export const TID_V4_COMPOSER_PAUSE = "v4-composer-pause";
+/** v4 composer 请求中断重试按钮 */
+export const TID_V4_COMPOSER_RETRY = "v4-composer-retry";
+/** 设置：请求中断重试按钮开关 */
+export const TID_SETTINGS_COMPOSER_RETRY_SWITCH = "settings-composer-retry-switch";
+/** 设置：会话暂停按钮开关 */
+export const TID_SETTINGS_SESSION_PAUSE_SWITCH = "settings-session-pause-switch";
 /** v4 assistant 行 fork 按钮（动态后缀为 rowId） */
 export const TID_V4_FORK = "v4-fork";
 /** v4 assistant 行 retry 按钮（动态后缀为 rowId） */

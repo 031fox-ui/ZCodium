@@ -822,6 +822,8 @@ export interface ZCodeApp {
     mode: "queue" | "guide",
     options?: { traceContext?: TraceContext },
   ): Promise<void>;
+  /** v4 setTurnPaused：挂起/恢复当前 active turn 的下一次模型请求边界。 */
+  setTurnPaused(paused: boolean, options?: { traceContext?: TraceContext }): Promise<void>;
   runExpertWorkflow(
     input: { definitionId?: string; task: string; workflowKind?: string },
     options?: SubmitPromptOptions,

@@ -2696,6 +2696,11 @@ export class ConversationV4Gateway {
     return this.publishers.get(sessionId)?.isLatestRetryAssistantRow(rowId) ?? null;
   }
 
+  /** 请求中断态重试：解析最近一轮真实用户输入的 canonical editTarget。 */
+  resolveLatestRetryTarget(sessionId: string) {
+    return this.publishers.get(sessionId)?.resolveLatestRetryTarget() ?? null;
+  }
+
   /** rowId → product turnId（editUserQuery 无 assistant anchor 时回查 user messageId）。 */
   getTurnIdForRow(sessionId: string, rowId: number): string | null {
     return this.publishers.get(sessionId)?.getTurnIdForRow(rowId) ?? null;
