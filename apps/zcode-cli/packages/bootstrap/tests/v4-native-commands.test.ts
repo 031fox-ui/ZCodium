@@ -2034,6 +2034,17 @@ describe("v4 原生 stop", () => {
     });
   });
 
+  it("setTurnPaused 直驱 app.setTurnPaused（不取消 turn）", async () => {
+    const setTurnPaused = vi.fn().mockResolvedValue(undefined);
+    const app = makeApp({ setTurnPaused });
+    const record = makeRecord({ app });
+    await new V4CommandExecutor(makeHost(record)).execute(
+      envelope("setTurnPaused", { paused: true }),
+    );
+    expect(setTurnPaused).toHaveBeenCalledWith(true, expect.objectContaining({}));
+    expect(app.readTarget).not.toHaveBeenCalled();
+  });
+
   it("迟到 Stop 的 execution id 已变化：返回 noop，且不误杀新执行", async () => {
     const stopActiveForegroundExecution = vi.fn().mockReturnValue({
       kind: "mismatch",
@@ -2067,6 +2078,8 @@ describe("supports 分流", () => {
       "applyFileRewind",
       "editUserQuery",
       "retryTurn",
+      "retryLastTurn",
+      "setTurnPaused",
       "setAssistantFeedback",
       "setHighspeedMetrics",
       "sendQueuedNow",

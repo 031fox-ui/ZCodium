@@ -34,6 +34,8 @@ import {
   TID_V4_COMPOSER_CLEAR_QUEUE_SEND,
   TID_V4_COMPOSER_INPUT,
   TID_V4_COMPOSER_KEEP_QUEUE_SEND,
+  TID_V4_COMPOSER_PAUSE,
+  TID_V4_COMPOSER_RETRY,
   TID_V4_COMPOSER_SEND,
   TID_V4_PAUSED_QUEUE_SEND_DIALOG,
   TID_V4_ATTACHMENT,
@@ -52,6 +54,8 @@ import {
   ArrowUpIcon,
   ClipboardPenLineIcon,
   InfoIcon,
+  PauseIcon,
+  PlayIcon,
   RotateCcwIcon,
   SquareIcon,
   XIcon,
@@ -467,6 +471,14 @@ export interface ConversationComposerProps {
   /** v4 会话级错误（snapshot.control.lastError），展示在输入框上方。 */
   error?: ZCodeUiError | null;
   onDismissError?: () => void;
+  /** 请求错误/中断态重试最近一轮；按钮自行管理 pending 态。 */
+  onRetry?: () => Promise<void> | void;
+  /** 设置开关：是否显示请求中断重试按钮（默认开启）。 */
+  retryEnabled?: boolean;
+  /** 暂停/继续当前 active turn。 */
+  onTogglePause?: () => Promise<void> | void;
+  /** 设置开关：是否显示会话暂停/继续按钮（默认开启）。 */
+  pauseEnabled?: boolean;
   /** 当前 workspace 的 CLI 声明 conversationQuoteComment；关闭时选区只剩“添加到当前任务”。 */
   selectionCommentEnabled?: boolean;
   /** 无可用模型横幅的恢复动作；由 SessionPane 注入壳层导航，组件不直接操作 tab。 */
@@ -549,6 +561,10 @@ function ConversationComposerImpl({
   onSendCompressionCommand,
   error,
   onDismissError,
+  onRetry,
+  retryEnabled = true,
+  onTogglePause,
+  pauseEnabled = true,
   selectionCommentEnabled = false,
   onOpenModelSettings,
   onOpenModelUpgrade,
@@ -571,6 +587,7 @@ function ConversationComposerImpl({
   const configPickerScopeKey = `${workspaceKey}\0${draftScopeId}`;
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
+  const [retryPending, setRetryPending] = useState(false);
   const [configPickerState, setConfigPickerState] = useState<{
     scopeKey: string;
     activePicker: V4ComposerConfigPicker | null;
@@ -1194,6 +1211,17 @@ function ConversationComposerImpl({
     submissionReady;
   // 旧 UI 状态机：streaming + 空草稿 → Stop；有草稿 → 发送键（入队）。
   const showStopControl = canStop && !hasDraftToSubmit;
+  const turnPaused = Boolean(snapshot?.control.turnPaused);
+  const showPauseControl = Boolean(pauseEnabled && onTogglePause && canStop);
+  // 仅在模型请求错误/中断（非运行、非正常完成）时提供重试入口。
+  const retryInterrupted = Boolean(
+    snapshot &&
+      !snapshot.control.canStop &&
+      (snapshot.control.phase === "error" || snapshot.control.lastError !== null),
+  );
+  const showRetryControl = Boolean(
+    retryEnabled && onRetry && !draftMode && retryInterrupted,
+  );
 
   useEffect(() => {
     if (!canSend) setSendTooltipOpen(false);
@@ -1528,6 +1556,25 @@ function ConversationComposerImpl({
     onStop();
   }, [onStop]);
 
+  const handlePauseToggleClick = useCallback(() => {
+    if (!onTogglePause) return;
+    void Promise.resolve(onTogglePause()).catch((error) => {
+      logger.warn(`[v4-composer] 暂停切换失败: ${String(error)}`);
+    });
+  }, [onTogglePause]);
+
+  const handleRetryClick = useCallback(async () => {
+    if (!onRetry || retryPending) return;
+    setRetryPending(true);
+    try {
+      await onRetry();
+    } catch (error) {
+      logger.warn(`[v4-composer] 重试失败: ${String(error)}`);
+    } finally {
+      setRetryPending(false);
+    }
+  }, [onRetry, retryPending]);
+
   // 发送键是 type="submit"，与 Enter 共用 handleEditorSubmit；DOM 事件顺序保证 click 早于
   // submit，故这里只置标记，由 submit() 读取并复位。
   const handleSendButtonClick = useCallback(
@@ -1599,6 +1646,10 @@ function ConversationComposerImpl({
     : sendTooltipTitle;
   const resolvedSendTooltipShortcut = modifierTooltip?.shortcut ?? sendShortcut;
   const stopTooltipTitle = intl.formatMessage({ id: "chat.stop" });
+  const pauseToggleTooltipTitle = intl.formatMessage({
+    id: turnPaused ? "chat.resume" : "chat.pause",
+  });
+  const retryTooltipTitle = intl.formatMessage({ id: "chat.error.retry" });
   const visibleError = error && !shouldSuppressChatErrorBanner(error) ? error : null;
 
   const attachmentAction = useMemo(
@@ -2026,6 +2077,26 @@ function ConversationComposerImpl({
             onSendCompressionCommand={onSendCompressionCommand}
           />
         </span>
+        {showPauseControl ? (
+          <ControlHintTooltip title={pauseToggleTooltipTitle}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-md"
+              onClick={handlePauseToggleClick}
+              data-testid={TID_V4_COMPOSER_PAUSE}
+              aria-label={pauseToggleTooltipTitle}
+              className="rounded-full"
+            >
+              {turnPaused ? (
+                <PlayIcon className="size-4" />
+              ) : (
+                <PauseIcon className="size-4" />
+              )}
+              <span className="sr-only">{pauseToggleTooltipTitle}</span>
+            </Button>
+          </ControlHintTooltip>
+        ) : null}
         {showStopControl ? (
           <ControlHintTooltip title={stopTooltipTitle} shortcut="Esc">
             <Button
@@ -2062,6 +2133,23 @@ function ConversationComposerImpl({
             </Button>
           </ControlHintTooltip>
         )}
+        {showRetryControl ? (
+          <ControlHintTooltip title={retryTooltipTitle}>
+            <Button
+              type="button"
+              variant="secondary"
+              size="icon-md"
+              disabled={retryPending || pending}
+              onClick={handleRetryClick}
+              data-testid={TID_V4_COMPOSER_RETRY}
+              aria-label={retryTooltipTitle}
+              className="rounded-full"
+            >
+              <RotateCcwIcon className={cn("size-4", retryPending && "animate-spin")} />
+              <span className="sr-only">{retryTooltipTitle}</span>
+            </Button>
+          </ControlHintTooltip>
+        ) : null}
       </div>
     ),
     [
@@ -2074,6 +2162,8 @@ function ConversationComposerImpl({
       draftMode,
       handleStopClick,
       handleSendButtonClick,
+      handlePauseToggleClick,
+      handleRetryClick,
       handleConfigPickerOpenChange,
       mode,
       handleSelectModelTrace,
@@ -2087,14 +2177,20 @@ function ConversationComposerImpl({
       pending,
       provider,
       modifierTooltip,
+      pauseToggleTooltipTitle,
       resolvedSendTooltipShortcut,
       resolvedSendTooltipTitle,
+      retryPending,
+      retryTooltipTitle,
       sendTooltipOpen,
       sendShortcut,
       sendTooltipTitle,
       sessionId,
+      showPauseControl,
+      showRetryControl,
       showStopControl,
       stopTooltipTitle,
+      turnPaused,
       workspaceIdentity,
       workspacePath,
     ],

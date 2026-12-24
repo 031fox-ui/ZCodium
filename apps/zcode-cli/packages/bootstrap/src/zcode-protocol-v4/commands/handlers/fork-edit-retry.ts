@@ -28,6 +28,7 @@ import {
   startCanonicalIntent,
 } from "./canonical-intent-replay.js";
 import { preemptActiveTurnAndWait } from "./session-flow.js";
+import type { ConversationEditTarget } from "../../product-projection.js";
 
 const CONVERSATION_COMMAND_LOG_MODULE = "bootstrap.zcode_protocol_v4.commands";
 const EDIT_USER_QUERY_COMPLETED_EVENT = "conversation.command.edit_user_query.completed";
@@ -82,6 +83,16 @@ export class V4RetryTargetNotLatestError extends Error {
   constructor(targetRowId: number) {
     super(`retryTurn targetRowId ${targetRowId} 不是最后一轮 assistant 回复`);
     this.name = "V4RetryTargetNotLatestError";
+  }
+}
+
+/** retryLastTurn：当前不在请求中断/失败态或没有可解析的最近真实用户输入。 */
+export class V4RetryLastTurnUnavailableError extends Error {
+  readonly reasonCode = "guard.actionUnavailable";
+
+  constructor() {
+    super("retryLastTurn 没有可重试的请求中断轮次");
+    this.name = "V4RetryLastTurnUnavailableError";
   }
 }
 
@@ -332,30 +343,57 @@ async function retryTurn(
   if (!resolution?.ok || !resolution.messageId || !resolution.editTarget) {
     throw new V4RetryTargetNotLatestError(payload.target.rowId);
   }
-  const attachmentRefs = stableAttachmentRefs(resolution.editTarget);
+  await rerunCanonicalTarget(host, record, envelope, resolution.editTarget);
+  return undefined;
+}
+
+/**
+ * retryLastTurn：输入框错误态重试。模型请求可能在生成 assistantText 行之前失败，
+ * 不能依赖 row.actions.canRetry；改为让 host 解析当前失败投影里最近 realUser 输入的
+ * canonical editTarget，后续仍复用同一套 preflight/rewind/重发原语。
+ */
+async function retryLastTurn(
+  host: V4CommandCoreHost,
+  envelope: CommandEnvelope,
+): Promise<CommandResult | undefined> {
+  const record = requireRecord(host, envelope.sessionId);
+  const resolution = host.resolveLatestRetryTarget?.(record.app.sessionId) ?? null;
+  if (!resolution?.ok || !resolution.editTarget) {
+    throw new V4RetryLastTurnUnavailableError();
+  }
+  await rerunCanonicalTarget(host, record, envelope, resolution.editTarget);
+  return undefined;
+}
+
+async function rerunCanonicalTarget(
+  host: V4CommandCoreHost,
+  record: V4SessionRecordView,
+  envelope: CommandEnvelope,
+  editTarget: ConversationEditTarget,
+): Promise<void> {
+  const attachmentRefs = stableAttachmentRefs(editTarget);
   const attachments = await mapAttachmentRefsToTurnAttachments(record.app, attachmentRefs);
   // retry 与 edit 共用破坏性 branch cut；模型不可用时必须保留原活动分支。
   await preflightCanonicalIntent(
     host,
     record,
     envelope,
-    resolution.editTarget,
-    resolution.editTarget.intent.text,
+    editTarget,
+    editTarget.intent.text,
     attachmentRefs,
     attachments,
   );
   // 从 assistant 就近回溯 user 会误选中途的合成提醒；使用已解析的原始输入边界。
-  await submitConversationRewind(host, record, resolution.editTarget.transcriptMessageId);
+  await submitConversationRewind(host, record, editTarget.transcriptMessageId);
   await startCanonicalIntent(
     host,
     record,
     envelope,
-    resolution.editTarget,
-    resolution.editTarget.intent.text,
+    editTarget,
+    editTarget.intent.text,
     attachmentRefs,
     attachments,
   );
-  return undefined;
 }
 
 /**
@@ -418,4 +456,5 @@ export const forkEditRetryHandlers = {
   forkAssistant,
   editUserQuery,
   retryTurn,
+  retryLastTurn,
 };

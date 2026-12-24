@@ -52,7 +52,11 @@ vi.mock("@/prompt-editor/ChatPromptEditor.js", () => ({
       setSlashCommandMention: () => {},
     };
     if (props.inputApiRef) props.inputApiRef.current = api;
-    return createElement("div", { "data-testid": "editor" });
+    return createElement(
+      "div",
+      { "data-testid": "editor" },
+      (props as { submitControl?: ReactNode }).submitControl,
+    );
   },
 }));
 vi.mock("@/hooks/usePlatform.js", () => ({
@@ -224,5 +228,125 @@ describe("ZUP05 实际 Composer 项目 scope 消费者", () => {
     await act(async () => accepted());
     expect(h.text).toBe("Q next");
     expect(h.mounts).toBe(1);
+  });
+
+  it("运行中显示暂停/继续按钮；错误中断态显示重试按钮且受开关控制", async () => {
+    type Snapshot = NonNullable<ConversationComposerProps["snapshot"]>;
+    const makeSnapshot = (control: Partial<Snapshot["control"]>, mode = "startNow") =>
+      ({
+        protocolVersion: 1,
+        sessionId: "s1",
+        logEpoch: "epoch-1",
+        seq: 1,
+        revision: 2,
+        control: {
+          phase: "running",
+          sessionEnded: false,
+          canStop: true,
+          stopState: "stoppable",
+          stopTargetKind: "assistant",
+          activeWorks: [],
+          lastError: null,
+          apiRetry: null,
+          turnPaused: false,
+          ...control,
+        },
+        availability: {},
+        inputRouting: { mode },
+        meta: { title: "", titleSource: "default" },
+        config: {
+          provider: "p",
+          model: "m",
+          thought: "",
+          thoughtLevels: [],
+          followupMode: "queue",
+          mode: "build",
+        },
+        modelTransition: null,
+        usage: { contextWindow: null, cumulative: {} },
+        queue: { items: [], autoDrain: true },
+        pendingInteractions: [],
+        pendingCommands: [],
+        backgroundWorks: [],
+        subagents: { revision: 0, childSessionIds: [], running: [], endedTotal: 0 },
+        goal: null,
+        plan: null,
+        workspaceHookAdmission: null,
+        rows: { window: [], totalCount: 0, firstRowId: null },
+      }) as unknown as Snapshot;
+
+    const onTogglePause = vi.fn().mockResolvedValue(undefined);
+    const onRetry = vi.fn().mockResolvedValue(undefined);
+    const baseProps = {
+      ...props(),
+      sessionId: "s1",
+      draftMode: false,
+      composerDraft: undefined,
+      onTogglePause,
+      pauseEnabled: true,
+      onRetry,
+      retryEnabled: true,
+    };
+    const view = render(
+      createElement(ConversationComposer, {
+        ...baseProps,
+        snapshot: makeSnapshot({}),
+      }),
+    );
+    flushFrames();
+    const pauseButton = view.container.querySelector(
+      '[data-testid="v4-composer-pause"]',
+    ) as HTMLButtonElement | null;
+    expect(pauseButton).not.toBeNull();
+    expect(pauseButton?.getAttribute("aria-label")).toBe("chat.pause");
+    await act(async () => pauseButton!.click());
+    expect(onTogglePause).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      createElement(ConversationComposer, {
+        ...baseProps,
+        snapshot: makeSnapshot({ turnPaused: true }),
+      }),
+    );
+    const resumeButton = view.container.querySelector(
+      '[data-testid="v4-composer-pause"]',
+    ) as HTMLButtonElement | null;
+    expect(resumeButton?.getAttribute("aria-label")).toBe("chat.resume");
+
+    const errorSnapshot = makeSnapshot({
+      phase: "error",
+      canStop: false,
+      stopState: "idle",
+      stopTargetKind: "unknown",
+      lastError: {
+        code: "fault.provider.rateLimited",
+        message: "rate limited",
+        recoverable: true,
+        at: 1,
+        source: "provider",
+        traceId: "trace-1",
+      },
+    });
+    view.rerender(
+      createElement(ConversationComposer, {
+        ...baseProps,
+        snapshot: errorSnapshot,
+      }),
+    );
+    const retryButton = view.container.querySelector(
+      '[data-testid="v4-composer-retry"]',
+    ) as HTMLButtonElement | null;
+    expect(retryButton).not.toBeNull();
+    await act(async () => retryButton!.click());
+    expect(onRetry).toHaveBeenCalledTimes(1);
+
+    view.rerender(
+      createElement(ConversationComposer, {
+        ...baseProps,
+        snapshot: errorSnapshot,
+        retryEnabled: false,
+      }),
+    );
+    expect(view.container.querySelector('[data-testid="v4-composer-retry"]')).toBeNull();
   });
 });

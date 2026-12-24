@@ -384,6 +384,10 @@ export interface AppSettings {
   stickyExpandableBlockHeaderEnabled?: boolean;
   /** 自定义修改：打开方式按钮组旁并排显示文件管理器图标；默认开启。 */
   fileManagerQuickOpenEnabled?: boolean;
+  /** 自定义修改：模型请求错误/中断时在输入框右下角显示重试按钮；默认开启。 */
+  composerRetryButtonEnabled?: boolean;
+  /** 自定义修改：会话活跃时在输入框右下角显示暂停/继续按钮；默认开启。 */
+  sessionPauseButtonEnabled?: boolean;
   /** 自定义修改：模型思考（流式）时自动展开思考块，思考完成后自动折叠；默认开启。 */
   autoExpandReasoningWhileStreaming?: boolean;
   /** 自定义修改：回复语言也作用于子代理；默认关闭，保持只影响主线程。 */

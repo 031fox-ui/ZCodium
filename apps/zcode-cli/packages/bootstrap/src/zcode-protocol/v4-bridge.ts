@@ -280,6 +280,10 @@ type ResolveAdmissionRowTarget = (
   action: "editUserQuery" | "retryTurn",
 ) => ConversationRowTargetResolution | null;
 
+type ResolveAdmissionLatestRetryTarget = (
+  sessionId: string,
+) => ConversationRowTargetResolution | null;
+
 function admissionAttachmentRefs(
   attachments: NonNullable<
     Extract<ConversationRowTargetResolution, { ok: true }>["editTarget"]
@@ -308,6 +312,7 @@ export function resolveInputCommandForAdmission(
   envelope: CommandEnvelope,
   admissionSessionId: string,
   resolveRowTarget: ResolveAdmissionRowTarget,
+  resolveLatestRetryTarget: ResolveAdmissionLatestRetryTarget = () => null,
 ): InputCommandForAdmission | null {
   if (envelope.type === "createSession") {
     const firstInput = (
@@ -361,17 +366,32 @@ export function resolveInputCommandForAdmission(
   if (envelope.type === "compact") {
     return { kind: "compact", text: "/compact", attachments: [] };
   }
-  if (envelope.type !== "editUserQuery" && envelope.type !== "retryTurn") return null;
+  if (
+    envelope.type !== "editUserQuery" &&
+    envelope.type !== "retryTurn" &&
+    envelope.type !== "retryLastTurn"
+  ) {
+    return null;
+  }
   if (!envelope.sessionId) return null;
-  const payload = envelope.payload as {
-    target: { rowId: number; entityId: string };
-    newText?: string;
-    conversationQuotes?: ConversationInputIntent["conversationQuotes"];
-    attachments?: AttachmentRef[];
-  };
-  const resolution = resolveRowTarget(envelope.sessionId, payload.target, envelope.type);
-  if (!resolution?.ok || !resolution.editTarget) return null;
-  const canonical = resolution.editTarget;
+  const payload =
+    envelope.type === "retryLastTurn"
+      ? null
+      : (envelope.payload as {
+          target: { rowId: number; entityId: string };
+          newText?: string;
+          conversationQuotes?: ConversationInputIntent["conversationQuotes"];
+          attachments?: AttachmentRef[];
+        });
+  let canonical: Extract<ConversationRowTargetResolution, { ok: true }>["editTarget"] | undefined;
+  if (envelope.type === "retryLastTurn") {
+    const resolution = resolveLatestRetryTarget(envelope.sessionId);
+    canonical = resolution?.ok ? resolution.editTarget : undefined;
+  } else {
+    const resolution = resolveRowTarget(envelope.sessionId, payload!.target, envelope.type);
+    canonical = resolution?.ok ? resolution.editTarget : undefined;
+  }
+  if (!canonical) return null;
 
   // 会先提交 append-only branch cut，不再为 edit 创建 hidden child。
   const originalSourceCommandId =
@@ -379,16 +399,16 @@ export function resolveInputCommandForAdmission(
   return {
     kind: canonical.intent.kind,
     ...(canonical.intent.inputOrigin ? { inputOrigin: canonical.intent.inputOrigin } : {}),
-    ...((payload.conversationQuotes ?? canonical.intent.conversationQuotes)
-      ? { conversationQuotes: payload.conversationQuotes ?? canonical.intent.conversationQuotes }
+    ...((payload?.conversationQuotes ?? canonical.intent.conversationQuotes)
+      ? { conversationQuotes: payload?.conversationQuotes ?? canonical.intent.conversationQuotes }
       : {}),
     ...(canonical.intent.botGroupSource ? { botGroupSource: canonical.intent.botGroupSource } : {}),
     text:
       envelope.type === "editUserQuery"
-        ? (payload.newText ?? canonical.intent.text)
+        ? (payload?.newText ?? canonical.intent.text)
         : canonical.intent.text,
     attachments:
-      envelope.type === "editUserQuery" && payload.attachments
+      envelope.type === "editUserQuery" && payload?.attachments
         ? payload.attachments
         : admissionAttachmentRefs(canonical.intent.attachments),
     ...(canonical.intent.requestedDelivery
@@ -418,7 +438,8 @@ export function isConversationInputAdmissionCommand(type: CommandEnvelope["type"
     type === "sendGoalCommand" ||
     type === "compact" ||
     type === "editUserQuery" ||
-    type === "retryTurn"
+    type === "retryTurn" ||
+    type === "retryLastTurn"
   );
 }
 
@@ -837,6 +858,8 @@ export function createConversationV4Gateway(
         sessionId,
         (sourceSessionId, target, action) =>
           context.v4Gateway?.resolveRowActionTarget(sourceSessionId, target, action) ?? null,
+        (sourceSessionId) =>
+          context.v4Gateway?.resolveLatestRetryTarget(sourceSessionId) ?? null,
       );
       if (!input) return null;
       const kind = input.kind;
@@ -1095,6 +1118,8 @@ export function createConversationV4Gateway(
       context.v4Gateway?.getMessageIdForRow(sessionId, rowId) ?? null,
     resolveRowActionTarget: (sessionId, target, action) =>
       context.v4Gateway?.resolveRowActionTarget(sessionId, target, action) ?? null,
+    resolveLatestRetryTarget: (sessionId) =>
+      context.v4Gateway?.resolveLatestRetryTarget(sessionId) ?? null,
     getMessageIdsForTurnRow: (sessionId, rowId) =>
       context.v4Gateway?.getMessageIdsForTurnRow(sessionId, rowId) ?? [],
     isLatestAssistantSegmentRow: (sessionId, rowId) =>

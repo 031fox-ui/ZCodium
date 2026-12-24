@@ -22,7 +22,38 @@ describe("v4 input admission canonical intent", () => {
     expect(isConversationInputAdmissionCommand("compact")).toBe(true);
     expect(isConversationInputAdmissionCommand("editUserQuery")).toBe(true);
     expect(isConversationInputAdmissionCommand("retryTurn")).toBe(true);
+    expect(isConversationInputAdmissionCommand("retryLastTurn")).toBe(true);
+    expect(isConversationInputAdmissionCommand("setTurnPaused")).toBe(false);
     expect(isConversationInputAdmissionCommand("applyFileRewind")).toBe(false);
+  });
+
+  it("retryLastTurn admission 复用失败投影里的最近真实用户输入", () => {
+    const latestRetry = vi.fn().mockReturnValue({
+      ok: true,
+      action: "retryTurn",
+      row: {},
+      messageId: "msg-user",
+      editTarget: {
+        entityId: "msg-user",
+        productTurnId: "msg-user",
+        transcriptMessageId: "msg-user",
+        coveredByStableCompact: false,
+        intent: { kind: "sendText", text: "原始问题" },
+      },
+    });
+    expect(
+      resolveInputCommandForAdmission(
+        envelope("retryLastTurn", {}),
+        "s-parent",
+        vi.fn(),
+        latestRetry,
+      ),
+    ).toEqual({
+      kind: "sendText",
+      text: "原始问题",
+      attachments: [],
+    });
+    expect(latestRetry).toHaveBeenCalledWith("s-parent");
   });
 
   it("非输入命令不创建 session_input", () => {

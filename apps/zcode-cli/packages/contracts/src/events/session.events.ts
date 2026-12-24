@@ -107,6 +107,8 @@ export const SessionEventType = {
   QueueAutoDrainChanged: "queue_auto_drain_changed",
   // v4 输入控制：followup 路由模式（running 时 enqueue vs guide）。
   FollowupModeChanged: "followup_mode_changed",
+  // v4 输入控制：当前 active turn 的暂停/继续门（瞬态，冷恢复忽略）。
+  TurnPausedChanged: "turn_paused_changed",
   TurnComplete: "turn_complete",
   TurnError: "turn_error",
   UserMessage: "user_message",
@@ -574,6 +576,10 @@ export interface QueueAutoDrainChangedPayload {
 
 export interface FollowupModeChangedPayload {
   mode: "queue" | "guide";
+}
+
+export interface TurnPausedChangedPayload {
+  paused: boolean;
 }
 
 export interface TurnSteerDrainedPayload {
@@ -1321,6 +1327,7 @@ export type SessionEventPayload =
   | TurnSteerReorderedPayload
   | QueueAutoDrainChangedPayload
   | FollowupModeChangedPayload
+  | TurnPausedChangedPayload
   | TurnSteerRejectedPayload
   | TurnSteerDiscardedPayload
   | SessionInputPromotedPayload

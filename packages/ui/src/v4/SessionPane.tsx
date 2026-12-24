@@ -1432,6 +1432,8 @@ export function SessionPane({
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
   const autoExpandReasoningWhileStreaming =
     sharedSettings?.autoExpandReasoningWhileStreaming !== false;
+  const composerRetryButtonEnabled = sharedSettings?.composerRetryButtonEnabled !== false;
+  const sessionPauseButtonEnabled = sharedSettings?.sessionPauseButtonEnabled !== false;
   const toolCallSummaryMode = sharedSettings?.toolCallSummaryMode ?? "description";
   const showApproxTokenCount = sharedSettings?.showApproxTokenCount !== false;
   const snapshotSessionId = snapshot?.sessionId ?? null;
@@ -2671,15 +2673,19 @@ export function SessionPane({
         return ack;
       };
       // 进入 barrier 前已经冻结；等待配置/附件期间不再回读 Composer 或 Session。
+      const pausedAtSend = Boolean(snapshotRef.current?.control.turnPaused);
       let submission = options?.submission ?? null;
       const heldQueueDisposition = options?.heldQueueDisposition;
       const expectedHeldQueueItemIds = options?.expectedHeldQueueItemIds;
       const readyAttachments = options?.attachments ?? [];
       const sharedContextRefs = options?.sharedContextRefs;
       const contextAttachmentCount = options?.contextAttachmentCount ?? 0;
-      let slashCommand = parseV4VisibleSlashCommand(text, readyAttachments, {
-        contextAttachmentCount,
-      });
+      // 暂停期间提交的内容必须作为 guide 插话，而不是消费成 slash 控制命令。
+      let slashCommand = pausedAtSend
+        ? null
+        : parseV4VisibleSlashCommand(text, readyAttachments, {
+            contextAttachmentCount,
+          });
 
       // `/plan` 首版只消费纯文本。必须在 provider readiness 和任何 command admission 之前
       // 拒绝附件/context，否则原始 `/plan ...` 会退化成普通 prompt，既绕过产品边界又清空草稿。
@@ -2839,6 +2845,9 @@ export function SessionPane({
           return;
         }
       }
+      // 暂停期间提交必须按 guide 插话；否则普通 enqueue/startNow 会等当前轮结束，
+      // 与“插话后恢复继续”的产品语义不符。
+      const requestedDeliveryAtSend = pausedAtSend ? "guide" : options?.requestedDelivery;
       // 附件 ref 已在 composer 预传状态机中收口。
       const ack = await dispatchSubmissionCommand(
         "sendText",
@@ -2850,12 +2859,12 @@ export function SessionPane({
             ? { conversationQuotes: options.conversationQuotes }
             : {}),
           ...(readyAttachments.length > 0 ? { attachments: readyAttachments } : {}),
-          ...(options?.requestedDelivery
+          ...(requestedDeliveryAtSend
             ? {
                 // 立即发送曾先投影 QueueItem，再等待二次
                 // sendQueuedNow，导致队列中间态外泄且输入框延迟清空。现在由
                 // CLI 原子 stop + start，accepted ACK 即是 Composer 清空边界。
-                requestedDelivery: options.requestedDelivery,
+                requestedDelivery: requestedDeliveryAtSend,
               }
             : {}),
           ...(heldQueueDisposition ? { heldQueueDisposition } : {}),
@@ -2880,6 +2889,15 @@ export function SessionPane({
           taskGroupIdAtSend,
           ack.commandId,
         );
+      }
+      // 插话已被接受后才恢复会话；恢复失败保持暂停，由用户再次点击继续。
+      if (pausedAtSend) {
+        const resumeAck = await dispatchCommand("setTurnPaused", { paused: false }, targetSessionId);
+        if (resumeAck.status !== "accepted" && resumeAck.status !== "noop") {
+          logger.warn(
+            `[v4-pane] 暂停插话后恢复被拒绝: ${resumeAck.status} ${resumeAck.reasonCode ?? ""}`,
+          );
+        }
       }
       if (heldQueueDisposition === "clearQueueAndSend") {
         settleCurrentQueueInputs(targetSessionId);
@@ -3627,6 +3645,33 @@ export function SessionPane({
   // 直接写 onStop={() => handleStop("button")} 每次 render 都换引用，memo 白做，而 composer
   // 恰好是每次输入都可能重渲染的组件。这里固定 button 版的引用，不动 handleStop 的双入口设计。
   const handleStopFromButton = useCallback(() => handleStop("button"), [handleStop]);
+
+  const handleToggleTurnPaused = useCallback(async () => {
+    const current = snapshotRef.current;
+    if (!sessionId || !current?.control.canStop) return;
+    const paused = Boolean(current.control.turnPaused);
+    const ack = await dispatchCommand("setTurnPaused", { paused: !paused }, sessionId);
+    if (ack.status !== "accepted" && ack.status !== "noop") {
+      logger.warn(`[v4-pane] setTurnPaused 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+    }
+  }, [dispatchCommand, sessionId]);
+
+  const handleRetryLastTurn = useCallback(async () => {
+    const current = snapshotRef.current;
+    if (!sessionId || current === null) return;
+    // retryLastTurn 是 CAS 命令：baseRevision 取当前错误态投影 revision。
+    const ack = await dispatchCommand(
+      "retryLastTurn",
+      {},
+      sessionId,
+      current.revision,
+      current.logEpoch,
+    );
+    if (ack.status !== "accepted" && ack.status !== "duplicate") {
+      logger.warn(`[v4-pane] retryLastTurn 被拒绝: ${ack.status} ${ack.reasonCode ?? ""}`);
+      throw new Error(ack.reasonCode ?? "retryLastTurn 被拒绝");
+    }
+  }, [dispatchCommand, sessionId]);
 
   const handleRetrySubscribe = useCallback(() => {
     void lease?.store.retry();
@@ -4429,6 +4474,10 @@ export function SessionPane({
       onSendCompressionCommand={handleSendCompressionCommand}
       error={composerError}
       onDismissError={handleDismissComposerError}
+      onRetry={handleRetryLastTurn}
+      retryEnabled={composerRetryButtonEnabled}
+      onTogglePause={handleToggleTurnPaused}
+      pauseEnabled={sessionPauseButtonEnabled}
       selectionCommentEnabled={selectionCommentSupported}
       onOpenModelSettings={handleOpenModelSettings}
       onOpenModelUpgrade={handleOpenModelUpgrade}

@@ -142,6 +142,8 @@ export const sessionControlSchema = z.object({
   activeWorks: z.array(activeWorkSummarySchema),
   lastError: sessionErrorInfoSchema.nullable(),
   apiRetry: apiRetryStateSchema.nullable(),
+  // 当前 active turn 的暂停请求/挂起态（瞬态，冷恢复不保留）；缺省按 false。
+  turnPaused: z.boolean().optional(),
 });
 export type SessionControl = z.infer<typeof sessionControlSchema>;
 

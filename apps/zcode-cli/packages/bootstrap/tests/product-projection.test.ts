@@ -6958,6 +6958,73 @@ describe("fork / modelChange marker", () => {
     expect(snapshot.inputRouting.mode).toBe("guide");
   });
 
+  it("A/B：TurnPausedChanged —— running 时 control.turnPaused 翻转并在终态清零", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(SessionEventType.TurnStarted, { turnNumber: 1, input: "跑" }, { turnId: "t1" });
+    log.push(SessionEventType.TurnPausedChanged, { paused: true }, { turnId: "t1" });
+    const { projection } = runAll(log.events);
+    expect(projection.getSnapshot().control.turnPaused).toBe(true);
+    expect(projection.getSnapshot().control.phase).toBe("running");
+
+    projection.applyEvent(
+      log.push(SessionEventType.TurnPausedChanged, { paused: false }, { turnId: "t1" }),
+    );
+    expect(projection.getSnapshot().control.turnPaused).toBe(false);
+
+    projection.applyEvent(
+      log.push(SessionEventType.TurnPausedChanged, { paused: true }, { turnId: "t1" }),
+    );
+    projection.applyEvent(
+      log.push(
+        SessionEventType.TurnComplete,
+        { response: "done", tokenCount: 1, toolCallCount: 0, duration: 1, resultType: "success" },
+        { turnId: "t1" },
+      ),
+    );
+    expect(projection.getSnapshot().control.turnPaused).toBe(false);
+  });
+
+  it("A/B：TurnPausedChanged 在冷恢复 replay 中被忽略（瞬态不跨进程）", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(SessionEventType.TurnStarted, { turnNumber: 1, input: "跑" }, { turnId: "t1" });
+    log.push(SessionEventType.TurnPausedChanged, { paused: true }, { turnId: "t1" });
+    const projection = new ProductProjection("session-1", "epoch-1");
+    projection.beginHydrationReplay();
+    for (const event of log.events) projection.applyHydrationEvent(event);
+    projection.completeHydrationReplay();
+    expect(projection.getSnapshot().control.turnPaused).not.toBe(true);
+  });
+
+  it("A/B：请求错误且无 assistantText 行时 resolveLatestRetryTarget 命中最近真实用户输入", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(
+      SessionEventType.TurnStarted,
+      { turnNumber: 1, input: "请重试我", messageId: "message-user-retry" },
+      { turnId: "t1" },
+    );
+    log.push(
+      SessionEventType.TurnError,
+      { error: { type: "ProviderError", message: "boom" }, turnPhase: "model" },
+      { turnId: "t1" },
+    );
+    const { projection } = runAll(log.events);
+    const snapshot = projection.getSnapshot();
+    expect(snapshot.rows.window.some((row) => row.kind === "assistantText")).toBe(false);
+    const resolution = projection.resolveLatestRetryTarget();
+    expect(resolution).toMatchObject({
+      ok: true,
+      action: "retryTurn",
+      messageId: "message-user-retry",
+      editTarget: {
+        transcriptMessageId: "message-user-retry",
+        intent: { kind: "sendText", text: "请重试我" },
+      },
+    });
+  });
+
   it("A/B：followupMode 默认 queue —— running 时输入入队", () => {
     const log = new EventLog();
     log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });

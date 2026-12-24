@@ -73,6 +73,7 @@ import {
   reservePendingInputById,
   setFollowupMode,
   setQueueAutoDrain,
+  setTurnPaused,
 } from "./steering.js";
 import { discardPersistedPendingSteerInputs } from "./steering.js";
 import { createDefaultSubagentPort } from "./subagent.js";
@@ -272,6 +273,7 @@ export function installAgentRuntimeMethods(ctor: AgentRuntimeConstructor): void 
   proto.setQueueAutoDrain = setQueueAutoDrain;
   proto.completeExternalQueueDrain = completeExternalQueueDrain;
   proto.setFollowupMode = setFollowupMode;
+  proto.setTurnPaused = setTurnPaused;
   proto.emitModelSelected = emitModelSelected;
   proto.emitModeChanged = emitModeChanged;
   proto.discardPersistedPendingSteerInputs = discardPersistedPendingSteerInputs;

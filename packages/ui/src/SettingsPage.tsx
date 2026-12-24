@@ -671,6 +671,8 @@ export function SettingsPage({
   const stickyExpandableBlockHeaderEnabled =
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
   const fileManagerQuickOpenEnabled = sharedSettings?.fileManagerQuickOpenEnabled !== false;
+  const composerRetryButtonEnabled = sharedSettings?.composerRetryButtonEnabled !== false;
+  const sessionPauseButtonEnabled = sharedSettings?.sessionPauseButtonEnabled !== false;
   const autoExpandReasoningWhileStreaming =
     sharedSettings?.autoExpandReasoningWhileStreaming !== false;
   const subagentReplyLanguageEnabled =
@@ -905,6 +907,18 @@ export function SettingsPage({
   const handleFileManagerQuickOpenEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ fileManagerQuickOpenEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleComposerRetryButtonEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ composerRetryButtonEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleSessionPauseButtonEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ sessionPauseButtonEnabled: enabled });
     },
     [updateSharedSettings],
   );
@@ -1588,6 +1602,14 @@ export function SettingsPage({
                             fileManagerQuickOpenEnabled={fileManagerQuickOpenEnabled}
                             onFileManagerQuickOpenEnabledChange={
                               handleFileManagerQuickOpenEnabledChange
+                            }
+                            composerRetryButtonEnabled={composerRetryButtonEnabled}
+                            onComposerRetryButtonEnabledChange={
+                              handleComposerRetryButtonEnabledChange
+                            }
+                            sessionPauseButtonEnabled={sessionPauseButtonEnabled}
+                            onSessionPauseButtonEnabledChange={
+                              handleSessionPauseButtonEnabledChange
                             }
                             autoExpandReasoningWhileStreaming={
                               autoExpandReasoningWhileStreaming

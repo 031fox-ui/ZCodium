@@ -27,6 +27,7 @@ import {
 } from "../../agent/message-history.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { runModelBackedTurnStep } from "./turn-model-step.js";
+import { drainInlineGuideForNextRequest } from "./turn-guide-drain.js";
 import { persistRuntimeReminderMessage } from "./runtime-reminder-persistence.js";
 import { appendRuntimeReplyLanguageAnnouncement } from "./reply-language.js";
 import { buildProjectionAnchor } from "./projection-anchor.js";
@@ -47,12 +48,44 @@ import {
   filterOutputTokenContinuationEntries,
 } from "./turn-output-token-continuation.js";
 
+async function waitWhileTurnPaused(
+  runtime: AgentRuntimeInternal,
+  state: RegularTurnLoopState,
+): Promise<boolean> {
+  const activeTurn = state.activeTurn ?? runtime.activeTurn;
+  if (!activeTurn?.paused) return false;
+  activeTurn.pauseWaiters ??= new Set();
+  await new Promise<void>((resolve) => {
+    let settled = false;
+    const wake = () => {
+      if (settled) return;
+      settled = true;
+      activeTurn.pauseWaiters?.delete(wake);
+      state.turnAbortSignal.removeEventListener("abort", wake);
+      resolve();
+    };
+    activeTurn.pauseWaiters!.add(wake);
+    state.turnAbortSignal.addEventListener("abort", wake, { once: true });
+    // 竞态兜底：挂监听前已被 resume/abort，则立刻完成，不留下悬挂 Promise。
+    if (!activeTurn.paused || state.turnAbortSignal.aborted) wake();
+  });
+  return true;
+}
+
 export async function runRegularTurnLoop(
   this: AgentRuntimeInternal,
   state: RegularTurnLoopState,
 ): Promise<void> {
   while (true) {
     throwIfTurnAborted(state.turnAbortSignal);
+    // 暂停门必须在下一步模型请求/压缩/命令 drain 之前：先让当前模型步骤（含工具调用）
+    // 自然收口，再在下一步边界挂起；resume 后先消费暂停期间到达的 guide 插话。
+    const resumedFromPause = await waitWhileTurnPaused(this, state);
+    throwIfTurnAborted(state.turnAbortSignal);
+    if (resumedFromPause) {
+      await drainInlineGuideForNextRequest(this, state);
+      throwIfTurnAborted(state.turnAbortSignal);
+    }
     refreshOffPeakTurnAfterTakeover(this, state);
     const outputTokenRecoveryActive = state.turnRequestState.outputTokenContinuationCount > 0;
     // guide 只允许由完整 tool result batch 设置这个一次性诊断；普通 queue 不在
