@@ -52,6 +52,20 @@ describe("app settings", () => {
     }
   });
 
+  it("defaults file manager quick open to enabled and accepts disabling", () => {
+    expect(appSettingsSchema.parse({}).fileManagerQuickOpenEnabled).toBe(true);
+    expect(
+      appSettingsSchema.parse({ fileManagerQuickOpenEnabled: false }).fileManagerQuickOpenEnabled,
+    ).toBe(false);
+    expect(
+      appSettingsPatchSchema.parse({ fileManagerQuickOpenEnabled: false })
+        .fileManagerQuickOpenEnabled,
+    ).toBe(false);
+    expect(
+      appSettingsPatchSchema.parse({}).fileManagerQuickOpenEnabled,
+    ).toBeUndefined();
+  });
+
   it("defaults the auxiliary model to follow-main and the web tools to enabled", () => {
     const defaults = appSettingsSchema.parse({});
     expect(defaults.auxiliaryModelSelection).toBeUndefined();

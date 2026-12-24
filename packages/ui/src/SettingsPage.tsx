@@ -670,6 +670,7 @@ export function SettingsPage({
   const stickyWorkProcessHeaderEnabled = sharedSettings?.stickyWorkProcessHeaderEnabled !== false;
   const stickyExpandableBlockHeaderEnabled =
     sharedSettings?.stickyExpandableBlockHeaderEnabled !== false;
+  const fileManagerQuickOpenEnabled = sharedSettings?.fileManagerQuickOpenEnabled !== false;
   const autoExpandReasoningWhileStreaming =
     sharedSettings?.autoExpandReasoningWhileStreaming !== false;
   const subagentReplyLanguageEnabled =
@@ -898,6 +899,12 @@ export function SettingsPage({
   const handleStickyExpandableBlockHeaderEnabledChange = useCallback(
     async (enabled: boolean) => {
       await updateSharedSettings({ stickyExpandableBlockHeaderEnabled: enabled });
+    },
+    [updateSharedSettings],
+  );
+  const handleFileManagerQuickOpenEnabledChange = useCallback(
+    async (enabled: boolean) => {
+      await updateSharedSettings({ fileManagerQuickOpenEnabled: enabled });
     },
     [updateSharedSettings],
   );
@@ -1577,6 +1584,10 @@ export function SettingsPage({
                             stickyExpandableBlockHeaderEnabled={stickyExpandableBlockHeaderEnabled}
                             onStickyExpandableBlockHeaderEnabledChange={
                               handleStickyExpandableBlockHeaderEnabledChange
+                            }
+                            fileManagerQuickOpenEnabled={fileManagerQuickOpenEnabled}
+                            onFileManagerQuickOpenEnabledChange={
+                              handleFileManagerQuickOpenEnabledChange
                             }
                             autoExpandReasoningWhileStreaming={
                               autoExpandReasoningWhileStreaming

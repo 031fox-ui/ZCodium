@@ -17,7 +17,8 @@ import {
   shouldPersistWorkspaceEditorSelection,
 } from "@/lib/workspaceEditorSelection.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
-import { isFileManagerOpenTarget } from "@/lib/openWithEditors.js";
+import { useSettings } from "@/hooks/useSettingService.js";
+import { isFileManagerOpenTarget, resolveQuickOpenFileManager } from "@/lib/openWithEditors.js";
 import { logger } from "@/logger.js";
 
 export function WorkspaceEditorButtonGroup({
@@ -36,6 +37,8 @@ export function WorkspaceEditorButtonGroup({
   const { intl } = useZCodeIntl();
   const platform = usePlatform();
   const isOfficeMode = useIsOfficeMode();
+  const { settings: sharedSettings } = useSettings();
+  const fileManagerQuickOpenEnabled = sharedSettings?.fileManagerQuickOpenEnabled !== false;
 
   const [installedEditors, setInstalledEditors] = useState<EditorInfo[]>([]);
   const [selectedEditorId, setSelectedEditorId] = useState<string | null>(() =>
@@ -78,6 +81,15 @@ export function WorkspaceEditorButtonGroup({
   useEffect(() => {
     onSelectedEditorChange?.(selectedEditor);
   }, [onSelectedEditorChange, selectedEditor]);
+  const quickOpenFileManager = useMemo(
+    () =>
+      resolveQuickOpenFileManager({
+        availableEditors,
+        selectedEditorId: selectedEditor?.id,
+        enabled: fileManagerQuickOpenEnabled,
+      }),
+    [availableEditors, fileManagerQuickOpenEnabled, selectedEditor?.id],
+  );
   const editorIconClassName = useMemo(() => {
     // Windows 上编辑器图标的视觉占比普遍更大，继续用 size-6 会让按钮显得偏挤。
     // 这里只在当前按钮做平台级微调，不影响菜单里的通用图标尺寸。
@@ -95,13 +107,19 @@ export function WorkspaceEditorButtonGroup({
     return "size-5 shrink-0";
   }, []);
 
-  const handleOpenEditor = (editor: EditorInfo) => {
+  const handleOpenEditor = (
+    editor: EditorInfo,
+    options: { persistSelection?: boolean } = {},
+  ) => {
     if (disabledReason) {
       return;
     }
-    setSelectedEditorId(editor.id);
-    if (shouldPersistWorkspaceEditorSelection("explicit")) {
-      persistLastSelectedEditorId(editor.id);
+    // 外部并排的文件管理器只是快捷入口，不改变用户选定的默认编辑器。
+    if (options.persistSelection !== false) {
+      setSelectedEditorId(editor.id);
+      if (shouldPersistWorkspaceEditorSelection("explicit")) {
+        persistLastSelectedEditorId(editor.id);
+      }
     }
     const openOptions =
       remoteTarget || workspaceIdentity
@@ -130,6 +148,36 @@ export function WorkspaceEditorButtonGroup({
 
   return (
     <div className="flex items-center h-7 rounded-lg border border-border bg-input overflow-hidden p-0 hover:border-border-hover">
+      {quickOpenFileManager ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-md"
+          className="size-7 rounded-none border-0"
+          disabled={Boolean(disabledReason)}
+          onClick={() =>
+            handleOpenEditor(quickOpenFileManager, { persistSelection: false })
+          }
+          aria-label={intl.formatMessage(
+            { id: "appHeader.openInEditor" },
+            { editor: quickOpenFileManager.name },
+          )}
+          title={
+            disabledReason ??
+            intl.formatMessage(
+              { id: "appHeader.openInEditor" },
+              { editor: quickOpenFileManager.name },
+            )
+          }
+          data-workspace-file-manager-quick-open="true"
+        >
+          <img
+            src={quickOpenFileManager.iconDataUrl}
+            alt={quickOpenFileManager.name}
+            className={editorIconClassName}
+          />
+        </Button>
+      ) : null}
       <Button
         type="button"
         variant="ghost"

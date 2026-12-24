@@ -6,6 +6,7 @@ import {
   TID_SETTINGS_AUXILIARY_MODEL_FALLBACK_SWITCH,
   TID_SETTINGS_AUXILIARY_MODEL_SELECT,
   TID_SETTINGS_AUTO_EXPAND_REASONING_SWITCH,
+  TID_SETTINGS_FILE_MANAGER_QUICK_OPEN_SWITCH,
   TID_SETTINGS_SUBAGENT_REPLY_LANGUAGE_SWITCH,
   TID_SETTINGS_NATIVE_SEARCH_SWITCH,
   TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH,
@@ -387,6 +388,8 @@ export function CustomModificationsSection({
   onStickyWorkProcessHeaderEnabledChange,
   stickyExpandableBlockHeaderEnabled,
   onStickyExpandableBlockHeaderEnabledChange,
+  fileManagerQuickOpenEnabled,
+  onFileManagerQuickOpenEnabledChange,
   autoExpandReasoningWhileStreaming,
   onAutoExpandReasoningWhileStreamingChange,
   subagentReplyLanguageEnabled,
@@ -410,6 +413,8 @@ export function CustomModificationsSection({
   onStickyWorkProcessHeaderEnabledChange: (enabled: boolean) => Promise<void>;
   stickyExpandableBlockHeaderEnabled: boolean;
   onStickyExpandableBlockHeaderEnabledChange: (enabled: boolean) => Promise<void>;
+  fileManagerQuickOpenEnabled: boolean;
+  onFileManagerQuickOpenEnabledChange: (enabled: boolean) => Promise<void>;
   autoExpandReasoningWhileStreaming: boolean;
   onAutoExpandReasoningWhileStreamingChange: (enabled: boolean) => Promise<void>;
   subagentReplyLanguageEnabled: boolean;
@@ -491,6 +496,23 @@ export function CustomModificationsSection({
               data-testid={TID_SETTINGS_STICKY_EXPANDABLE_BLOCK_SWITCH}
               onCheckedChange={(checked) => {
                 void onStickyExpandableBlockHeaderEnabledChange(checked);
+              }}
+            />
+          }
+        />
+        {/* 文件管理器并排按钮：默认开启；仅有文件管理器或当前已是文件管理器时不重复显示。 */}
+        <SettingsRow
+          label={intl.formatMessage({ id: "settings.fileManagerQuickOpen" })}
+          description={intl.formatMessage({
+            id: "settings.fileManagerQuickOpenDescription",
+          })}
+          control={
+            <Switch
+              aria-label={intl.formatMessage({ id: "settings.fileManagerQuickOpen" })}
+              checked={fileManagerQuickOpenEnabled}
+              data-testid={TID_SETTINGS_FILE_MANAGER_QUICK_OPEN_SWITCH}
+              onCheckedChange={(checked) => {
+                void onFileManagerQuickOpenEnabledChange(checked);
               }}
             />
           }
