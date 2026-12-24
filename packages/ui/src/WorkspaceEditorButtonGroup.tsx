@@ -18,7 +18,7 @@ import {
 } from "@/lib/workspaceEditorSelection.js";
 import { useIsOfficeMode } from "@/hooks/useInterfaceMode.js";
 import { useSettings } from "@/hooks/useSettingService.js";
-import { isFileManagerOpenTarget, resolveQuickOpenFileManager } from "@/lib/openWithEditors.js";
+import { isFileManagerOpenTarget, resolveOpenWithMenuEditors, resolveQuickOpenFileManager } from "@/lib/openWithEditors.js";
 import { logger } from "@/logger.js";
 
 export function WorkspaceEditorButtonGroup({
@@ -89,6 +89,10 @@ export function WorkspaceEditorButtonGroup({
         enabled: fileManagerQuickOpenEnabled,
       }),
     [availableEditors, fileManagerQuickOpenEnabled, selectedEditor?.id],
+  );
+  const menuEditors = useMemo(
+    () => resolveOpenWithMenuEditors(availableEditors, quickOpenFileManager?.id),
+    [availableEditors, quickOpenFileManager?.id],
   );
   const editorIconClassName = useMemo(() => {
     // Windows 上编辑器图标的视觉占比普遍更大，继续用 size-6 会让按钮显得偏挤。
@@ -228,7 +232,7 @@ export function WorkspaceEditorButtonGroup({
               handleOpenEditor(editor);
             }}
           >
-            {availableEditors.map((editor) => (
+            {menuEditors.map((editor) => (
               <DropdownMenuRadioItem key={editor.id} value={editor.id}>
                 <img
                   src={editor.iconDataUrl}

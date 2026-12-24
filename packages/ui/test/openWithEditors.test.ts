@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { EditorInfo } from "@zcode/shared";
 import {
   isFileManagerOpenTarget,
+  resolveOpenWithMenuEditors,
   resolveQuickOpenFileManager,
   sortInstalledEditorsForOpenWith,
 } from "@/lib/openWithEditors.js";
@@ -98,5 +99,22 @@ describe("open-with editor ordering", () => {
         enabled: true,
       }),
     ).toBeNull();
+  });
+
+  it("文件管理器已并排显示时，下拉菜单不再重复列出它", () => {
+    const finder = makeEditor("finder");
+    const vscode = makeEditor("vscode");
+    const cursor = makeEditor("cursor");
+    const availableEditors = [finder, vscode, cursor];
+
+    expect(
+      resolveOpenWithMenuEditors(availableEditors, "finder").map((editor) => editor.id),
+    ).toEqual(["vscode", "cursor"]);
+    // 没有外侧文件管理器按钮时保持完整菜单。
+    expect(resolveOpenWithMenuEditors(availableEditors, null).map((editor) => editor.id)).toEqual([
+      "finder",
+      "vscode",
+      "cursor",
+    ]);
   });
 });
