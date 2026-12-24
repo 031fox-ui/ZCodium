@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { settingsResourceRowInteraction } from "../src/settings/settingsResourceRowInteraction.js";
 
 const editableResourceRows = [
   "CommandCard.tsx",
@@ -40,6 +41,28 @@ describe("settings resource row navigation", () => {
     expect(interactionSource).toContain("onKeyDown");
     expect(interactionSource).toContain('event.key === "Enter" || event.key === " "');
     expect(interactionSource).toContain("closest(INTERACTIVE_SELECTOR)");
+  });
+
+  it("ignores clicks from portal-rendered menu items outside the row DOM", () => {
+    const onActivate = vi.fn();
+    const onClick = settingsResourceRowInteraction(onActivate).onClick!;
+    const makeEvent = (insideRow: boolean, closestMatch: unknown = null) =>
+      ({
+        target: { closest: () => closestMatch },
+        currentTarget: { contains: () => insideRow },
+      }) as unknown as Parameters<typeof onClick>[0];
+
+    // 菜单项 role=menuitemradio 经 Portal 渲染在 row DOM 外，即使 React 事件冒泡到行也不能触发行激活。
+    onClick(makeEvent(false));
+    expect(onActivate).not.toHaveBeenCalled();
+
+    // 行 DOM 内的普通点击才触发行激活。
+    onClick(makeEvent(true));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+
+    // 行内的按钮/开关等交互元素继续保持不触发行激活。
+    onClick(makeEvent(true, {}));
+    expect(onActivate).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the default arrow cursor on clickable rows", async () => {
