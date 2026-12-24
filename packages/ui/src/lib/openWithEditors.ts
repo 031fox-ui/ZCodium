@@ -33,3 +33,12 @@ export function resolveQuickOpenFileManager(params: {
   if (!params.availableEditors.some((editor) => editor.id !== fileManager.id)) return null;
   return fileManager;
 }
+
+/** 下拉菜单里去掉已在外侧并排显示的文件管理器，避免同一入口出现两次。 */
+export function resolveOpenWithMenuEditors(
+  availableEditors: readonly EditorInfo[],
+  quickOpenFileManagerId: string | null | undefined,
+): EditorInfo[] {
+  if (!quickOpenFileManagerId) return [...availableEditors];
+  return availableEditors.filter((editor) => editor.id !== quickOpenFileManagerId);
+}
