@@ -8,7 +8,7 @@ import {
   PlusIcon,
   XIcon,
 } from "lucide-react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/components/lib/utils.js";
 import { Button } from "@/components/ui/button.js";
@@ -39,6 +39,17 @@ interface PreviewSize {
 
 const defaultPreviewOffset: PreviewOffset = { x: 0, y: 0 };
 const MAX_DOWNLOAD_BYTES = 50 * 1024 * 1024;
+const PREVIEW_CLICK_DRAG_THRESHOLD_PX = 4;
+const PREVIEW_DISMISS_IGNORE_SELECTOR =
+  "img, video, button, a, input, select, textarea, [data-image-preview-control]";
+
+function isPreviewMediaTarget(target: EventTarget | null) {
+  return target instanceof Element && target.closest("img, video") !== null;
+}
+
+function shouldIgnorePreviewDismissClick(target: EventTarget | null) {
+  return !(target instanceof Element) || target.closest(PREVIEW_DISMISS_IGNORE_SELECTOR) !== null;
+}
 
 const imageExtensionByMediaType: Record<string, string> = {
   "image/avif": "avif",
@@ -181,6 +192,8 @@ export function ImagePreviewDialog({
     pointer: PreviewOffset;
   } | null>(null);
   const pinchStartRef = useRef<{ distance: number; scale: number } | null>(null);
+  const gestureStartedOnMediaRef = useRef(false);
+  const suppressDismissClickRef = useRef(false);
   const activeItem = items[activeIndex];
   const activeItemIsVideo = activeItem?.mediaType?.startsWith("video/") === true;
   const hasMultiple = items.length > 1;
@@ -264,6 +277,26 @@ export function ImagePreviewDialog({
     setPreviewOffset((current) => clampPreviewOffset(current, nextScale));
   };
 
+  const handleContentPointerDownCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    gestureStartedOnMediaRef.current = isPreviewMediaTarget(event.target);
+    suppressDismissClickRef.current = false;
+  };
+
+  const handleContentClick = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (suppressDismissClickRef.current) {
+      suppressDismissClickRef.current = false;
+      gestureStartedOnMediaRef.current = false;
+      return;
+    }
+    // pointer capture 会把图片上的 pointerup/click 重定向到视口，需按按下位置判断。
+    if (gestureStartedOnMediaRef.current) {
+      gestureStartedOnMediaRef.current = false;
+      return;
+    }
+    if (shouldIgnorePreviewDismissClick(event.target)) return;
+    onOpenChange(false);
+  };
+
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     const pointer = { x: event.clientX, y: event.clientY };
@@ -273,6 +306,7 @@ export function ImagePreviewDialog({
       pinchStartRef.current = null;
       return;
     }
+    suppressDismissClickRef.current = true;
     const [first, second] = Array.from(previewPointersRef.current.values());
     if (!first || !second) return;
     const distance = Math.hypot(second.x - first.x, second.y - first.y);
@@ -288,6 +322,7 @@ export function ImagePreviewDialog({
     });
     const pointers = Array.from(previewPointersRef.current.values());
     if (pointers.length >= 2) {
+      suppressDismissClickRef.current = true;
       const [first, second] = pointers;
       if (!first || !second || !pinchStartRef.current) return;
       const distance = Math.hypot(second.x - first.x, second.y - first.y);
@@ -302,11 +337,16 @@ export function ImagePreviewDialog({
     const dragStart = dragStartRef.current;
     const pointer = pointers[0];
     if (!dragStart || !pointer) return;
+    const deltaX = pointer.x - dragStart.pointer.x;
+    const deltaY = pointer.y - dragStart.pointer.y;
+    if (Math.hypot(deltaX, deltaY) > PREVIEW_CLICK_DRAG_THRESHOLD_PX) {
+      suppressDismissClickRef.current = true;
+    }
     setPreviewOffset(
       clampPreviewOffset(
         {
-          x: dragStart.offset.x + pointer.x - dragStart.pointer.x,
-          y: dragStart.offset.y + pointer.y - dragStart.pointer.y,
+          x: dragStart.offset.x + deltaX,
+          y: dragStart.offset.y + deltaY,
         },
         previewScale,
       ),
@@ -397,12 +437,17 @@ export function ImagePreviewDialog({
         // Radix modal 会禁用 body 指针事件；预览层需显式恢复命中并退出 Electron 拖拽区。
         className="pointer-events-auto h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-none place-items-center gap-0 overflow-hidden border-0 bg-transparent p-10 shadow-none [app-region:no-drag] sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] platform-linux-desktop:h-[calc(100dvh-4rem)]"
         data-testid={dialogTestId}
+        onClick={handleContentClick}
+        onPointerDownCapture={handleContentPointerDownCapture}
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">
           {activeItem?.alt || intl.formatMessage({ id: "chat.attachments.preview.title" })}
         </DialogTitle>
-        <div className="pointer-events-auto absolute end-4 top-4 z-20 flex items-center gap-2 [app-region:no-drag] platform-mac-desktop:top-12 platform-linux-desktop:end-6 platform-linux-desktop:top-4 platform-windows-desktop:end-6 platform-windows-desktop:top-[calc(env(titlebar-area-height,48px)_+_0.5rem)]">
+        <div
+          className="pointer-events-auto absolute end-4 top-4 z-20 flex items-center gap-2 [app-region:no-drag] platform-mac-desktop:top-12 platform-linux-desktop:end-6 platform-linux-desktop:top-4 platform-windows-desktop:end-6 platform-windows-desktop:top-[calc(env(titlebar-area-height,48px)_+_0.5rem)]"
+          data-image-preview-control=""
+        >
           {!activeItemIsVideo ? (
             <Button
               type="button"
@@ -530,7 +575,10 @@ export function ImagePreviewDialog({
           ) : null
         ) : null}
         {!activeItemIsVideo ? (
-          <div className="pointer-events-auto absolute bottom-4 start-1/2 flex -translate-x-1/2 rtl:translate-x-1/2 items-center gap-2 rounded-full border border-popover-border bg-popover/95 p-1 shadow-md [app-region:no-drag]">
+          <div
+            className="pointer-events-auto absolute bottom-4 start-1/2 flex -translate-x-1/2 rtl:translate-x-1/2 items-center gap-2 rounded-full border border-popover-border bg-popover/95 p-1 shadow-md [app-region:no-drag]"
+            data-image-preview-control=""
+          >
             <Button
               type="button"
               aria-label={intl.formatMessage({ id: "markdownImage.zoomOut" })}

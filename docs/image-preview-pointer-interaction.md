@@ -24,6 +24,8 @@ Electron 原生鼠标事件
 - 预览 Dialog 必须显式使用 `pointer-events-auto` 和 `[app-region:no-drag]`。
 - 所有可点击按钮必须保持既有 hover 视觉，不因交互修复改变样式。
 - 图片拖拽只由预览视口处理，不得覆盖浮层按钮的命中区域。
+- 点击非媒体区域（视口留白、内容区留白）直接关闭预览；点击图片/视频本体、
+  操作按钮、导航/缩放控件，以及拖拽或双指缩放结束时不触发关闭。
 - 图片视口在 `pointerup`、`pointercancel` 和 `lostpointercapture` 时必须清理拖拽状态；
   重置预览时必须主动释放仍存在的 pointer capture。
 - 位于 Electron 标题栏范围内的右上角操作区必须统一声明 `[app-region:no-drag]`，
