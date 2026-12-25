@@ -513,7 +513,7 @@ export async function fallbackPendingGuidesToQueue(
   options: {
     activeTurn: ActiveTurnSteeringState;
     events?: SessionEvent[];
-    reasonCode: "guide.noToolBoundary" | "guide.turnInterrupted";
+    reasonCode: "guide.noToolBoundary" | "guide.turnInterrupted" | "guide.turnFailed";
     traceContext: TraceContext;
   },
 ): Promise<number> {
@@ -553,6 +553,65 @@ export async function fallbackPendingGuidesToQueue(
       pendingInputId: pendingInput.id,
       status: "completed",
       targetTurnId: options.activeTurn.turnId,
+    });
+  }
+  return changed;
+}
+
+/**
+ * 终态/rewind 边界按事件投影再收口一次遗留 guide：
+ * deferred guide 从未进入 activeTurn.pendingInputs，activeTurn 清理后只剩投影事实。
+ * 只处理 intent 明确 admitted=guide 的项，与 fallbackPendingGuidesToQueue 幂等互补。
+ */
+export async function fallbackProjectedPendingGuidesToQueue(
+  this: AgentRuntimeInternal,
+  options: {
+    events?: SessionEvent[];
+    reasonCode: "guide.noToolBoundary" | "guide.turnInterrupted" | "guide.turnFailed";
+    traceContext: TraceContext;
+  },
+): Promise<number> {
+  const projection = await this.rebuildProjection();
+  const guides = projection.pendingSteerInputs.filter(
+    (item) => item.intent?.admittedDelivery === "guide",
+  );
+  let changed = 0;
+  for (const item of guides) {
+    const intent = {
+      ...item.intent!,
+      admittedDelivery: "queue" as const,
+      fallbackReasonCode: options.reasonCode,
+    };
+    const activePending = this.activeTurn?.pendingInputs.find(
+      (pendingInput) => pendingInput.id === item.pendingInputId,
+    );
+    if (activePending) {
+      activePending.delivery = "queue";
+      activePending.intent = intent;
+    }
+    const event = this.createEvent(
+      SessionEventType.TurnSteerDeliveryChanged,
+      {
+        admittedDelivery: "queue",
+        fallbackReasonCode: options.reasonCode,
+        intent,
+        pendingInputId: item.pendingInputId,
+        requestedDelivery: "guide",
+        targetTurnId: item.targetTurnId,
+      },
+      options.traceContext,
+    );
+    await this.appendEvent(event, options.traceContext);
+    options.events?.push(event);
+    changed += 1;
+    this.logger?.debug("Projected guide input fell back to ordinary queue", {
+      ...traceContextToLogContext(options.traceContext),
+      event: "turn.guide.fell_back",
+      fallbackReasonCode: options.reasonCode,
+      module: "core.runtime",
+      pendingInputId: item.pendingInputId,
+      status: "completed",
+      targetTurnId: item.targetTurnId,
     });
   }
   return changed;

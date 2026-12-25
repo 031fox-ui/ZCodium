@@ -40,7 +40,10 @@ import { createPendingInputId } from "./steering.js";
 import { rejectTurnSteer } from "./steering.js";
 import { hasPendingInput } from "./steering.js";
 import { hasInlineGuidePendingInput } from "./steering.js";
-import { fallbackPendingGuidesToQueue } from "./steering.js";
+import {
+  fallbackPendingGuidesToQueue,
+  fallbackProjectedPendingGuidesToQueue,
+} from "./steering.js";
 import { drainPendingInput } from "./steering.js";
 import {
   enqueueBackgroundTaskNotification,
@@ -249,6 +252,7 @@ export function installAgentRuntimeMethods(ctor: AgentRuntimeConstructor): void 
   proto.hasPendingInput = hasPendingInput;
   proto.hasInlineGuidePendingInput = hasInlineGuidePendingInput;
   proto.fallbackPendingGuidesToQueue = fallbackPendingGuidesToQueue;
+  proto.fallbackProjectedPendingGuidesToQueue = fallbackProjectedPendingGuidesToQueue;
   proto.drainPendingInput = drainPendingInput;
   proto.enqueueRuntimeCommand = enqueueRuntimeCommand;
   proto.drainRuntimeCommandQueue = drainRuntimeCommandQueue;

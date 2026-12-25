@@ -563,6 +563,21 @@ async function applyConversationRewindPlan(
     removedTurnIds,
     traceContext: options.traceContext,
   });
+  // rewind 只截断分支 transcript，不清理未来意图 queue；仍在投影中的 guide 没有
+  // 可续跑的旧 active turn（preempt 已完成），必须原地回退普通 queue 保留给新分支。
+  if (this.activeTurn) {
+    await this.fallbackPendingGuidesToQueue({
+      activeTurn: this.activeTurn,
+      events: options.events,
+      reasonCode: "guide.turnInterrupted",
+      traceContext: options.traceContext,
+    });
+  }
+  await this.fallbackProjectedPendingGuidesToQueue({
+    events: options.events,
+    reasonCode: "guide.turnInterrupted",
+    traceContext: options.traceContext,
+  });
   await this.sessionStore!.setRevert({
     sessionID: this.sessionId,
     revert: {

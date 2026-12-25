@@ -66,4 +66,16 @@ describe("projectPendingGuideQueue", () => {
       "command-4",
     ]);
   });
+
+  it("非可 steer 状态把 guide 项交回普通队列面板以便恢复或删除", () => {
+    const queue: QueueState = {
+      autoDrain: false,
+      items: [queueItem("1", "queue"), queueItem("2", "guide")],
+    };
+
+    const projection = projectPendingGuideQueue(queue, { surfaceGuidesAsQueue: true });
+
+    expect(projection.pendingGuides).toEqual([]);
+    expect(projection.visibleQueue.items.map((item) => item.queueItemId)).toEqual(["1", "2"]);
+  });
 });

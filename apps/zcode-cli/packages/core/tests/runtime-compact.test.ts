@@ -636,6 +636,100 @@ describe("AgentRuntime manual compact", () => {
     expect(requests.find((request) => request.isCompact)?.maxOutputTokens).toBe(20_000);
   });
 
+  it("admits an explicit guide during manual compact as an ordinary queued item", async () => {
+    const sessionId = createSessionId("runtime-compact-guide-fallback");
+    const eventStore = createTestSessionEventStore();
+    const compactGate = deferred();
+    let modelCalls = 0;
+    const runtime = createTestAgentRuntime(
+      sessionId,
+      { systemPrompt: "You are a compact guide fallback test agent." },
+      {
+        eventStore,
+        modelFactory: createTestModelFactory({
+          async generateText(request) {
+            modelCalls += 1;
+            const lastContent = providerContentToText(request.messages.at(-1)?.content);
+            const isCompact = lastContent.includes("create a detailed summary");
+            if (isCompact) {
+              await compactGate.promise;
+              return {
+                finishReason: "stop",
+                text: "<summary>Compacted summary.</summary>",
+                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+              };
+            }
+            return {
+              finishReason: "stop",
+              text: `normal response ${modelCalls}`,
+              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            };
+          },
+        } as never),
+      },
+    );
+
+    await runtime.executeTurn("first compact guide setup");
+    await runtime.executeTurn("second compact guide setup");
+    const compactPromise = runtime.executeTurn("/compact");
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (runtime.getActiveTurnInfo()?.kind === "compact") break;
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    expect(runtime.getActiveTurnInfo()).toMatchObject({ kind: "compact", steerable: false });
+
+    const guide = await runtime.admitPrompt("插话 during compact", undefined, {
+      inputId: "compact-guide",
+      queryId: "compact-guide",
+      queueDelivery: "guide",
+      intent: {
+        sourceCommandId: "compact-guide",
+        queueItemId: "compact-guide",
+        clientId: "desktop",
+        kind: "sendText",
+        text: "插话 during compact",
+        admissionSeq: 1,
+        admittedAt: 1,
+        requestedDelivery: "guide",
+        admittedDelivery: "guide",
+      },
+    });
+    expect(guide.kind).toBe("queued");
+    expect(runtime.getActiveTurnInfo()).toMatchObject({ kind: "compact", steerable: false });
+
+    const queuedEvent = (
+      await eventStore.getEvents(sessionId)
+    )
+      .filter((event) => event.type === SessionEventType.TurnSteerQueued)
+      .at(-1);
+    expect(queuedEvent?.payload).toMatchObject({
+      delivery: "queue",
+      pendingInputId: "compact-guide",
+      intent: {
+        requestedDelivery: "guide",
+        admittedDelivery: "queue",
+        fallbackReasonCode: "guide.turnNotSteerable",
+      },
+    });
+    expect((await runtime.getProjection()).pendingSteerInputs).toMatchObject([
+      {
+        pendingInputId: "compact-guide",
+        input: "插话 during compact",
+        intent: { admittedDelivery: "queue", fallbackReasonCode: "guide.turnNotSteerable" },
+      },
+    ]);
+
+    compactGate.resolve();
+    await compactPromise;
+    expect(modelCalls).toBe(3);
+    expect((await runtime.getProjection()).pendingSteerInputs).toMatchObject([
+      {
+        pendingInputId: "compact-guide",
+        intent: { admittedDelivery: "queue", fallbackReasonCode: "guide.turnNotSteerable" },
+      },
+    ]);
+  });
+
   it("runs compact stream-first, links the non-stream fallback, and keeps the stream hidden", async () => {
     const sessionId = createSessionId("runtime-compact-stream-first-fallback");
     const eventStore = createTestSessionEventStore();

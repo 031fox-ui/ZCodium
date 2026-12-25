@@ -2892,7 +2892,11 @@ export function SessionPane({
       }
       // 插话已被接受后才恢复会话；恢复失败保持暂停，由用户再次点击继续。
       if (pausedAtSend) {
-        const resumeAck = await dispatchCommand("setTurnPaused", { paused: false }, targetSessionId);
+        const resumeAck = await dispatchCommand(
+          "setTurnPaused",
+          { paused: false },
+          targetSessionId,
+        );
         if (resumeAck.status !== "accepted" && resumeAck.status !== "noop") {
           logger.warn(
             `[v4-pane] 暂停插话后恢复被拒绝: ${resumeAck.status} ${resumeAck.reasonCode ?? ""}`,
@@ -4487,7 +4491,17 @@ export function SessionPane({
       onDropTargetControllerChange={handleDropTargetControllerChange}
     />
   );
-  const pendingGuideProjection = snapshot ? projectPendingGuideQueue(snapshot.queue) : null;
+  const pendingGuideProjection = snapshot
+    ? projectPendingGuideQueue(snapshot.queue, {
+        surfaceGuidesAsQueue: !(
+          snapshot.control.canStop &&
+          (snapshot.control.phase === "running" || snapshot.control.phase === "prewarming") &&
+          !(snapshot.control.activeWorks ?? []).some(
+            (work) => work.kind === "compact" || work.kind === "goalVerifier",
+          )
+        ),
+      })
+    : null;
   const conversationBottomDockContent = readOnly ? null : shareActive && sessionId ? (
     shareInSelectionStage ? (
       <ConversationShareSelectionDock

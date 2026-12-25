@@ -68,6 +68,21 @@ describe("v4 input admission canonical intent", () => {
     });
   });
 
+  it("sendText admission 保留 payload.requestedDelivery", () => {
+    expect(
+      resolveInputCommandForAdmission(
+        envelope("sendText", { text: "插话", requestedDelivery: "guide" }),
+        "s-parent",
+        vi.fn(),
+      ),
+    ).toEqual({
+      kind: "sendText",
+      text: "插话",
+      attachments: [],
+      requestedDelivery: "guide",
+    });
+  });
+
   it("sendText admission 保留 Highspeed message metadata", () => {
     const highspeed = {
       schemaVersion: 1 as const,

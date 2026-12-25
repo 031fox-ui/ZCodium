@@ -84,8 +84,25 @@ export async function admitPrompt(
       });
     }
 
-    const delivery =
-      options?.queueDelivery === "guide" && attachments === undefined ? "guide" : "queue";
+    // 不可 steer 的 busy active work（compact/verifier/creation failure 等）不能承载 guide：
+    // 同一 intent 原地回退普通 queue，不能写成 deferred guide 留在当前 turn 的投影里。
+    const requestedGuide = options?.queueDelivery === "guide";
+    const delivery = "queue" as const;
+    const fallbackReasonCode =
+      options?.intent?.fallbackReasonCode ??
+      (requestedGuide
+        ? attachments !== undefined
+          ? "guide.attachmentsUnsupported"
+          : activeTurn?.steerable === true
+            ? undefined
+            : activeTurn
+              ? "guide.turnNotSteerable"
+              : "guide.noActiveTurn"
+        : undefined);
+    const fallbackIntent =
+      options?.intent && fallbackReasonCode
+        ? { ...options.intent, fallbackReasonCode }
+        : options?.intent;
     return await this.enqueueDeferredInput({
       attachments,
       commandKind: options?.commandKind,
@@ -94,7 +111,7 @@ export async function admitPrompt(
       inputPresentation:
         options?.inputPresentation ?? (!options?.inputSource ? "user_steer" : undefined),
       inputId: options?.inputId,
-      intent: admissionIntent(options?.intent, delivery),
+      intent: admissionIntent(fallbackIntent, delivery),
       queryId: options?.queryId,
       toolDisallowlist: options?.toolDisallowlist,
       traceContext: options?.traceContext,

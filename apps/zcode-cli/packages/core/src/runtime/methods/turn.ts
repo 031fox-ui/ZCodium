@@ -560,6 +560,15 @@ export async function executeTurnCommand(
         if (userPromptHookResult.preventContinuation) {
           const response =
             userPromptHookResult.stopReason ?? "Prompt blocked by UserPromptSubmit hook.";
+          // hook 拦截会在进入常规循环前完成本轮；等待中的 guide 没有可续跑边界，必须回退 queue。
+          if (activeTurn) {
+            await this.fallbackPendingGuidesToQueue({
+              activeTurn,
+              events,
+              reasonCode: "guide.noToolBoundary",
+              traceContext: turnTraceContext,
+            });
+          }
           if (activeTurn) activeTurn.steerable = false;
           turnMachine = new TurnMachineImpl(turnMachine.complete(response, "success"));
           const turnUsage = createModelUsageSummaryFromEvents(events);
@@ -1000,31 +1009,40 @@ export async function executeTurnCommand(
         if (finishedTarget?.targetID === startedTarget?.targetID) {
           startedTarget = finishedTarget;
         }
+        const guideFallbackReason =
+          coreError.type === CoreErrorType.TurnCancelled
+            ? "guide.turnInterrupted"
+            : "guide.turnFailed";
         if (coreError.type === CoreErrorType.TurnCancelled) {
           await this.pauseActiveTargetForCancellation(turnTraceContext);
-          if (activeTurn) {
-            await this.fallbackPendingGuidesToQueue({
-              activeTurn,
-              events,
-              reasonCode: "guide.turnInterrupted",
-              traceContext: turnTraceContext,
-            });
-          }
         }
+        if (activeTurn) {
+          await this.fallbackPendingGuidesToQueue({
+            activeTurn,
+            events,
+            reasonCode: guideFallbackReason,
+            traceContext: turnTraceContext,
+          });
+        }
+        // deferred guide / 旧投影遗留项不在 activeTurn.pendingInputs 中，终态按投影再收口一次。
+        await this.fallbackProjectedPendingGuidesToQueue({
+          events,
+          reasonCode: guideFallbackReason,
+          traceContext: turnTraceContext,
+        });
         // 普通 TurnError 只结束当前 turn，不撤销已经 accepted 的 future input。
         // V4 TurnError 投影将队列切成 error-paused，runtime 同步关闭行内 drain，
-        // 保留排队输入，等待用户显式继续。
-        if (activeTurn && coreError.type !== CoreErrorType.TurnCancelled) {
-          const pendingInputs = (await this.rebuildProjection()).pendingSteerInputs;
-          if (pendingInputs.length > 0) {
-            this.queueAutoDrain = false;
-            this.queueExternalDrainActive = false;
-          }
+        // 保留排队输入，等待用户显式继续。同步判断必须基于投影而不是 activeTurn，否则
+        // deferred 项会在 activeTurn 清理后失去 runtime/投影一致的 autoDrain 闸门。
+        const pendingInputCount =
+          (await this.rebuildProjection()).pendingSteerInputs.length;
+        if (coreError.type !== CoreErrorType.TurnCancelled && pendingInputCount > 0) {
+          this.queueAutoDrain = false;
+          this.queueExternalDrainActive = false;
         } else if (
-          activeTurn &&
           coreError.type === CoreErrorType.TurnCancelled &&
           !preserveQueueAutoDrainOnCancel &&
-          activeTurn.pendingInputs.length > 0
+          pendingInputCount > 0
         ) {
           // runtime 授权位与投影同步：投影在 TurnComplete(cancelled)+queue>0 时把
           // queue.autoDrain 置 false（held），runtime 的 drain 门也必须同步翻转，

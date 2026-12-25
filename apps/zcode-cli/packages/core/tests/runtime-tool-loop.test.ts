@@ -6,6 +6,7 @@ import {
   AutomationCreateLimitError,
   CoreErrorType,
   RewindScope,
+  RewindStrategy,
   createFileSystemError,
   createMessageId,
   createSessionEvent,
@@ -8371,6 +8372,149 @@ describe("AgentRuntime tool loop", () => {
       { input: "保留这条错误后的输入" },
     ]);
     expect((runtime as any).queueAutoDrain).toBe(false);
+  });
+
+  it("falls back a pending guide to ordinary queue when the turn fails", async () => {
+    const sessionId = createSessionId("runtime-turn-error-guide-fallback");
+    const eventStore = createTestSessionEventStore();
+    let runtime: AgentRuntime;
+
+    runtime = createTestAgentRuntime(
+      sessionId,
+      { mode: "build" },
+      {
+        eventStore,
+        modelFactory: createTestModelFactory({
+          async generateText() {
+            const activeTurn = runtime.getActiveTurnInfo();
+            const queued = await runtime.steerTurn({
+              expectedTurnId: activeTurn?.turnId,
+              input: "出错时保留的插话",
+              delivery: "guide",
+              intent: {
+                sourceCommandId: "command-guide-error",
+                queueItemId: "queue-guide-error",
+                clientId: "desktop",
+                kind: "sendText",
+                admissionSeq: 1,
+                admittedAt: 1,
+                requestedDelivery: "guide",
+                admittedDelivery: "guide",
+              },
+            });
+            expect(queued.kind).toBe("queued");
+            throw new Error("synthetic provider failure");
+          },
+        } as never),
+      },
+    );
+
+    await expect(runtime.executeTurn("会失败的首轮")).rejects.toMatchObject({
+      type: CoreErrorType.UnknownError,
+    });
+
+    const events = await eventStore.getEvents(sessionId);
+    expect(events.some((event) => event.type === SessionEventType.TurnError)).toBe(true);
+    expect(events.some((event) => event.type === SessionEventType.TurnSteerDiscarded)).toBe(false);
+    expect(
+      events.find((event) => event.type === SessionEventType.TurnSteerDeliveryChanged)?.payload,
+    ).toMatchObject({
+      pendingInputId: "queue-guide-error",
+      requestedDelivery: "guide",
+      admittedDelivery: "queue",
+      fallbackReasonCode: "guide.turnFailed",
+      intent: {
+        sourceCommandId: "command-guide-error",
+        queueItemId: "queue-guide-error",
+        requestedDelivery: "guide",
+        admittedDelivery: "queue",
+        fallbackReasonCode: "guide.turnFailed",
+      },
+    });
+    expect((await runtime.getProjection()).pendingSteerInputs).toMatchObject([
+      {
+        pendingInputId: "queue-guide-error",
+        input: "出错时保留的插话",
+        intent: {
+          admittedDelivery: "queue",
+          fallbackReasonCode: "guide.turnFailed",
+        },
+      },
+    ]);
+    expect((runtime as any).queueAutoDrain).toBe(false);
+  });
+
+  it("rewind converts a leftover projected guide to ordinary queue without discarding it", async () => {
+    const sessionId = createSessionId("runtime-rewind-guide-fallback");
+    const eventStore = createTestSessionEventStore();
+    const sessionStore = new RecordingSessionStore();
+    const runtime = createTestAgentRuntime(
+      sessionId,
+      { mode: "build" },
+      {
+        eventStore,
+        sessionStore,
+        modelFactory: createTestModelFactory({
+          async generateText() {
+            return {
+              finishReason: "stop",
+              text: "first reply",
+              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            };
+          },
+        } as never),
+      },
+    );
+
+    await runtime.executeTurn("first ask");
+    const persisted = await sessionStore.messages({ sessionID: sessionId });
+    const userMessage = persisted.find((message) => message.info.role === "user");
+    expect(userMessage).toBeDefined();
+
+    const queued = await runtime.enqueueDeferredInput({
+      input: "遗留插话",
+      delivery: "guide",
+      intent: {
+        sourceCommandId: "legacy-guide",
+        queueItemId: "legacy-guide",
+        clientId: "desktop",
+        kind: "sendText",
+        admissionSeq: 1,
+        admittedAt: 1,
+        requestedDelivery: "guide",
+        admittedDelivery: "guide",
+      },
+    });
+    expect(queued.kind).toBe("queued");
+
+    const rewind = await runtime.rewindConversationToMessage({
+      events: [],
+      targetMessageId: userMessage!.info.id as MessageId,
+      traceContext: { sessionId, traceId: createTraceId("trace-rewind-guide") },
+    });
+    expect(rewind.strategy).toBe(RewindStrategy.ActiveChain);
+
+    const events = await eventStore.getEvents(sessionId);
+    expect(
+      events.find((event) => event.type === SessionEventType.TurnSteerDeliveryChanged)?.payload,
+    ).toMatchObject({
+      pendingInputId: "legacy-guide",
+      requestedDelivery: "guide",
+      admittedDelivery: "queue",
+      fallbackReasonCode: "guide.turnInterrupted",
+    });
+    expect(events.some((event) => event.type === SessionEventType.TurnSteerDiscarded)).toBe(false);
+    expect((await runtime.getProjection()).pendingSteerInputs).toMatchObject([
+      {
+        pendingInputId: "legacy-guide",
+        input: "遗留插话",
+        intent: {
+          requestedDelivery: "guide",
+          admittedDelivery: "queue",
+          fallbackReasonCode: "guide.turnInterrupted",
+        },
+      },
+    ]);
   });
 
   it("keeps system-reminder-looking steered input as real user content", async () => {

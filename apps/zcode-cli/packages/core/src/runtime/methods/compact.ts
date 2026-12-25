@@ -97,6 +97,13 @@ export async function executeManualCompact(
       );
       throwIfTurnAborted(abortSignal);
 
+      // compact 不可 steer，期间到达的 guide 应在准入时已回退 queue；这里兜底收口
+      // 旧投影/异常路径残留的 guide，避免压缩结束后仍悬挂。
+      await this.fallbackProjectedPendingGuidesToQueue({
+        events,
+        reasonCode: "guide.noToolBoundary",
+        traceContext: turnTraceContext,
+      });
       const turnUsage = createModelUsageSummaryFromEvents(events);
       const completeEvent = this.createEvent(
         SessionEventType.TurnComplete,
@@ -147,8 +154,31 @@ export async function executeManualCompact(
       const preserveQueueAutoDrainOnCancel =
         coreError.type === CoreErrorType.TurnCancelled &&
         this.activeForegroundExecution?.preserveQueueAutoDrainOnCancel === true;
-      if (coreError.type === CoreErrorType.TurnCancelled && !preserveQueueAutoDrainOnCancel) {
-        // Stop compact 与普通 Stop 语义一致：队列重新暂停，外层 FIFO 恢复窗口同时关闭。
+      const guideFallbackReason =
+        coreError.type === CoreErrorType.TurnCancelled
+          ? "guide.turnInterrupted"
+          : "guide.turnFailed";
+      await this.fallbackPendingGuidesToQueue({
+        activeTurn,
+        events,
+        reasonCode: guideFallbackReason,
+        traceContext: turnTraceContext,
+      });
+      await this.fallbackProjectedPendingGuidesToQueue({
+        events,
+        reasonCode: guideFallbackReason,
+        traceContext: turnTraceContext,
+      });
+      const pendingInputCount =
+        (await this.rebuildProjection()).pendingSteerInputs.length;
+      if (coreError.type === CoreErrorType.TurnCancelled) {
+        if (!preserveQueueAutoDrainOnCancel && pendingInputCount > 0) {
+          // Stop compact 与普通 Stop 语义一致：队列重新暂停，外层 FIFO 恢复窗口同时关闭。
+          this.queueAutoDrain = false;
+          this.queueExternalDrainActive = false;
+        }
+      } else if (pendingInputCount > 0) {
+        // compact 失败同样落入 TurnError error-paused 投影；runtime 闸门必须与投影一致。
         this.queueAutoDrain = false;
         this.queueExternalDrainActive = false;
       }

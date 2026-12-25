@@ -3652,6 +3652,103 @@ describe("ProductProjection 黄金测试（L1）", () => {
     expect(() => conversationSnapshotSchema.parse(snapshot)).not.toThrow();
   });
 
+  it("错误：pending guide 在 TurnError 回退 queue 保留 error-paused，rewind 不清空队列", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 1000 });
+    log.push(
+      SessionEventType.TurnStarted,
+      { turnNumber: 1, input: "首轮失败", messageId: "msg-u1" },
+      { turnId: "turn-1" },
+    );
+    const guideIntent = {
+      sourceCommandId: "command-guide-error",
+      queueItemId: "queue-guide-error",
+      clientId: "desktop-client",
+      kind: "sendText",
+      admissionSeq: 2,
+      admittedAt: 50,
+      requestedDelivery: "guide",
+      admittedDelivery: "guide",
+    };
+    log.push(
+      SessionEventType.TurnSteerQueued,
+      {
+        pendingInputId: "queue-guide-error",
+        inputId: "command-guide-error",
+        input: "出错时保留的插话",
+        inputPreview: "出错时保留的插话",
+        inputSize: 18,
+        delivery: "guide",
+        targetTurnId: "turn-1",
+        queueLength: 1,
+        intent: guideIntent,
+      },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.TurnSteerDeliveryChanged,
+      {
+        pendingInputId: "queue-guide-error",
+        targetTurnId: "turn-1",
+        requestedDelivery: "guide",
+        admittedDelivery: "queue",
+        fallbackReasonCode: "guide.turnFailed",
+        intent: {
+          ...guideIntent,
+          admittedDelivery: "queue",
+          fallbackReasonCode: "guide.turnFailed",
+        },
+      },
+      { turnId: "turn-1" },
+    );
+    log.push(
+      SessionEventType.TurnError,
+      { error: { type: "ProviderError", message: "provider 失败" }, turnPhase: "model" },
+      { turnId: "turn-1" },
+    );
+
+    const afterError = runAll(log.events).projection.getSnapshot();
+    expect(afterError.queue).toMatchObject({
+      autoDrain: false,
+      pauseReason: "error",
+      items: [
+        expect.objectContaining({
+          queueItemId: "queue-guide-error",
+          text: "出错时保留的插话",
+          delivery: {
+            requested: "guide",
+            admitted: "queue",
+            fallbackReasonCode: "guide.turnFailed",
+          },
+          steer: { state: "fellBack", reasonCode: "guide.turnFailed" },
+        }),
+      ],
+    });
+
+    log.push(SessionEventType.RewindTriggered, {
+      targetMessageId: "msg-u1",
+      scope: "conversation",
+      branchCutAfterMessageId: "msg-u1",
+      branchGeneration: 1,
+    });
+    const afterRewind = runAll(log.events).projection.getSnapshot();
+    expect(afterRewind.rows).toEqual({ window: [], totalCount: 0, firstRowId: null });
+    expect(afterRewind.queue).toMatchObject({
+      autoDrain: false,
+      pauseReason: "error",
+      items: [
+        expect.objectContaining({
+          queueItemId: "queue-guide-error",
+          delivery: {
+            requested: "guide",
+            admitted: "queue",
+            fallbackReasonCode: "guide.turnFailed",
+          },
+        }),
+      ],
+    });
+  });
+
   it.each([true, false])("错误：TurnError retryable=%s 原样映射 recoverable", (retryable) => {
     const turnId = "turn-retryable";
     const log = new EventLog();

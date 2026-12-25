@@ -346,6 +346,7 @@ export function resolveInputCommandForAdmission(
     const payload = envelope.payload as {
       text: string;
       attachments?: AttachmentRef[];
+      requestedDelivery?: ConversationInputIntent["delivery"]["requested"];
       context_refs?: ConversationInputIntent["sharedContextRefs"];
       highspeedMeta?: ConversationInputIntent["highspeed"];
       inputOrigin?: "desktop" | "mobile";
@@ -356,6 +357,7 @@ export function resolveInputCommandForAdmission(
       kind: envelope.type,
       text: payload.text,
       attachments: payload.attachments ?? [],
+      ...(payload.requestedDelivery ? { requestedDelivery: payload.requestedDelivery } : {}),
       ...(payload.context_refs ? { sharedContextRefs: payload.context_refs } : {}),
       ...(payload.highspeedMeta ? { highspeed: payload.highspeedMeta } : {}),
       ...(payload.inputOrigin ? { inputOrigin: payload.inputOrigin } : {}),
