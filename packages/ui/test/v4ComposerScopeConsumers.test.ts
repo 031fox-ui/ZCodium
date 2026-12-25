@@ -313,6 +313,17 @@ describe("ZUP05 实际 Composer 项目 scope 消费者", () => {
     ) as HTMLButtonElement | null;
     expect(resumeButton?.getAttribute("aria-label")).toBe("chat.resume");
 
+    view.rerender(
+      createElement(ConversationComposer, {
+        ...baseProps,
+        snapshot: makeSnapshot({
+          stopTargetKind: "compact",
+          activeWorks: [{ kind: "compact", startedAt: 1 }],
+        }),
+      }),
+    );
+    expect(view.container.querySelector('[data-testid="v4-composer-pause"]')).toBeNull();
+
     const errorSnapshot = makeSnapshot({
       phase: "error",
       canStop: false,

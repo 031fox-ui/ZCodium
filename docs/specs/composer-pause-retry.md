@@ -16,7 +16,8 @@
 
 ### 会话暂停/继续（`sessionPauseButtonEnabled`，默认 true）
 
-- 会话活跃（`control.canStop`）时，输入框右下角显示「暂停」按钮；暂停后同一位置按钮变为「继续」。
+- 会话活跃（`control.canStop`）且当前是可暂停的常规 turn 时，输入框右下角显示「暂停」按钮；暂停后同一位置按钮变为「继续」。`compact` / `goalVerifier` active work 期间不显示暂停按钮（它们不经过常规循环暂停门）。
+- guide 在不可 steer / 终态 / rewind 时的回退与收口见 [guide-fallback-lifecycle.md](guide-fallback-lifecycle.md)；暂停期间发送的 guide 同样遵守回退规则。
 - 点击暂停只写入当前 active turn 的暂停请求并发出 `TurnPausedChanged { paused: true }` 事件；当前模型步骤（含工具调用）继续跑完，在下一步模型请求开始前的循环边界挂起，不进入下一步。
 - 挂起期间不产生 `TurnComplete`/`TurnStarted`，active turn 的 `steerable` 保持为 true，轮次、耗时与上下文连续，不切换 product turn。
 - 暂停期间仍可输入提示词并发送：

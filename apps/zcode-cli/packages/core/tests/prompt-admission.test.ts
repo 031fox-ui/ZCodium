@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSessionId } from "@zcode/contracts";
+import { SessionEventType, createSessionId } from "@zcode/contracts";
 import { AgentRuntime } from "../src/runtime.js";
 import { createTestSessionEventStore } from "./test-event-store.js";
 import { createTestModelFactory } from "./test-runtime-model.js";
@@ -184,6 +184,93 @@ describe("AgentRuntime prompt admission", () => {
     expect(requests.at(-1)).toMatchObject({ providerId: "provider-b", reasoningLevel: "low" });
     expect(requests.at(-1)?.context).toContain("provider-b/model-b");
     expect(requests.at(-1)?.context).not.toContain("provider-c/model-c");
+  });
+
+  it("falls back an explicit guide to ordinary queue when active turn is not steerable", async () => {
+    const sessionId = createSessionId("prompt-admission-guide-non-steerable");
+    const eventStore = createTestSessionEventStore();
+    const modelGate = deferred<unknown>();
+    let modelCalls = 0;
+    const runtime = new AgentRuntime(
+      sessionId,
+      {
+        mode: "build",
+        modelSelection: { providerId: "test-provider", modelId: "test-model" },
+      },
+      {
+        eventStore,
+        modelFactory: createTestModelFactory({
+          async generateText() {
+            modelCalls += 1;
+            await modelGate.promise;
+            return {
+              finishReason: "stop",
+              text: "done",
+              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            };
+          },
+        } as never),
+      },
+    );
+
+    const first = await runtime.admitPrompt("first", undefined, admissionOptions("first"));
+    for (let attempt = 0; attempt < 100 && !runtime.getActiveTurnInfo(); attempt += 1) {
+      await new Promise((resolve) => setImmediate(resolve));
+    }
+    const activeTurn = (runtime as unknown as { activeTurn?: { steerable: boolean } })
+      .activeTurn;
+    expect(activeTurn).toBeDefined();
+    activeTurn!.steerable = false;
+
+    const guide = await runtime.admitPrompt("guide while not steerable", undefined, {
+      ...admissionOptions("guide-fallback"),
+      queueDelivery: "guide",
+      intent: {
+        sourceCommandId: "guide-fallback",
+        queueItemId: "guide-fallback",
+        clientId: "desktop",
+        kind: "sendText",
+        text: "guide while not steerable",
+        admissionSeq: 1,
+        admittedAt: 1,
+        requestedDelivery: "guide",
+        admittedDelivery: "guide",
+      },
+    });
+    expect(guide.kind).toBe("queued");
+
+    const events = await eventStore.getEvents(sessionId);
+    expect(
+      events.find((event) => event.type === SessionEventType.TurnSteerQueued)?.payload,
+    ).toMatchObject({
+      delivery: "queue",
+      pendingInputId: "guide-fallback",
+      intent: {
+        requestedDelivery: "guide",
+        admittedDelivery: "queue",
+        fallbackReasonCode: "guide.turnNotSteerable",
+      },
+    });
+    expect(activeTurn).toMatchObject({ steerable: false });
+    expect(
+      (runtime as unknown as { activeTurn?: { pendingInputs: unknown[] } }).activeTurn
+        ?.pendingInputs,
+    ).toEqual([]);
+    expect((await runtime.getProjection()).pendingSteerInputs).toMatchObject([
+      {
+        pendingInputId: "guide-fallback",
+        input: "guide while not steerable",
+        intent: {
+          requestedDelivery: "guide",
+          admittedDelivery: "queue",
+          fallbackReasonCode: "guide.turnNotSteerable",
+        },
+      },
+    ]);
+
+    modelGate.resolve(undefined);
+    if (first.kind === "started") await first.completion;
+    expect(modelCalls).toBe(1);
   });
 
   it("treats a runtime command drain as busy even without an active turn", async () => {

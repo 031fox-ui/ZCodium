@@ -1212,16 +1212,21 @@ function ConversationComposerImpl({
   // 旧 UI 状态机：streaming + 空草稿 → Stop；有草稿 → 发送键（入队）。
   const showStopControl = canStop && !hasDraftToSubmit;
   const turnPaused = Boolean(snapshot?.control.turnPaused);
-  const showPauseControl = Boolean(pauseEnabled && onTogglePause && canStop);
+  // compact/goalVerifier 不经过常规循环暂停门；此时显示暂停只会写入不被读取的标志，
+  // 还会诱导暂停发送强制走 guide 落入不可 steer 回退路径。
+  const pauseUnsupported = Boolean(
+    snapshot?.control.activeWorks?.some(
+      (work) => work.kind === "compact" || work.kind === "goalVerifier",
+    ),
+  );
+  const showPauseControl = Boolean(pauseEnabled && onTogglePause && canStop && !pauseUnsupported);
   // 仅在模型请求错误/中断（非运行、非正常完成）时提供重试入口。
   const retryInterrupted = Boolean(
     snapshot &&
-      !snapshot.control.canStop &&
-      (snapshot.control.phase === "error" || snapshot.control.lastError !== null),
+    !snapshot.control.canStop &&
+    (snapshot.control.phase === "error" || snapshot.control.lastError !== null),
   );
-  const showRetryControl = Boolean(
-    retryEnabled && onRetry && !draftMode && retryInterrupted,
-  );
+  const showRetryControl = Boolean(retryEnabled && onRetry && !draftMode && retryInterrupted);
 
   useEffect(() => {
     if (!canSend) setSendTooltipOpen(false);
@@ -2088,11 +2093,7 @@ function ConversationComposerImpl({
               aria-label={pauseToggleTooltipTitle}
               className="rounded-full"
             >
-              {turnPaused ? (
-                <PlayIcon className="size-4" />
-              ) : (
-                <PauseIcon className="size-4" />
-              )}
+              {turnPaused ? <PlayIcon className="size-4" /> : <PauseIcon className="size-4" />}
               <span className="sr-only">{pauseToggleTooltipTitle}</span>
             </Button>
           </ControlHintTooltip>
