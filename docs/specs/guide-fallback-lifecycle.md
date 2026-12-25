@@ -13,20 +13,38 @@ active work 不可 steer，或 active turn 以任何终态结束，尚未消费�
    pending guide 回退 queue，`TurnError` 直接清理 activeTurn 内存态；随后编辑/重试
    rewind 也不处理该项，新 turn 的 `pendingInputs` 为空，autoDrain 仍关闭，消息永久卡住。
 
-产品状态空间与协议声明已规定：guide ineligible/attachment/compact/verifier 必须回退 CLI
-queue，turn 终态后未消费 guide 也必须原地回退 queue。本 spec 记录实现必须维持的不变量与
-修复边界。
+产品状态空间与协议声明已规定：guide ineligible/compact/verifier 必须回退 CLI queue，
+turn 终态后未消费 guide 也必须原地回退 queue。本 spec 记录实现必须维持的不变量与修复边界。
+2026-12-25 起 guide 支持携带附件；旧记录中的 `guide.attachmentsUnsupported` 只作为历史兼容
+读取，不再由新准入产生。
 
 ## 产品规则
 
+### 0. 附件 guide 内联准入
+
+- 常规 active turn 可 steer 且请求为 guide 时，带附件（含附件-only）与纯文本走同一
+  `activeTurn.pendingInputs` 引导车道；不再因附件回退 queue。
+- `attachments` 与 `intent.attachmentRefs` 同时随 pending input 保留。模型执行边界必须通过
+  与普通用户输入相同的 `resolveTurnAttachments` 解析附件、写入持久 user message 的 file
+  parts、在投影中生成带附件的 guided user row，并让同一 active turn 的下一次 provider
+  request 收到附件内容。
+- 附件-only guide 允许正文为空；`hasSteerInput` 必须接受附件-only 输入，drain 后正文与
+  附件内容都进入下一 provider request。
+- active turn 不可 steer、终态或 rewind 导致回退 queue 时，原文、附件、IDs 与 admission
+  顺序仍须原样保留。
+- 接口所有权：`packages/core/src/runtime/methods/prompt-admission.ts` 把附件透传给
+  `steerTurn`；`steering.ts` 的 `steerTurn` / `drainPendingInput` 是唯一 pending 附件所有者；
+  `packages/bootstrap/src/zcode-protocol-v4/commands/handlers/session-flow.ts` 与
+  `zcode-protocol/v4-bridge.ts` 不预判附件回退。
+
 ### 1. 准入时不可 steer 的 guide 回退
 
-- `admitPrompt` 在 busy 且无法 `steerTurn`（`activeTurn` 不存在、`activeTurn.steerable=false`、
-  或带附件）时，将显式 guide 请求按普通 `queue` 准入，而不是写成 deferred guide。
+- `admitPrompt` 在 busy 且无法 `steerTurn`（`activeTurn` 不存在或
+  `activeTurn.steerable=false`）时，将显式 guide 请求按普通 `queue` 准入，而不是写成
+  deferred guide。
 - 保留同一 intent 的原文、附件、`sourceCommandId`、`queueItemId`、`clientId`、
   `admissionSeq`、`admittedAt`、ModelSelection/Mode 等字段；只把
   `admittedDelivery` 改为 `queue` 并记录 `fallbackReasonCode`：
-  - 带附件：`guide.attachmentsUnsupported`（已有原因时保留）。
   - active turn 不可 steer：`guide.turnNotSteerable`。
   - busy 但无 active turn：`guide.noActiveTurn`。
 - 该输入直接进入普通 queue 投影（`delivery.admitted=queue`、`steer.state=fellBack`），
@@ -84,7 +102,7 @@ queue，turn 终态后未消费 guide 也必须原地回退 queue。本 spec 记
 ```text
 UI sendText(requestedDelivery=guide)
   → app.admitPrompt
-      ├─ activeTurn.steerable && no attachments → steerTurn → activeTurn.pendingInputs
+      ├─ activeTurn.steerable → steerTurn（含 attachments）→ activeTurn.pendingInputs
       └─ 不可 steer → enqueueDeferredInput(delivery=queue, intent.admitted=queue, fallbackReason)
             → append TurnSteerQueued(delivery=queue)
             → Core 事件账本/ProductProjection 更新同一项
@@ -103,10 +121,11 @@ edit/retry rewind
 
 ## 接口与所有权
 
-- `apps/zcode-cli/packages/core/src/runtime/methods/prompt-admission.ts`：不可 steer 的 busy
-  guide 直接按 queue 准入并写入回退原因；不再生成 deferred guide。
-- `apps/zcode-cli/packages/core/src/runtime/methods/steering.ts`：
-  `fallbackPendingGuidesToQueue` 扩展失败原因；新增
+- `apps/zcode-cli/packages/core/src/runtime/methods/prompt-admission.ts`：可 steer 的附件
+  guide 透传 attachments 给 `steerTurn`；不可 steer 的 busy guide 直接按 queue 准入并写入
+  回退原因；不再生成 deferred guide。
+- `apps/zcode-cli/packages/core/src/runtime/methods/steering.ts`：`steerTurn` /
+  `drainPendingInput` 继续独占 pending 附件消费；`fallbackPendingGuidesToQueue` 扩展失败原因；新增
   `fallbackProjectedPendingGuidesToQueue` 按事件投影幂等回退遗留 guide；事件均由 Core 独占
   写入。
 - `apps/zcode-cli/packages/core/src/runtime/methods/{turn,compact,rewind-message}.ts`：在终态/
@@ -121,6 +140,9 @@ edit/retry rewind
 
 ## 验收
 
+0. 运行中发送带附件（含附件-only）的 guide：`TurnSteerQueued(admitted=guide)` 保留完整
+   `attachmentRefs`；不进入普通 queue；完整 tool result batch 后 drain 为 guided user row，
+   持久化 file parts，下一 provider request 收到附件内容。
 1. compact 期间发送显式 guide：不进入 pending guide 列表，而是普通队列项；compact 成功
    后被自动提升发送，失败/Stop 后显示在队列面板且可继续/删除。
 2. 请求运行中发送 guide → 模型请求 `TurnError`：事件出现 `TurnSteerDeliveryChanged` 且
@@ -129,9 +151,9 @@ edit/retry rewind
 3. 接 2 编辑/重试并 rewind：队列项仍保留（不随旧分支丢弃、不自动消费），重试新 turn
    可以按普通 queue 恢复发送，不出现永久“等待引导当前任务…”。
 4. 旧投影/异常路径残留的 admitted=guide 项：Turn 终态或 rewind 后转为普通 queue，ID、
-   文本、admission 顺序不变。
+   文本、附件与 admission 顺序不变；历史 `guide.attachmentsUnsupported` 记录可兼容读取。
 5. UI：error/held/compact 状态下 guide 项显示在普通队列面板；常规 active turn 才显示
    待引导列表；compact/goalVerifier 期间不显示暂停按钮。
 6. v4 准入账本对 `requestedDelivery=guide` 的 sendText 记录 requested=guide，Core 事件到
-   达后收敛为真实 admitted/fallback。
+   达后收敛为真实 admitted/fallback；附件 guide 不再预写附件回退原因。
 7. `pnpm typecheck`、`pnpm lint`、`pnpm architecture:check --changed` 与新增/相关单测通过。

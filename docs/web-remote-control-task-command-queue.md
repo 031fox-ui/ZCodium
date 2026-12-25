@@ -46,8 +46,7 @@ edit 或 send-now 不能换成操作 command 的 id。
 持久化时，message metadata 与 session-input ledger 都写完整 `conversationInputIntent`；message anchor
 另写同一个 `sourceCommandId` 供查重索引。旧 `metadata.inputIntent` 仅兼容读取，不是新写入权威格式。
 
-guide 不适用、带 attachments、compact/verifier busy 或 runtime steer reject 时，完整 intent 回退普通
-queue。empty、超限或 runtime reject 返回显式 `rejected/failed`，UI 保留文本和附件。
+guide 支持携带 attachments 并保留到 drain 边界；guide 不适用、compact/verifier busy 或 runtime steer reject 时，完整 intent 回退普通 queue。empty、超限或 runtime reject 返回显式 `rejected/failed`，UI 保留文本和附件。
 
 ## Queue 操作
 

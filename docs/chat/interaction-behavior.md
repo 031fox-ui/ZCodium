@@ -52,7 +52,8 @@ queue head
 消费 guard。
 
 `guide` 是模型/provider 无关的 runtime 能力：它不改写已经发给 provider 的 in-flight 请求，只在
-task 正在 streaming、没有附件且没有 stop 请求时尝试 turn steering。已有普通 queue 表达未来
+task 正在 streaming、active turn 可 steer 且没有 stop 请求时尝试 turn steering；附件（含
+附件-only）随 guide 保留并在 drain 边界按普通用户输入解析与消费。已有普通 queue 表达未来
 product turn 的用户意图，不阻塞显式 guide 进入当前 active turn；两类输入按 delivery 分轨，普通
 queue 的相对顺序保持不变。
 guide 可以在 tool call 出现前提交并等待；只有当前 model step 的全部
@@ -133,8 +134,8 @@ guide admitted
 
 如果当前 turn 在没有形成可用 tool result batch 的情况下 text-only complete、stop 或 interrupted，
 未消费的 guide 必须把同一 `ConversationInputIntent` 原地改投普通 queue；原文、附件、clientId、
-`sourceCommandId`、`queueItemId` 和 admission FIFO 不变。附件/compact/verifier
-busy 不满足 eligibility，或 runtime steer reject 时也走同一 fallback，不能静默丢失。
+`sourceCommandId`、`queueItemId` 和 admission FIFO 不变。compact/verifier busy 或 active turn
+不可 steer 不满足 eligibility，或 runtime steer reject 时也走同一 fallback，不能静默丢失。
 
 模型/provider 维度按不变量剪枝：所有已接入的模型都复用相同 message history 与下一次普通 provider
 request，不能按模型名、provider 名或上游协议格式设置 guide 白名单。

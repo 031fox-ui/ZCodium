@@ -61,7 +61,6 @@ export async function admitPrompt(
 
     const activeTurn = this.activeTurn;
     const canSteer =
-      attachments === undefined &&
       activeTurn?.steerable === true &&
       (options?.queueDelivery === "guide" ||
         options?.delivery === "auto" ||
@@ -70,6 +69,7 @@ export async function admitPrompt(
     if (canSteer) {
       const delivery = options?.queueDelivery === "guide" ? "guide" : undefined;
       return await this.steerTurn({
+        ...(attachments ? { attachments } : {}),
         commandKind: options?.commandKind,
         delivery,
         expectedTurnId: options?.expectedTurnId,
@@ -91,13 +91,9 @@ export async function admitPrompt(
     const fallbackReasonCode =
       options?.intent?.fallbackReasonCode ??
       (requestedGuide
-        ? attachments !== undefined
-          ? "guide.attachmentsUnsupported"
-          : activeTurn?.steerable === true
-            ? undefined
-            : activeTurn
-              ? "guide.turnNotSteerable"
-              : "guide.noActiveTurn"
+        ? activeTurn
+          ? "guide.turnNotSteerable"
+          : "guide.noActiveTurn"
         : undefined);
     const fallbackIntent =
       options?.intent && fallbackReasonCode

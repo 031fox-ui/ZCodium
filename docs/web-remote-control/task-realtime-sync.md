@@ -153,7 +153,7 @@ input 也不再留在 renderer-local queue。owner route 只负责把 command �
 顺序。每个 `ConversationInputIntent` 自包含保存 `sourceCommandId`、`queueItemId`、`clientId`、kind、原文、
 attachments、delivery、顺序和 steer/dispatch 状态。
 
-guide 不适用、带附件、compact/verifier busy 或 runtime steer reject 时，以原字段 fallback 普通 queue。
+guide 支持携带附件并保留到 drain 边界；guide 不适用、compact/verifier busy 或 runtime steer reject 时，以原字段 fallback 普通 queue。
 empty、超限或 runtime reject 返回显式 `rejected/failed`；UI 保留文本与附件。`editQueueItem` 原地更新，
 保留 ID、位置、attachments 与来源 command。
 

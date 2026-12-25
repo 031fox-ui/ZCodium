@@ -888,11 +888,8 @@ export function createConversationV4Gateway(
               ? "guide"
               : "startNow");
       const attachmentRefs = input.attachments;
-      const fallbackReasonCode =
-        input.fallbackReasonCode ??
-        (requestedDelivery === "guide" && attachmentRefs.length > 0
-          ? "guide.attachmentsUnsupported"
-          : undefined);
+      // guide 支持附件；旧记录的 fallbackReasonCode 仍原样保留供历史回放/重试。
+      const fallbackReasonCode = input.fallbackReasonCode;
       const admittedDelivery =
         input.admittedDelivery ??
         (fallbackReasonCode

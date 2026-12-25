@@ -357,7 +357,7 @@ completion-blocking active work，分别表达为 `activeWork.kind=compact` 和 
 | `running, followupMode=queue`                                                                                | 发普通消息                               | 追加到 queue，不打断当前轮                                                                                                                            |
 | `running, followupMode=guide`，满足模型/provider 无关的 runtime eligibility                                  | 发普通消息                               | admission 为 guide；等待完整 tool result batch 后最多内联消费一条，不启动第二个 turn                                                                  |
 | `running, followupMode=guide`，已有普通 queue                                                                | 发普通消息                               | guide 仍进入当前 active turn；既有 queue 作为未来 turn FIFO 保持原相对顺序，不构成 fallback guard                                                     |
-| `running, followupMode=guide`，无 tool batch 即终态，或因附件/Stop/不可 steer active work 不满足 eligibility | 发普通消息                               | 同一 intent 原地回退 queue；保留 payload、IDs 和 admission FIFO；模型/provider 不能作为 fallback guard                                                |
+| `running, followupMode=guide`，无 tool batch 即终态，或因 Stop/compact/verifier busy/不可 steer active work 不满足 eligibility | 发普通消息                               | 同一 intent 原地回退 queue；保留 payload、IDs 和 admission FIFO；模型/provider 不能作为 fallback guard                                                |
 | `running`                                                                                                    | 发 `/goal xxx`                           | 追加到 queue；消费时已有 goal 就更新，没有 goal 就设置                                                                                                |
 | `running`                                                                                                    | 发 `/compact`                            | 以 `kind=compact` 追加到 queue，不打断当前 active work；轮到时才启动 compact                                                                          |
 | `running`                                                                                                    | stop                                     | 当前轮结束为 `completed(interrupted)`；queue 原样保留；`autoDrain=false`                                                                              |
@@ -393,8 +393,8 @@ queue item 是未来用户意图或维护意图，不绑定某一段历史上下
 
 所有端已提交的 busy/running 输入进入同一个 CLI/runtime `CommandInbox` FIFO，顺序以 CLI 串行 admission
 为准。queue item 自包含保存原始 `sourceCommandId`、稳定 `queueItemId`、`clientId`、kind（`sendText` / `sendGoalCommand` / `compact`）、原文、
-attachments、delivery、顺序以及 steer/dispatch 状态。guide 不适用、attachments、compact/verifier busy
-或 runtime steer reject 时按原字段回退普通 queue；empty、超限或 runtime reject 必须显式
+attachments、delivery、顺序以及 steer/dispatch 状态。guide 支持携带附件并保留到 drain 边界；
+guide 不适用、compact/verifier busy 或 runtime steer reject 时按原字段回退普通 queue；empty、超限或 runtime reject 必须显式
 `rejected/failed`，UI 不得先清空 payload。`compact` 消费时必须走 compact lifecycle，只产生
 timeline marker，不生成 real-user row，也不进入 transcript query/edit/retry 语义。
 

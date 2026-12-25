@@ -1,6 +1,6 @@
 // L2：M5 附件命令面——AttachmentRef → TurnAttachment 映射（attachment-refs.ts）、
-// sendText/createSession 携带附件的 core 调用、active turn queue fallback、
-// gateway chunked attachment transaction 的尺寸、顺序、幂等与宿主钩子收口。
+// sendText/createSession 携带附件的 core 调用、guide 附件留存、gateway chunked
+// attachment transaction 的尺寸、顺序、幂等与宿主钩子收口。
 // 模式对齐 v4-native-commands.test.ts（fake app/record/host → executor → 断言 core 调用）。
 import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
@@ -301,7 +301,7 @@ describe("v4 原生 sendText（附件）", () => {
     );
   });
 
-  it("运行中仅附件：同 sourceCommandId/附件回退 CLI queue，不丢 payload", async () => {
+  it("运行中仅附件：guide 请求携带完整 payload 交给 Core 判断，不再预判附件回退", async () => {
     const app = makeApp({
       sendInput: vi.fn().mockResolvedValue({
         kind: "queued",
@@ -321,15 +321,17 @@ describe("v4 原生 sendText（附件）", () => {
       }),
       expect.objectContaining({
         inputId: "cmd-1",
+        queueDelivery: "guide",
         intent: expect.objectContaining({
           sourceCommandId: "cmd-1",
           clientId: "cli",
           attachmentRefs: [pathRef],
           requestedDelivery: "guide",
-          fallbackReasonCode: "guide.attachmentsUnsupported",
+          admittedDelivery: "guide",
         }),
       }),
     );
+    expect(app.sendInput.mock.calls[0]?.[1]?.intent).not.toHaveProperty("fallbackReasonCode");
     expect(app.steerTurn).not.toHaveBeenCalled();
     expect(app.enqueueDeferredInput).not.toHaveBeenCalled();
   });
