@@ -997,9 +997,9 @@ export class ProductProjection {
   }
 
   /**
-   * 请求错误态重试：直接解析最近一轮真实用户输入的 canonical editTarget。
-   * 模型请求可能在生成任何 assistantText 行之前就失败；此时没有 row.actions.canRetry
-   * 可挂靠，但 user 行的 editTarget 已由 TurnStarted 注册，仍可安全 rewind+重发。
+   * retryLastTurn：只校验当前处于请求错误态，且最新 turnHeader 为 failed。
+   * 重试改为在当前历史续跑模型请求，不 rewind、不重发用户输入，因此不再依赖
+   * realUser userInput 或 canonical editTarget；model-only 续跑轮失败后也能再次解析。
    */
   resolveLatestRetryTarget(): ConversationRowTargetResolution {
     const { phase, lastError, canStop } = this.snapshot.control;
@@ -1011,43 +1011,14 @@ export class ProductProjection {
       return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
     }
     const rows = this.snapshot.rows.window;
-    // 只允许重发「最后一轮」的真实用户输入；若最新 turn 是 model-only 失败（如 goal
-    // continuation），绝不能跨轮回退到更早的用户消息。
-    let latestTurnId: string | null = null;
     for (let index = rows.length - 1; index >= 0; index -= 1) {
       const row = rows[index]!;
       if (row.kind === "turnHeader") {
-        if (row.state !== "failed") {
+        if (row.state !== "failed" || row.executionKind === "controlOnly") {
           return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
         }
-        latestTurnId = row.turnId;
-        break;
+        return { ok: true, action: "retryTurn", row };
       }
-    }
-    if (!latestTurnId) {
-      return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
-    }
-    for (let index = rows.length - 1; index >= 0; index -= 1) {
-      const row = rows[index]!;
-      if (
-        row.turnId !== latestTurnId ||
-        row.kind !== "userInput" ||
-        row.origin !== "realUser"
-      ) {
-        continue;
-      }
-      const entityId = this.entityIdByRowId.get(row.rowId);
-      const editTarget = entityId ? this.editTargetByEntityId.get(entityId) : undefined;
-      if (!editTarget) {
-        return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
-      }
-      return {
-        ok: true,
-        action: "retryTurn",
-        row,
-        messageId: editTarget.transcriptMessageId,
-        editTarget,
-      };
     }
     return { ok: false, status: "rejected", reasonCode: "guard.actionUnavailable" };
   }

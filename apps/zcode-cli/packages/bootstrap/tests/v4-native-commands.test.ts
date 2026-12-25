@@ -4,7 +4,10 @@
 import { SessionEventType, type SessionEvent } from "@zcode/contracts";
 import { describe, expect, it, vi } from "vitest";
 import type { CommandEnvelope } from "@zcode/shared/zcode-protocol-v4";
-import { createInputFacade } from "../src/app/input-facade.js";
+import {
+  createInputFacade,
+  RETRY_INTERRUPTED_REQUEST_PROMPT,
+} from "../src/app/input-facade.js";
 import type { SendInputOptions } from "../src/app/types.js";
 import { V4CommandExecutor } from "../src/zcode-protocol-v4/commands/executor.js";
 import { V4PromptRejectedError } from "../src/zcode-protocol-v4/commands/prompt-turn.js";
@@ -306,6 +309,38 @@ describe("v4 原生 sendText", () => {
         offPeakTaskId: "off-peak-task-1",
         offPeakRunType: "init",
         modelExecution,
+      }),
+    );
+  });
+
+  it("retryInterruptedRequest 使用空输入 model-only 续跑，不重放用户消息", async () => {
+    const completion = Promise.resolve({});
+    const runtime = {
+      executeTurn: vi.fn().mockReturnValue(completion),
+    };
+    const prepareUserExecutionBoundary = vi.fn(async () => {});
+    const facade = createInputFacade({
+      logger: { warn: vi.fn() } as never,
+      prepareUserExecutionBoundary,
+      runtime: runtime as never,
+      sessionId: "s1" as never,
+      traceContext: { traceId: "trace-1" } as never,
+    });
+
+    await facade.retryInterruptedRequest({
+      inputId: "cmd-retry",
+      traceContext: { traceId: "trace-1" } as never,
+    });
+
+    expect(prepareUserExecutionBoundary).toHaveBeenCalledTimes(1);
+    expect(runtime.executeTurn).toHaveBeenCalledWith(
+      RETRY_INTERRUPTED_REQUEST_PROMPT,
+      undefined,
+      expect.objectContaining({
+        inputId: "cmd-retry",
+        inputSource: "model_retry",
+        inputVisibility: "model-only",
+        skipUserPromptSubmitHooks: true,
       }),
     );
   });

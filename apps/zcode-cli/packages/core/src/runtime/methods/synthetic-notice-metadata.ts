@@ -68,6 +68,7 @@ function syntheticUserNoticeKind(source: SyntheticUserMessageSource): MessageSem
     case "goal_state_change":
       return "system_reminder";
     case "goal-continuation":
+    case "model_retry":
       return "system_reminder";
     case "agent_listing_delta":
     case "plugin_reference":

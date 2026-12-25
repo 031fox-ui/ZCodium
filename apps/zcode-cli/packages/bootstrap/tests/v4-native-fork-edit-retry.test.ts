@@ -1373,21 +1373,14 @@ describe("v4 原生 retryTurn", () => {
     expect(record.app.sendInput).toHaveBeenCalled();
   });
 
-  it("retryLastTurn：无 assistant 行时由 host 解析最近真实用户输入并 rewind+重发", async () => {
-    const app = makeApp();
+  it("retryLastTurn：调用模型续跑入口，不 rewind、不重发用户输入", async () => {
+    const retryInterruptedRequest = vi.fn().mockResolvedValue(undefined);
+    const app = makeApp({ retryInterruptedRequest });
     const record = makeRecord({ app });
     const resolveLatestRetryTarget = vi.fn().mockReturnValue({
       ok: true,
       action: "retryTurn",
-      row: {} as never,
-      messageId: "msg-user-failed",
-      editTarget: {
-        entityId: "msg-user-failed",
-        productTurnId: "msg-user-failed",
-        transcriptMessageId: "msg-user-failed",
-        coveredByStableCompact: false,
-        intent: { kind: "sendText", text: "失败的原始问题" },
-      },
+      row: { kind: "turnHeader", state: "failed", turnId: "turn-failed" } as never,
     });
     const host = makeHost(record, { resolveLatestRetryTarget });
 
@@ -1395,22 +1388,22 @@ describe("v4 原生 retryTurn", () => {
     await settle();
 
     expect(resolveLatestRetryTarget).toHaveBeenCalledWith("s1");
-    expect(app.runtime.rewindConversationToMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ targetMessageId: "msg-user-failed" }),
-    );
-    expect(app.sendInput).toHaveBeenCalledWith(
-      expect.objectContaining({ text: "失败的原始问题" }),
+    expect(retryInterruptedRequest).toHaveBeenCalledWith(
       expect.objectContaining({ inputId: "cmd-1" }),
     );
+    expect(app.runtime.rewindConversationToMessage).not.toHaveBeenCalled();
+    expect(app.sendInput).not.toHaveBeenCalled();
   });
 
-  it("retryLastTurn：投影无失败目标时拒绝，不截断也不重发", async () => {
-    const app = makeApp();
+  it("retryLastTurn：投影非错误态时拒绝，不启动续跑也不截断", async () => {
+    const retryInterruptedRequest = vi.fn().mockResolvedValue(undefined);
+    const app = makeApp({ retryInterruptedRequest });
     const record = makeRecord({ app });
     const host = makeHost(record, { resolveLatestRetryTarget: () => null });
     await expect(
       new V4CommandExecutor(host).execute(envelope("retryLastTurn", {})),
     ).rejects.toThrow(V4RetryLastTurnUnavailableError);
+    expect(retryInterruptedRequest).not.toHaveBeenCalled();
     expect(app.runtime.rewindConversationToMessage).not.toHaveBeenCalled();
     expect(app.sendInput).not.toHaveBeenCalled();
   });

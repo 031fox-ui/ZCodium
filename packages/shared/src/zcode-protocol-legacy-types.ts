@@ -19,6 +19,7 @@ export const zcodeSyntheticUserMessageSourceSchema = z.enum([
   "fork",
   "goal_state_change",
   "goal-continuation",
+  "model_retry",
   "plugin_reference",
   "bot_topic_context",
   "rewind",

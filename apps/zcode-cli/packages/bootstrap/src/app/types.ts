@@ -413,6 +413,11 @@ export interface ZCodeApp {
   updateTargetStatus(status: GoalStatus): Promise<SessionGoal | null>;
   clearTarget(): Promise<boolean>;
   continueActiveTarget(options?: SubmitPromptOptions): Promise<TurnResult | null>;
+  /**
+   * 错误态重试：在当前 canonical 消息历史上重新发起模型请求。
+   * 不 rewind、不重发用户输入、不生成可见 user row；内部续跑指令以 model-only 方式进入模型历史。
+   */
+  retryInterruptedRequest?(options?: SubmitPromptOptions): Promise<void>;
   recordInputHistory(
     input: PromptInput,
     kind?: InputHistoryKind,

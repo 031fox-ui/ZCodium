@@ -86,7 +86,7 @@ export class V4RetryTargetNotLatestError extends Error {
   }
 }
 
-/** retryLastTurn：当前不在请求中断/失败态或没有可解析的最近真实用户输入。 */
+/** retryLastTurn：当前不在请求中断/失败态，或 app 未提供模型续跑入口。 */
 export class V4RetryLastTurnUnavailableError extends Error {
   readonly reasonCode = "guard.actionUnavailable";
 
@@ -348,9 +348,9 @@ async function retryTurn(
 }
 
 /**
- * retryLastTurn：输入框错误态重试。模型请求可能在生成 assistantText 行之前失败，
- * 不能依赖 row.actions.canRetry；改为让 host 解析当前失败投影里最近 realUser 输入的
- * canonical editTarget，后续仍复用同一套 preflight/rewind/重发原语。
+ * retryLastTurn：输入框错误态重试。它继续当前请求，而不是重发用户消息：
+ * 只校验最新 turn failed，然后以 model-only 内部续跑指令在当前 canonical 历史上重新发起模型请求。
+ * 不 rewind、不追加可见 user row，因此已完成工具结果和中间进度不会丢。
  */
 async function retryLastTurn(
   host: V4CommandCoreHost,
@@ -358,10 +358,17 @@ async function retryLastTurn(
 ): Promise<CommandResult | undefined> {
   const record = requireRecord(host, envelope.sessionId);
   const resolution = host.resolveLatestRetryTarget?.(record.app.sessionId) ?? null;
-  if (!resolution?.ok || !resolution.editTarget) {
+  if (!resolution?.ok) {
     throw new V4RetryLastTurnUnavailableError();
   }
-  await rerunCanonicalTarget(host, record, envelope, resolution.editTarget);
+  const retryInterruptedRequest = record.app.retryInterruptedRequest;
+  if (!retryInterruptedRequest) {
+    throw new V4RetryLastTurnUnavailableError();
+  }
+  await retryInterruptedRequest({
+    inputId: envelope.commandId,
+    traceContext: record.traceContext,
+  });
   return undefined;
 }
 

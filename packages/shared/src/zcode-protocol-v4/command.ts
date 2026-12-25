@@ -188,7 +188,7 @@ export const commandPayloadSchemas = {
     })
     .superRefine(requireModelSelectionForExecution),
   retryTurn: z.object({ target: conversationRowTargetSchema }),
-  // 输入框错误态重试：重发最近一轮真实用户输入（无需先有 assistantText 行）。
+  // 输入框错误态重试：在当前历史上下文继续模型请求，不 rewind、不重发用户输入。
   retryLastTurn: z.object({}),
   // 输入框暂停/继续：只翻转当前 active turn 的暂停门，不取消 turn、不触发 CAS。
   setTurnPaused: z.object({ paused: z.boolean() }),
