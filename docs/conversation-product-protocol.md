@@ -456,7 +456,7 @@ background result 真正触发 model-only wake 时，无论 live 还是 cold 都
 | `queue` | 是   | 后续普通文本进入 CLI 权威 queue，等待当前 active turn 完成或用户显式 `sendQueuedNow`                               |
 | `guide` | 否   | 符合条件的后续普通文本进入 agent-side turn steering，作为当前 active turn 的后续引导；不符合条件时回退到 CLI queue |
 
-`guide` 模式不表示可以改写已经发给 provider 的 in-flight 请求。它只允许把完整 input intent 提交给运行时的 turn-steer 机制，等待运行时确认注入、拒绝或回退。guide 不适用、带 attachments、compact/verifier busy 或 runtime 拒绝 steer 时，必须以原字段回退 CLI queue。empty、超限或 admission/runtime reject 必须返回显式 `rejected/failed`，让 UI 保留文本与附件。无论是 `queue` 还是 `guide`，用户输入都必须保留：不能从 composer 或临时状态消失后，既不在 queue/guided row/transcript 中，也没有显式 `rejected/failed/discarded` 结果。
+`guide` 模式不表示可以改写已经发给 provider 的 in-flight 请求。它只允许把完整 input intent 提交给运行时的 turn-steer 机制，等待运行时确认注入、拒绝或回退；附件（含附件-only）随 guide 进入 pending 车道，在完整 tool result batch 后的 drain 边界与普通用户输入使用同一附件解析与历史组装。guide 不适用、compact/verifier busy 或 runtime 拒绝 steer 时，必须以原字段回退 CLI queue。empty、超限或 admission/runtime reject 必须返回显式 `rejected/failed`，让 UI 保留文本与附件。无论是 `queue` 还是 `guide`，用户输入都必须保留：不能从 composer 或临时状态消失后，既不在 queue/guided row/transcript 中，也没有显式 `rejected/failed/discarded` 结果。
 
 运行时确认注入一条 guide 后，产品轮次不变，但 CLI 必须在 `turnHeader.workSegments` 中关闭上一 visual work segment，并以 guided user 的稳定实体 ID 开启新 segment。UI 为每个 segment 独立展示和折叠“已工作/工作中”；这只是工作区边界，不改变最终 assistant 的 fork/retry/action 归属。
 

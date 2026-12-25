@@ -186,7 +186,7 @@ describe("AgentRuntime prompt admission", () => {
     expect(requests.at(-1)?.context).not.toContain("provider-c/model-c");
   });
 
-  it("falls back an explicit guide to ordinary queue when active turn is not steerable", async () => {
+  it("falls back an explicit guide with attachments to ordinary queue when active turn is not steerable", async () => {
     const sessionId = createSessionId("prompt-admission-guide-non-steerable");
     const eventStore = createTestSessionEventStore();
     const modelGate = deferred<unknown>();
@@ -222,21 +222,38 @@ describe("AgentRuntime prompt admission", () => {
     expect(activeTurn).toBeDefined();
     activeTurn!.steerable = false;
 
-    const guide = await runtime.admitPrompt("guide while not steerable", undefined, {
-      ...admissionOptions("guide-fallback"),
-      queueDelivery: "guide",
-      intent: {
-        sourceCommandId: "guide-fallback",
-        queueItemId: "guide-fallback",
-        clientId: "desktop",
-        kind: "sendText",
-        text: "guide while not steerable",
-        admissionSeq: 1,
-        admittedAt: 1,
-        requestedDelivery: "guide",
-        admittedDelivery: "guide",
+    const attachmentRefs = [
+      { ref: "artifact://guide-fallback", fileName: "notes.txt", mime: "text/plain", bytes: 9 },
+    ];
+    const guide = await runtime.admitPrompt(
+      "guide while not steerable",
+      [
+        {
+          type: "file",
+          content: "note body",
+          path: "notes.txt",
+          filename: "notes.txt",
+          mimeType: "text/plain",
+          sizeBytes: 9,
+        },
+      ],
+      {
+        ...admissionOptions("guide-fallback"),
+        queueDelivery: "guide",
+        intent: {
+          sourceCommandId: "guide-fallback",
+          queueItemId: "guide-fallback",
+          clientId: "desktop",
+          kind: "sendText",
+          text: "guide while not steerable",
+          admissionSeq: 1,
+          admittedAt: 1,
+          requestedDelivery: "guide",
+          admittedDelivery: "guide",
+          attachmentRefs,
+        },
       },
-    });
+    );
     expect(guide.kind).toBe("queued");
 
     const events = await eventStore.getEvents(sessionId);
@@ -249,6 +266,7 @@ describe("AgentRuntime prompt admission", () => {
         requestedDelivery: "guide",
         admittedDelivery: "queue",
         fallbackReasonCode: "guide.turnNotSteerable",
+        attachmentRefs,
       },
     });
     expect(activeTurn).toMatchObject({ steerable: false });
@@ -264,6 +282,7 @@ describe("AgentRuntime prompt admission", () => {
           requestedDelivery: "guide",
           admittedDelivery: "queue",
           fallbackReasonCode: "guide.turnNotSteerable",
+          attachmentRefs,
         },
       },
     ]);
@@ -272,6 +291,113 @@ describe("AgentRuntime prompt admission", () => {
     if (first.kind === "started") await first.completion;
     expect(modelCalls).toBe(1);
   });
+
+  it.each([
+    { label: "text+attachment", input: "check attachment" },
+    { label: "attachment-only", input: "" },
+  ])(
+    "admits $label guide inline and drains the attachment into the next request",
+    async ({ label, input }) => {
+      const sessionId = createSessionId(`prompt-admission-guide-attachment-${label}`);
+      const eventStore = createTestSessionEventStore();
+      const modelGate = deferred<unknown>();
+      const requests: unknown[] = [];
+      const runtime = new AgentRuntime(
+        sessionId,
+        {
+          mode: "build",
+          modelSelection: { providerId: "test-provider", modelId: "test-model" },
+        },
+        {
+          eventStore,
+          modelFactory: createTestModelFactory({
+            async generateText(request) {
+              requests.push(request);
+              if (requests.length === 1) await modelGate.promise;
+              return {
+                finishReason: "stop",
+                text: requests.length === 1 ? "working" : "continued",
+                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+              };
+            },
+          } as never),
+        },
+      );
+
+      const first = await runtime.admitPrompt(
+        "first",
+        undefined,
+        admissionOptions(`first-${label}`),
+      );
+      for (let attempt = 0; attempt < 100 && !runtime.getActiveTurnInfo(); attempt += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect(runtime.getActiveTurnInfo()).toBeDefined();
+
+      const pendingInputId = `guide-${label}`;
+      const attachmentRefs = [
+        { ref: "artifact://notes", fileName: "notes.txt", mime: "text/plain", bytes: 13 },
+      ];
+      const guide = await runtime.admitPrompt(
+        input,
+        [
+          {
+            type: "file",
+            content: "attachment body",
+            path: "notes.txt",
+            filename: "notes.txt",
+            mimeType: "text/plain",
+            sizeBytes: 15,
+          },
+        ],
+        {
+          ...admissionOptions(pendingInputId),
+          queueDelivery: "guide",
+          intent: {
+            sourceCommandId: pendingInputId,
+            queueItemId: pendingInputId,
+            clientId: "desktop",
+            kind: "sendText",
+            text: input,
+            admissionSeq: 1,
+            admittedAt: 1,
+            requestedDelivery: "guide",
+            admittedDelivery: "guide",
+            attachmentRefs,
+          },
+        },
+      );
+      expect(guide.kind).toBe("queued");
+
+      const queued = (await eventStore.getEvents(sessionId)).find(
+        (event) => event.type === SessionEventType.TurnSteerQueued,
+      );
+      expect(queued?.payload).toMatchObject({
+        delivery: "guide",
+        pendingInputId,
+        intent: {
+          requestedDelivery: "guide",
+          admittedDelivery: "guide",
+          attachmentRefs,
+        },
+      });
+      expect(
+        (queued?.payload as { intent?: Record<string, unknown> }).intent,
+      ).not.toHaveProperty("fallbackReasonCode");
+      expect(
+        (
+          runtime as unknown as {
+            activeTurn?: { pendingInputs: Array<{ id: string; attachments?: unknown[] }> };
+          }
+        ).activeTurn?.pendingInputs.find((item) => item.id === pendingInputId)?.attachments,
+      ).toHaveLength(1);
+
+      modelGate.resolve(undefined);
+      if (first.kind === "started") await first.completion;
+      expect(requests).toHaveLength(2);
+      expect(JSON.stringify(requests[1])).toContain("attachment body");
+    },
+  );
 
   it("treats a runtime command drain as busy even without an active turn", async () => {
     const runtime = createRuntime("prompt-admission-drain", async () => ({

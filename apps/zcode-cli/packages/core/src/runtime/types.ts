@@ -569,7 +569,7 @@ export type PromptAdmissionOptions = ExecuteTurnOptions & {
   commandKind?: "sendText" | "sendGoalCommand" | "compact";
   delivery?: "auto" | "start_turn" | "steer_active_turn";
   expectedTurnId?: TurnId;
-  /** busy 时的产品队列语义；附件或不可 steer 时由 Core 回退 queue。 */
+  /** busy 时的产品队列语义；不可 steer 时由 Core 回退 queue，附件随 guide pending 车道保留。 */
   queueDelivery?: "guide" | "queue";
   /** 强制进入 FIFO；用于携带只能在未来独立 turn 安装的临时运行模型。 */
   requireQueue?: boolean;

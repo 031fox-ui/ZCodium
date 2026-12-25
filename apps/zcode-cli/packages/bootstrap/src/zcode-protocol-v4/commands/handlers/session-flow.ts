@@ -232,9 +232,6 @@ async function sendText(
       requestedDelivery:
         payload.requestedDelivery ??
         (routingMode === "guide" ? "guide" : routingMode === "enqueue" ? "queue" : "startNow"),
-      ...(payload.requestedDelivery !== "guide" && routingMode === "guide" && attachments?.length
-        ? { fallbackReasonCode: "guide.attachmentsUnsupported" }
-        : {}),
       attachmentRefs: payload.attachments,
       sharedContextRefs: payload.context_refs,
       ...(payload.source ? { source: payload.source } : {}),

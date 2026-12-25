@@ -192,7 +192,7 @@ CommandInbox admission
   -> transcript message anchor(sourceCommandId=S)
 ```
 
-guide 不适用、带附件、compact/verifier busy 时必须保留完整 intent 回退普通 queue。empty/oversize/runtime reject 必须返回 `rejected/failed`，不能先清 UI 再丢 payload。
+guide 不适用、compact/verifier busy 时必须保留完整 intent 回退普通 queue；带附件的 eligible guide 保留附件引用并进入 pending 车道，在 drain 边界与普通用户输入同一路径消费。empty/oversize/runtime reject 必须返回 `rejected/failed`，不能先清 UI 再丢 payload。
 
 `editQueueItem` 原地更新，保留 `queueItemId/sourceCommandId/clientId/order/attachments`；只改明确提交的新字段。`sendQueuedNow` 是：
 
