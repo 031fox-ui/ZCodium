@@ -998,8 +998,8 @@ export class ProductProjection {
 
   /**
    * retryLastTurn：只校验当前处于请求错误态，且最新 turnHeader 为 failed。
-   * 重试改为在当前历史续跑模型请求，不 rewind、不重发用户输入，因此不再依赖
-   * realUser userInput 或 canonical editTarget；model-only 续跑轮失败后也能再次解析。
+   * 重试在当前 canonical 历史上原样重发模型请求，不 rewind、不重发也不新增任何用户消息，
+   * 因此不依赖 realUser userInput 或 canonical editTarget；连续失败仍可再次解析。
    */
   resolveLatestRetryTarget(): ConversationRowTargetResolution {
     const { phase, lastError, canStop } = this.snapshot.control;

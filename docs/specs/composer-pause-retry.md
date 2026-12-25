@@ -9,9 +9,10 @@
 ### 请求中断重试（`composerRetryButtonEnabled`，默认 true）
 
 - 仅当当前会话处于请求中断/失败态（`control.phase === "error"` 或 `control.lastError !== null`，且当前不可停止）时，在输入框右下角发送按钮旁显示「重试」按钮。
-- 点击重试是继续当前请求，不是重发用户消息：服务端只在当前 canonical 历史（含失败前已提交的 assistant / tool 消息）上重新发起模型请求，不执行 rewind、不截断对话、不重复写入或展示上一条用户输入。
-- 续跑轮必须使用 model-only 语义（`inputVisibility: "model-only"`），不产生可见 user row；失败前已提交的工具结果、文件改动与上下文原样保留。内部续跑指令仅作为模型可见的合成输入，不进入可见对话。
-- 重试后如果再次失败，按钮重新出现，可再次点击；连续多次重试同样走同一条 `retryLastTurn` 命令，不依赖是否还能解析到最近真实用户输入。
+- 点击重试是继续当前请求，不是重发用户消息：服务端只在当前 canonical 历史（含失败前已提交的 assistant / tool 消息）上原样重发上一模型请求，不执行 rewind、不截断对话、不重复写入或展示上一条用户输入。
+- 重发轮不新增任何用户消息（可见或 model-only 合成输入都不写）；`TurnStarted` 用 model-only 只让投影从 error 回到 running，不生成 userInput 行。失败前已提交的工具结果、文件改动与上下文原样保留。
+- provider 请求与失败请求逐条一致：前缀缓存可命中、消息块顺序不变。`output_style` 等非幂等 per-turn 注入在重发轮按「最近一条同源附件正文相同则跳过」去重，连续重试不会累积重复附件。
+- 重试后如果再次失败，按钮重新出现，可再次点击；连续多次重试同样走同一条 `retryLastTurn` 命令，每次都从同一份 canonical 历史重发。
 - 重试是 CAS 命令（携带 `baseRevision`/`baseLogEpoch`）；点击期间按钮进入 pending 禁用态，失败 ACK 不吞掉按钮。
 - 运行中、正常完成、草稿态不显示该按钮。关闭开关后不渲染该按钮，协议命令仍保留。
 
@@ -69,10 +70,18 @@ native fork-edit-retry handler
         │   → ProductProjection 只校验最新 turnHeader 为 failed，不解析/重发 user row
         ▼
 app.retryInterruptedRequest
-        │ → Core executeTurn(内部续跑指令, { inputVisibility: "model-only" })
+        │ → Core runtime.retryInterruptedRequest()
+        │   executeTurn("", { skipInputRecord: true, assistantParentMessageId,
+        │                      reuseCommittedRequest: true, inputVisibility: "model-only" })
         ▼
-沿用当前 canonical 消息历史（含已提交 assistant / tool 消息）重新发起模型请求
+沿用当前 canonical 消息历史原样重发上一模型请求（零新增用户消息）
 ```
+
+重发轮的身份取舍：
+
+- 失败轮已经终态收口，重发是一个新的 model-only turn：`TurnStarted.messageId` 用新 id 建立独立重试轮，assistant / tool 行的 parent 指回失败轮的真实触发消息。
+- 因为没有持久 user 消息作为轮起点，冷恢复的 transcript hydration 会把重发轮 assistant 并入上一个用户轮：内容不丢，仅轮分组与 footer 汇总和 live 不同。这是「零隐藏消息」的代价；不采用持久 model-only carrier，避免冷恢复把它重新注入模型历史。
+- 上下文压缩仍按阈值执行：未达阈值时重发请求与失败轮逐条一致；达到阈值时以压缩后的历史重发（从上下文超限错误恢复所必需），此时缓存会在压缩点之后失效。
 
 ## 接口与所有权
 
@@ -83,16 +92,18 @@ app.retryInterruptedRequest
 - `apps/zcode-cli/packages/core/src/runtime/methods/turn-loop.ts`：循环边界 `waitWhileTurnPaused`；恢复后 `drainInlineGuideForNextRequest`。当前步骤完成后才挂起，不打断模型流或工具。
 - `apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/product-projection.ts`：消费 `TurnPausedChanged` 更新 `control.turnPaused`；TurnStarted/Complete/Error 清空；冷恢复忽略；新增 `resolveLatestRetryTarget()`。
 - `apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/commands/handlers/session-flow.ts`：`setTurnPaused` handler → `app.setTurnPaused`。
-- `apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/commands/handlers/fork-edit-retry.ts`：`retryLastTurn` handler 只校验错误态，调用 app 的模型续跑入口；不再复用 retryTurn 的 rewind/重发原语。
-- `apps/zcode-cli/packages/bootstrap/src/app/{input-facade,types}.ts`：新增 `retryInterruptedRequest`，以内部续跑指令、model-only 方式调用 Core `executeTurn`，不产生可见用户消息。
+- `apps/zcode-cli/packages/core/src/runtime/methods/turn.ts`：新增 `retryInterruptedRequest`；解析失败轮触发消息作为 assistant parent，`skipInputRecord + reuseCommittedRequest` 原样重发，零新增用户消息。
+- `apps/zcode-cli/packages/core/src/runtime/methods/turn-loop.ts`：`reuseCommittedRequest` 轮跳过重复的 `output_style` 公告，保证重试请求与失败请求逐条一致。
+- `apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/commands/handlers/fork-edit-retry.ts`：`retryLastTurn` handler 只校验错误态，调用 app 的原样重发入口；不复用 retryTurn 的 rewind/重发原语。
+- `apps/zcode-cli/packages/bootstrap/src/app/{input-facade,types}.ts`：`retryInterruptedRequest` 委托 Core 新入口；不写任何用户消息、不注入续跑指令。
 - `apps/zcode-cli/packages/bootstrap/src/zcode-protocol-v4/product-projection.ts`：`resolveLatestRetryTarget` 只要求最新 turnHeader 为 failed，不依赖 realUser canonical editTarget。
 - `packages/ui/src/v4/{SessionPane,ConversationComposer}.tsx`：读取 `useSettings()`；按钮、暂停发送 guide + 恢复顺序、重试调用。
 - `packages/ui/src/settings/AgentBehaviorSection.tsx` + `packages/ui/src/SettingsPage.tsx` + shared settings schema/protocol/i18n/test-ids：两个默认开启的「自定义修改」开关。
 
 ## 验收
 
-- 模型请求出错后，输入框右下角出现重试按钮；点击后发出 `retryLastTurn` 并在当前历史上下文继续模型请求，不重发上一条用户消息、不截断对话、不丢已完成工具结果；失败再次出现且可再次点击。
-- 续跑轮不产生新的可见 user row；失败轮之前已经提交的 assistant / tool 消息仍进入下一次 provider request。
+- 模型请求出错后，输入框右下角出现重试按钮；点击后发出 `retryLastTurn` 并在当前历史原样重发模型请求，不重发也不新增任何用户消息、不截断对话、不丢已完成工具结果；连续失败可再次点击。
+- 重发轮不产生 userInput 行；失败轮之前已经提交的 assistant / tool 消息仍进入下一次 provider request；连续重试的请求与首次失败请求逐条一致（含 `output_style` 不重复），前缀缓存与消息块顺序不变。
 - 会话运行中右下角出现暂停按钮；点击后当前步骤/工具结束即挂起，界面显示「继续」，不再发起下一次模型请求，且会话未结束、计时连续。
 - 暂停中发送提示词：先以 guide 插话且 ACK accepted，再自动恢复；恢复后的下一次请求包含该提示词。
 - 暂停中不输入内容点继续：恢复后续跑，无多余事件/轮次切换。

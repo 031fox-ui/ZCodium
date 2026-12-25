@@ -56,6 +56,7 @@ import type {
   ParsedRewindCommand,
   PermissionDecisionResult,
   ResolvedTurnAttachment,
+  RetryInterruptedRequestOptions,
   SelectionSideChatCreateOptions,
   StableConversationForkOptions,
   TurnResult,
@@ -90,6 +91,7 @@ export interface AgentRuntimeTurnMethods {
     attachments?: TurnState["attachments"],
     options?: ExecuteTurnOptions,
   ): Promise<TurnResult>;
+  retryInterruptedRequest(options?: RetryInterruptedRequestOptions): Promise<TurnResult>;
   executeTurnCommand(
     input: string,
     attachments?: TurnState["attachments"],

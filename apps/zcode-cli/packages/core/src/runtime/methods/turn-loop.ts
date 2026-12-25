@@ -25,6 +25,7 @@ import {
   systemReminderAttachmentEntry,
   todoReminderRuntimeMetadata,
 } from "../../agent/message-history.js";
+import type { RuntimeMessageEntry } from "../../agent/message-history.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { runModelBackedTurnStep } from "./turn-model-step.js";
 import { drainInlineGuideForNextRequest } from "./turn-guide-drain.js";
@@ -47,6 +48,20 @@ import {
   commitTurnRequestEntries,
   filterOutputTokenContinuationEntries,
 } from "./turn-output-token-continuation.js";
+
+/** 历史里最近一条指定来源的 runtime attachment 正文；用于避免重复公告同一设置。 */
+function latestRuntimeAttachmentContent(
+  entries: readonly RuntimeMessageEntry[],
+  source: "output_style",
+): string | undefined {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const entry = entries[index]!;
+    if (entry.kind !== "attachment") continue;
+    if (entry.metadata?.source !== source) continue;
+    return entry.content;
+  }
+  return undefined;
+}
 
 async function waitWhileTurnPaused(
   runtime: AgentRuntimeInternal,
@@ -207,9 +222,16 @@ export async function runRegularTurnLoop(
       state.modelStepCount === 0
         ? buildRuntimeOutputStyleReminderBody(state.turnOutputStyle)
         : null;
-    if (outputStyleReminderBody) {
-      // output_style 是 provider-visible 的当前 turn runtime attachment，
-      // 需要进入内存历史参与后续 request 的增量轨迹；但不把它落 session。
+    // output_style 是 provider-visible 的当前 turn runtime attachment，普通 turn 每轮
+    // 重新公告以保持近期性。但原样重发（错误态重试）必须让请求与失败轮逐条一致：
+    // 最近一条同源附件正文相同时不再追加，避免连续重试膨胀请求尾部、破坏前缀缓存；
+    // 用户切换输出风格（正文不同）时仍会追加新公告。
+    if (
+      outputStyleReminderBody &&
+      (!state.reuseCommittedRequest ||
+        latestRuntimeAttachmentContent(state.turnRequestState.entries, "output_style") !==
+          outputStyleReminderBody)
+    ) {
       commitTurnRequestEntries(this, state.turnRequestState, [
         systemReminderAttachmentEntry("output_style", outputStyleReminderBody),
       ]);
