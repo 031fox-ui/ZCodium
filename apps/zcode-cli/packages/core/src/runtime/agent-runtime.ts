@@ -118,6 +118,7 @@ import type {
   RuntimeTurnFileChangeMap,
   ResumeSessionOptions,
   ResumeSessionResult,
+  RetryInterruptedRequestOptions,
   SelectionSideChatCreateOptions,
   StableConversationForkOptions,
   StopActiveForegroundExecutionOptions,
@@ -658,6 +659,7 @@ export interface AgentRuntime {
     attachments?: TurnState["attachments"],
     options?: ExecuteTurnOptions,
   ): Promise<TurnResult>;
+  retryInterruptedRequest(options?: RetryInterruptedRequestOptions): Promise<TurnResult>;
   scheduleTools(toolCalls: ToolCall[]): Promise<ToolSchedule>;
   executeTools(
     toolCalls: ToolCall[],

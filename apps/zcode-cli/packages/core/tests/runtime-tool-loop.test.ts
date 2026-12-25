@@ -14167,7 +14167,7 @@ describe("AgentRuntime tool loop", () => {
     );
   });
 
-  it("retry continuation keeps committed tool results and user history without replaying input", async () => {
+  it("retry resends the failed request over committed tool results without any new input", async () => {
     const sessionId = createSessionId("runtime-retry-continuation-keeps-tools");
     const eventStore = createTestSessionEventStore();
     const registry = createToolRegistry();
@@ -14185,7 +14185,8 @@ describe("AgentRuntime tool loop", () => {
       handler: async () => "tool-result-preserved",
     });
     let modelCallCount = 0;
-    let continuationMessages: any[] = [];
+    let failedRequestMessages: any[] = [];
+    let retryMessages: any[] = [];
     const runtime = createTestAgentRuntime(
       sessionId,
       { mode: "yolo", workingDirectory: "/tmp/zcode-retry-continuation" },
@@ -14204,8 +14205,11 @@ describe("AgentRuntime tool loop", () => {
                 usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
               };
             }
-            if (modelCallCount === 2) throw new Error("network down after tool");
-            continuationMessages = request.messages;
+            if (modelCallCount === 2) {
+              failedRequestMessages = request.messages;
+              throw new Error("network down after tool");
+            }
+            retryMessages = request.messages;
             return {
               finishReason: "stop",
               providerMetadata: undefined,
@@ -14218,19 +14222,63 @@ describe("AgentRuntime tool loop", () => {
     );
 
     await expect(runtime.executeTurn("original task with tools")).rejects.toThrow();
-    const result = await runtime.executeTurn("continue from where it stopped", undefined, {
-      inputSource: "model_retry",
-      inputVisibility: "model-only",
-      skipUserPromptSubmitHooks: true,
-    });
+    const result = await runtime.retryInterruptedRequest();
 
     expect(result.response).toBe("resumed after tool");
     expect(modelCallCount).toBe(3);
-    const continuationText = providerMessagesToText(continuationMessages);
-    expect(continuationText).toContain("tool-result-preserved");
-    expect(continuationText).toContain("continue from where it stopped");
-    const originalTaskOccurrences = continuationText.split("original task with tools").length - 1;
+    // 原样重发：重试请求与失败请求逐条一致，没有新增用户输入/续跑提示。
+    expect(providerMessagesToText(retryMessages)).toBe(providerMessagesToText(failedRequestMessages));
+    const retryText = providerMessagesToText(retryMessages);
+    expect(retryText).toContain("tool-result-preserved");
+    expect(retryText).not.toContain("continue from where it stopped");
+    const originalTaskOccurrences = retryText.split("original task with tools").length - 1;
     expect(originalTaskOccurrences).toBe(1);
+  });
+
+  it("repeated retries resend the identical request without accumulating output style reminders", async () => {
+    const sessionId = createSessionId("runtime-retry-output-style-dedupe");
+    const eventStore = createTestSessionEventStore();
+    const requests: any[][] = [];
+    let modelCallCount = 0;
+    const runtime = createTestAgentRuntime(
+      sessionId,
+      {
+        mode: "build",
+        outputStyle: {
+          name: "Learning",
+          prompt: "Explain tradeoffs while solving the task.",
+        },
+        workingDirectory: "/tmp/zcode-retry-output-style",
+      },
+      {
+        eventStore,
+        modelFactory: createTestModelFactory({
+          async generateText(request: any) {
+            modelCallCount++;
+            requests.push(withoutAgentListingMessages(request.messages));
+            if (modelCallCount <= 2) throw new Error("network down before output");
+            return {
+              finishReason: "stop",
+              providerMetadata: undefined,
+              text: "retried",
+              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            };
+          },
+        } as never),
+      },
+    );
+
+    await expect(runtime.executeTurn("styled task")).rejects.toThrow();
+    await expect(runtime.retryInterruptedRequest()).rejects.toThrow();
+    const result = await runtime.retryInterruptedRequest();
+
+    expect(result.response).toBe("retried");
+    expect(modelCallCount).toBe(3);
+    const signatures = requests.map((messages) => providerMessagesToText(messages));
+    // 连续重试仍然是同一份请求：没有新增用户文本，也没有第二份 output_style。
+    expect(signatures[1]).toBe(signatures[0]);
+    expect(signatures[2]).toBe(signatures[0]);
+    expect(signatures[2]!.match(/Learning output style is active/g)).toHaveLength(1);
   });
 });
 

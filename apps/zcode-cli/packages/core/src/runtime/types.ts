@@ -549,6 +549,16 @@ export interface ExecuteTurnOptionsBase {
   workflowResultConsumed?: boolean;
   recordedInputMessageId?: MessageId;
   skipInputRecord?: boolean;
+  /**
+   * 不新增用户消息的执行轮（错误态重试等）中，assistant/tool 行持久化时使用的 parent 锚点。
+   * 默认等于 TurnStarted.messageId；重发需要指向失败轮的真实触发消息，避免 parentID 悬空。
+   */
+  assistantParentMessageId?: MessageId;
+  /**
+   * 原样重发已提交请求：抑制会改变请求尾部的非幂等 per-turn 注入（如 output_style
+   * 每轮重复公告），让重试请求与失败请求逐条一致，保住前缀缓存与消息块顺序。
+   */
+  reuseCommittedRequest?: boolean;
   skipUserPromptSubmitHooks?: boolean;
   targetId?: string;
   /** 仅当前 turn 对 provider 隐藏的工具；不修改 session runtime 的持久工具面。 */
@@ -560,6 +570,16 @@ export interface ExecuteTurnOptionsBase {
 
 export type ExecuteTurnOptions = ExecuteTurnOptionsBase &
   import("@zcode/contracts").TurnBackgroundAttribution;
+
+/**
+ * 错误态重试：在当前 canonical 历史上原样重发上一模型请求。
+ * 不新增任何用户消息（含 model-only 合成输入），不 rewind、不重放用户输入。
+ */
+export interface RetryInterruptedRequestOptions {
+  abortSignal?: AbortSignal;
+  inputId?: string;
+  traceContext?: TraceContext;
+}
 
 /**
  * Core prompt admission 的调用参数。Bootstrap 只提供输入事实和期望投递语义，

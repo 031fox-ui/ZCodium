@@ -414,8 +414,8 @@ export interface ZCodeApp {
   clearTarget(): Promise<boolean>;
   continueActiveTarget(options?: SubmitPromptOptions): Promise<TurnResult | null>;
   /**
-   * 错误态重试：在当前 canonical 消息历史上重新发起模型请求。
-   * 不 rewind、不重发用户输入、不生成可见 user row；内部续跑指令以 model-only 方式进入模型历史。
+   * 错误态重试：在当前 canonical 消息历史上原样重发上一模型请求。
+   * 不 rewind、不重发用户输入，也不新增任何用户消息（可见或 model-only 都不写）。
    */
   retryInterruptedRequest?(options?: SubmitPromptOptions): Promise<void>;
   recordInputHistory(

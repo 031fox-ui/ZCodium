@@ -115,6 +115,8 @@ export interface RegularTurnLoopState {
   /** 当前 query 已成功写入 provider 可见持久历史的 assistant/compact 产物数量。 */
   historyRoundCount: number;
   completedRealToolResultBatch: boolean;
+  /** 原样重发已提交请求：抑制会改变请求尾部的非幂等 per-turn 注入（如 output_style 重复公告）。 */
+  reuseCommittedRequest: boolean;
   reactiveCompactAttemptedInCurrentModelStep: boolean;
   repeatedToolCallSignature?: string;
   repeatedToolCallStreakCount: number;

@@ -37,8 +37,8 @@ describe("runtime request reminders", () => {
     });
   });
 
-  it("maps model retry continuation to target continuation like goal continuation", () => {
-    // 错误态重试的续跑指令是“继续”语义，和 /goal 自动续跑同源，不能落成 rewind_notice。
+  it("maps legacy model retry messages to target continuation like goal continuation", () => {
+    // 旧版重试写入的 model_retry 消息冷恢复时仍需保持 target_continuation 语义，不能落成 rewind_notice。
     expect(runtimeMetadataForSyntheticUserMessageSource("model_retry")).toEqual({
       source: "target_continuation",
     });

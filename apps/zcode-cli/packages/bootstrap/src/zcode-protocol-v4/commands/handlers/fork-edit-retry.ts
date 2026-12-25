@@ -349,8 +349,8 @@ async function retryTurn(
 
 /**
  * retryLastTurn：输入框错误态重试。它继续当前请求，而不是重发用户消息：
- * 只校验最新 turn failed，然后以 model-only 内部续跑指令在当前 canonical 历史上重新发起模型请求。
- * 不 rewind、不追加可见 user row，因此已完成工具结果和中间进度不会丢。
+ * 只校验最新 turn failed，然后由 app 在当前 canonical 历史上原样重发模型请求。
+ * 不 rewind、不新增任何用户消息（含 model-only 合成输入），因此已完成工具结果和中间进度不会丢。
  */
 async function retryLastTurn(
   host: V4CommandCoreHost,

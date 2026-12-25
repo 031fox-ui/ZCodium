@@ -45,7 +45,7 @@ import {
   runtimeMetadataForSyntheticUserMessageSource,
 } from "../helpers/index.js";
 import type { ActiveTurnSteeringState, ExecuteTurnOptions, TurnResult } from "../types.js";
-import type { ActiveTurnStartReservation } from "../types.js";
+import type { ActiveTurnStartReservation, RetryInterruptedRequestOptions } from "../types.js";
 import type { AgentRuntimeInternal } from "../internal.js";
 import { createRuntimeCommandId } from "../command-queue.js";
 import type { PromptRuntimeCommand } from "../command-queue.js";
@@ -485,6 +485,11 @@ export async function executeTurnCommand(
         options?.skipInputRecord === true
           ? (options.recordedInputMessageId ?? createMessageId())
           : createMessageId();
+      // 零新增消息的重发轮（错误态重试）没有新的 user 实体可挂靠；assistant/tool 行
+      // 必须沿用失败轮的触发消息作为 parent，否则 checkpoint、ReplyToChannel 与 fork
+      // 归属都会找不到真实用户输入。TurnStarted.messageId 仍用上面的新 id，保证重试轮
+      // 有自己的 product turn 身份，不与原轮撞 entity。
+      const assistantParentMessageId = options?.assistantParentMessageId ?? userMessageId;
       // 附件展示元信息随 TurnStarted 下发（v4 投影 → userInput row.attachments）。
       // workspace checkpoint 挂在 user messageId 上；先生成 id 再发 TurnStarted，
       // v4 投影才能用 turn rowId 找回该轮文件 checkpoint，避免摘要有计数但展开查空。
@@ -815,7 +820,8 @@ export async function executeTurnCommand(
           backgroundSubagentResultConsumed: options?.backgroundSubagentResultConsumed === true,
           workflowResultConsumed: options?.workflowResultConsumed === true,
           completedRealToolResultBatch: false,
-          currentUserMessageId: userMessageId,
+          reuseCommittedRequest: options?.reuseCommittedRequest === true,
+          currentUserMessageId: assistantParentMessageId,
           events,
           input,
           ...(options?.inputId ? { inputId: options.inputId } : {}),
@@ -862,7 +868,7 @@ export async function executeTurnCommand(
           turnMachine,
           turnOutputStyle: admittedOutputStyle,
           turnTraceContext,
-          userMessageId,
+          userMessageId: assistantParentMessageId,
         };
 
         openGoalStateChangeReminderDeferral(activeTurn);
@@ -1170,4 +1176,54 @@ function injectReferencedSessionContextReminderIntoMessageHistory(
   const reminderBody = buildReferencedSessionContextReminderBody(input);
   if (!reminderBody) return;
   this.messageHistory.addAttachment("referenced_session_context", reminderBody);
+}
+
+/**
+ * 错误态重试：在当前 canonical 消息历史上原样重发上一模型请求。
+ *
+ * 与自动 stream recovery 的语义一致——不发任何新的用户消息（可见或隐藏都不写），
+ * 只把失败前已经提交的 user / assistant / tool 历史重新交给模型。重试轮用
+ * model-only 的 TurnStarted 把投影从 error 拉回 running，但不产生 userInput 行；
+ * TurnStarted.messageId 是新 id（独立重试轮身份），assistant/tool 行的 parent 锚点
+ * 则指回失败轮的真实触发消息，避免 parentID 悬空破坏 checkpoint / fork / 回复通道。
+ */
+export async function retryInterruptedRequest(
+  this: AgentRuntimeInternal,
+  options?: RetryInterruptedRequestOptions,
+): Promise<TurnResult> {
+  const assistantParentMessageId = await resolveInterruptedTurnParentMessageId(this);
+  return this.executeTurn("", undefined, {
+    abortSignal: options?.abortSignal,
+    inputId: options?.inputId,
+    traceContext: options?.traceContext,
+    skipInputRecord: true,
+    assistantParentMessageId,
+    reuseCommittedRequest: true,
+    inputVisibility: "model-only",
+    inputSource: "model_retry",
+    skipUserPromptSubmitHooks: true,
+  });
+}
+
+/**
+ * 失败轮 assistant 已落 store、但不在 canonical 内存历史里；它的 parentID 就是该轮的
+ * 触发消息（真实用户输入或 model-only 唤醒消息）。连续重试时始终能解析回同一触发消息。
+ * store 不可用或读取失败时返回 undefined，由 executeTurn 退化为新 id；这只影响
+ * parent 归属，不影响请求内容。
+ */
+async function resolveInterruptedTurnParentMessageId(
+  runtime: AgentRuntimeInternal,
+): Promise<MessageId | undefined> {
+  if (!runtime.sessionStore) return undefined;
+  try {
+    const messages = await runtime.sessionStore.messages({ sessionID: runtime.sessionId });
+    for (let index = messages.length - 1; index >= 0; index -= 1) {
+      const info = messages[index]!.info;
+      if (info.role === "assistant") return info.parentID;
+      if (info.role === "user") return info.id;
+    }
+  } catch {
+    // 读取失败不阻断重试；请求历史来自 canonical 内存历史，与 store 读取无关。
+  }
+  return undefined;
 }

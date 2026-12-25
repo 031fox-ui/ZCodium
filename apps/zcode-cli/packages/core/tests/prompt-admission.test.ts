@@ -489,7 +489,7 @@ it("renders a human guide through real admission and keeps the ongoing turn", as
   });
 });
 
-it("continues a failed request with the current history instead of replaying user input", async () => {
+it("retries a failed request by resending the same history without any new user message", async () => {
   const requests: Array<{ messages: Array<{ role: string; content: unknown }> }> = [];
   const runtime = createRuntime("retry-interrupted-request", async (request) => {
     requests.push(request as { messages: Array<{ role: string; content: unknown }> });
@@ -502,21 +502,14 @@ it("continues a failed request with the current history instead of replaying use
   });
 
   await expect(runtime.executeTurn("original task")).rejects.toThrow();
-  const result = await runtime.executeTurn("continue from where it stopped", undefined, {
-    inputSource: "model_retry",
-    inputVisibility: "model-only",
-    skipUserPromptSubmitHooks: true,
-  });
+  const result = await runtime.retryInterruptedRequest();
 
   expect(result.response).toBe("resumed");
   expect(requests).toHaveLength(2);
-  const userTexts = requests[1]!.messages
-    .filter((message) => message.role === "user")
-    .map((message) =>
-      typeof message.content === "string"
-        ? message.content
-        : JSON.stringify(message.content),
-    )
-    .filter((text) => text.includes("original task"));
-  expect(userTexts).toHaveLength(1);
+  const requestSignature = (request: (typeof requests)[number]) =>
+    request.messages.map((message) => `${message.role}:${JSON.stringify(message.content)}`);
+  // 原样重发：第二次请求与第一次逐条一致，没有续跑提示、没有重复用户文本。
+  expect(requestSignature(requests[1]!)).toEqual(requestSignature(requests[0]!));
+  const retryText = JSON.stringify(requests[1]!.messages);
+  expect(retryText.split("original task").length - 1).toBe(1);
 });

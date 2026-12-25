@@ -57,9 +57,6 @@ interface CreateInputFacadeDeps {
   traceContext: TraceContext;
 }
 
-export const RETRY_INTERRUPTED_REQUEST_PROMPT =
-  "The previous model request was interrupted. Continue the task directly from the current conversation state — no apology, no recap, and do not repeat completed work.";
-
 export function createInputFacade(deps: CreateInputFacadeDeps): InputFacade {
   const preparePromptBoundary = async (options?: SubmitPromptOptions): Promise<void> => {
     await deps.prepareUserExecutionBoundary(options);
@@ -189,14 +186,11 @@ export function createInputFacade(deps: CreateInputFacadeDeps): InputFacade {
     },
     retryInterruptedRequest: async (options) => {
       await preparePromptBoundary(options);
-      // 错误态重试不是用户重新提问：续跑轮用 model-only 合成输入承载内部续跑指令，
-      // 不产生可见 user row；不 rewind，也不重放/展示上一条用户消息。
-      const completion = deps.runtime.executeTurn(RETRY_INTERRUPTED_REQUEST_PROMPT, undefined, {
+      // 错误态重试 = 在当前 canonical 历史上原样重发模型请求：不新增任何用户消息
+      // （可见或 model-only 都不写），不 rewind，也不重放上一条用户输入。
+      const completion = deps.runtime.retryInterruptedRequest({
         abortSignal: options?.abortSignal,
-        inputSource: "model_retry",
         inputId: options?.inputId,
-        inputVisibility: "model-only",
-        skipUserPromptSubmitHooks: true,
         traceContext: options?.traceContext ?? deps.traceContext,
       });
       void completion.catch((error: unknown) => {
