@@ -30,6 +30,9 @@ metadata and pane lifecycle respectively.
 - Multi-image groups expose fixed `ArrowLeft` and `ArrowRight` controls centered
   vertically against the viewport. Keyboard arrows perform the same navigation.
 - Changing images resets zoom and translation.
+- Clicking any non-media area of the dialog closes the preview directly. Clicking
+  the image or video itself, its action/navigation/zoom controls, or finishing a
+  drag/pinch gesture does not dismiss it.
 - Closing the dialog returns focus to the thumbnail that opened it.
 - Circular download and close buttons stay in the top-right safe area. Windows
   positions the action row below the native `titleBarOverlay` caption area.
@@ -74,3 +77,4 @@ metadata and pane lifecycle respectively.
 | SIP-004 | Any image                         | Download                  | Active image is saved through the current platform path     |
 | SIP-005 | Navigated/zoomed image            | Change image              | Zoom and translation reset to 100%/center                   |
 | SIP-006 | Windows or Linux desktop preview  | Open preview              | Download/close stay outside native or self-drawn controls   |
+| SIP-007 | Image preview open                | Click non-image area      | Preview closes; image, controls, and drag/pinch do not close |
