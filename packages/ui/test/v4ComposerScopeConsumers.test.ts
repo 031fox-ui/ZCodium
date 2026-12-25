@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { createElement, useEffect, type ComponentProps, type ReactNode } from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createEditor } from "lexical";
 import type { ChatPromptEditor } from "@/prompt-editor/ChatPromptEditor.js";
@@ -359,5 +359,207 @@ describe("ZUP05 实际 Composer 项目 scope 消费者", () => {
       }),
     );
     expect(view.container.querySelector('[data-testid="v4-composer-retry"]')).toBeNull();
+  });
+});
+
+function loadedSnapshot(sessionId = "s1"): NonNullable<ConversationComposerProps["snapshot"]> {
+  return {
+    protocolVersion: 1,
+    sessionId,
+    logEpoch: "epoch-1",
+    seq: 1,
+    revision: 2,
+    control: {
+      phase: "completedSuccess",
+      sessionEnded: true,
+      canStop: false,
+      stopState: "idle",
+      stopTargetKind: "unknown",
+      activeWorks: [],
+      lastError: null,
+      apiRetry: null,
+      turnPaused: false,
+    },
+    availability: {},
+    inputRouting: { mode: "startNow" },
+    meta: { title: "", titleSource: "default" },
+    config: {
+      provider: "p",
+      model: "m",
+      thought: "",
+      thoughtLevels: [],
+      followupMode: "queue",
+      mode: "build",
+    },
+    modelTransition: null,
+    usage: { contextWindow: null, cumulative: {} },
+    queue: { items: [], autoDrain: true },
+    pendingInteractions: [],
+    pendingCommands: [],
+    backgroundWorks: [],
+    subagents: { revision: 0, childSessionIds: [], running: [], endedTotal: 0 },
+    goal: null,
+    plan: null,
+    workspaceHookAdmission: null,
+    rows: { window: [], totalCount: 0, firstRowId: null },
+  } as unknown as NonNullable<ConversationComposerProps["snapshot"]>;
+}
+
+function loadingComposerProps(
+  overrides: Partial<ConversationComposerProps> = {},
+): ConversationComposerProps {
+  return {
+    ...props(),
+    sessionId: "s1",
+    draftMode: false,
+    composerDraft: { text: "", mode: "build", updatedAt: 0 },
+    disabled: true,
+    editingDisabled: false,
+    submissionReady: false,
+    sessionSendGate: "loading",
+    ...overrides,
+  };
+}
+
+describe("会话加载中的待发送队列", () => {
+  it("加载中提交进入待发送，会话就绪后自动发送一次", async () => {
+    let accepted!: (value: "sent") => void;
+    const send = vi.fn(
+      () =>
+        new Promise<"sent">((resolve) => {
+          accepted = resolve;
+        }),
+    );
+    const view = render(
+      createElement(ConversationComposer, loadingComposerProps({ onSendText: send })),
+    );
+    flushFrames();
+    await act(async () => {
+      h.text = "加载中提前发送";
+      h.editor!.onChange?.("加载中提前发送");
+    });
+    expect(h.editor!.submitDisabled).toBe(false);
+
+    await act(async () => {
+      h.editor!.onSubmit?.("加载中提前发送");
+      await Promise.resolve();
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(h.editor!.submitting).toBe(true);
+    expect(h.text).toBe("加载中提前发送");
+
+    view.rerender(
+      createElement(
+        ConversationComposer,
+        loadingComposerProps({
+          snapshot: loadedSnapshot(),
+          disabled: false,
+          submissionReady: true,
+          sessionSendGate: "ready",
+          onSendText: send,
+        }),
+      ),
+    );
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenCalledWith(
+      "加载中提前发送\n\nCONTEXT",
+      expect.objectContaining({ submittedDraftText: "加载中提前发送" }),
+    );
+    await act(async () => accepted("sent"));
+    await waitFor(() => expect(h.text).toBe(""));
+    expect(h.editor!.submitting).toBe(false);
+  });
+
+  it("等待期间切换会话会取消待发送，不把旧意图发给新会话", async () => {
+    const send = vi.fn(async () => "sent" as const);
+    const view = render(
+      createElement(ConversationComposer, loadingComposerProps({ onSendText: send })),
+    );
+    flushFrames();
+    await act(async () => {
+      h.text = "旧会话待发送";
+      h.editor!.onChange?.("旧会话待发送");
+      h.editor!.onSubmit?.("旧会话待发送");
+      await Promise.resolve();
+    });
+    expect(h.editor!.submitting).toBe(true);
+
+    view.rerender(
+      createElement(
+        ConversationComposer,
+        loadingComposerProps({
+          sessionId: "s2",
+          snapshot: loadedSnapshot("s2"),
+          disabled: false,
+          submissionReady: true,
+          sessionSendGate: "ready",
+          onSendText: send,
+        }),
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(h.editor!.submitting).toBe(false);
+  });
+
+  it("加载失败或阻塞时取消待发送并保留草稿", async () => {
+    const send = vi.fn(async () => "sent" as const);
+    const view = render(
+      createElement(ConversationComposer, loadingComposerProps({ onSendText: send })),
+    );
+    flushFrames();
+    await act(async () => {
+      h.text = "失败后保留";
+      h.editor!.onChange?.("失败后保留");
+      h.editor!.onSubmit?.("失败后保留");
+      await Promise.resolve();
+    });
+    expect(h.editor!.submitting).toBe(true);
+
+    view.rerender(
+      createElement(
+        ConversationComposer,
+        loadingComposerProps({
+          snapshot: loadedSnapshot(),
+          disabled: false,
+          submissionReady: true,
+          sessionSendGate: "blocked",
+          onSendText: send,
+        }),
+      ),
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(h.editor!.submitting).toBe(false);
+    expect(h.text).toBe("失败后保留");
+  });
+
+  it("其他硬阻塞期间即使加载门禁存在也不会排队", async () => {
+    const send = vi.fn(async () => "sent" as const);
+    render(
+      createElement(
+        ConversationComposer,
+        loadingComposerProps({
+          editingDisabled: true,
+          onSendText: send,
+        }),
+      ),
+    );
+    flushFrames();
+    await act(async () => {
+      h.text = "不可编辑";
+      h.editor!.onChange?.("不可编辑");
+    });
+    expect(h.editor!.submitDisabled).toBe(true);
+    await act(async () => {
+      h.editor!.onSubmit?.("不可编辑");
+      await Promise.resolve();
+    });
+    expect(send).not.toHaveBeenCalled();
+    expect(h.editor!.submitting).toBe(false);
   });
 });

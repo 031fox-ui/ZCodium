@@ -85,6 +85,7 @@ const h = vi.hoisted(() => {
     attachmentPut,
     services,
     control,
+    projectionStatus: "live" as "connecting" | "live" | "error" | "closed",
     snapshot: null as ConversationSnapshot | null,
     composer: null as ConversationComposerProps | null,
     timeline: null as ConversationTimelineProps | null,
@@ -100,7 +101,7 @@ vi.mock("@/v4/V4ConversationContext.js", () => ({
 }));
 vi.mock("@/v4/useConversationProjection.js", () => ({
   useConversationProjection: () => ({
-    status: "live",
+    status: h.projectionStatus,
     snapshot: h.snapshot,
     subscriptionId: "sub",
     loadingOlder: false,
@@ -250,6 +251,7 @@ function pane(
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  h.projectionStatus = "live";
   h.snapshot = snapshot();
   h.mounts = 0;
 });
@@ -379,5 +381,51 @@ describe("ZUP08/11 SessionPane 的实际消费者", () => {
     view.rerender(pane({ ...presentation, presentation: "floating" }, { focused: false }));
     expect(h.timeline!.onComposerDockHeightChange).toBeUndefined();
     expect(h.timeline!.onLatestTurnSummaryChange).toBeUndefined();
+  });
+
+  it("会话加载门禁随投影状态切换 loading/blocked/ready", () => {
+    const presentation: ConversationPanePresentationValue = {
+      presentation: "docked",
+      reportFloatingStatus: vi.fn(),
+      reportComposerDockHeight: vi.fn(),
+    };
+    h.projectionStatus = "connecting";
+    h.snapshot = null;
+    const view = render(pane(presentation));
+    expect(h.composer!.sessionSendGate).toBe("loading");
+    expect(h.composer!.editingDisabled).toBe(false);
+    expect(h.composer!.disabled).toBe(true);
+
+    h.projectionStatus = "live";
+    h.snapshot = {
+      ...snapshot(),
+      runtimeInitialization: { status: "initializing", attemptId: "attempt-1" },
+    };
+    view.rerender(pane(presentation));
+    expect(h.composer!.sessionSendGate).toBe("loading");
+    expect(h.composer!.submissionReady).toBe(false);
+
+    h.snapshot = {
+      ...snapshot(),
+      runtimeInitialization: {
+        status: "failed",
+        attemptId: "attempt-1",
+        reasonCode: "fault.runtime.init",
+        message: "failed",
+      },
+    };
+    view.rerender(pane(presentation));
+    expect(h.composer!.sessionSendGate).toBe("blocked");
+
+    h.projectionStatus = "error";
+    h.snapshot = null;
+    view.rerender(pane(presentation));
+    expect(h.composer!.sessionSendGate).toBe("blocked");
+
+    h.projectionStatus = "live";
+    h.snapshot = snapshot();
+    view.rerender(pane(presentation));
+    expect(h.composer!.sessionSendGate).toBe("ready");
+    expect(h.composer!.disabled).toBe(false);
   });
 });

@@ -4416,6 +4416,20 @@ export function SessionPane({
   // 不能把 connecting 塞进 editingDisabled，否则用户连字都打不了。
   const composerEditingDisabled =
     draftRuntimeRebuilding || queueEditActiveForCurrentComposer || quotaBanner.state.blocksSubmit;
+  const composerSessionSendGate: "ready" | "loading" | "blocked" = readOnly
+    ? "blocked"
+    : sessionId === null
+      ? "ready"
+      : state.status === "error" ||
+          (state.status === "closed" && lease?.sessionId === sessionId) ||
+          (snapshot?.sessionId === sessionId && snapshot.runtimeInitialization?.status === "failed")
+        ? "blocked"
+        : connecting ||
+            snapshot?.sessionId !== sessionId ||
+            (snapshot?.sessionId === sessionId &&
+              snapshot.runtimeInitialization?.status === "initializing")
+          ? "loading"
+          : "ready";
   const composerNode = readOnly ? null : (
     <ConversationComposer
       key="conversation-composer"
@@ -4446,6 +4460,7 @@ export function SessionPane({
       autoFocusEnabled={focused}
       disabled={connecting || composerEditingDisabled}
       editingDisabled={composerEditingDisabled}
+      sessionSendGate={composerSessionSendGate}
       isWebRemoteControl={compactForRemoteControl}
       workspacePath={workspacePath}
       workspaceIdentity={workspaceIdentity}

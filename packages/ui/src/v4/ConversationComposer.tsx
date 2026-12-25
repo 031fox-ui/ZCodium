@@ -413,6 +413,11 @@ export interface ConversationComposerProps {
    */
   editingDisabled?: boolean;
   /**
+   * 宿主侧会话加载门禁：`loading` 时允许把一次发送暂存并在就绪后自动提交，
+   * `blocked` 时取消暂存，`ready` 沿用常规 disabled/submissionReady 门禁。
+   */
+  sessionSendGate?: "ready" | "loading" | "blocked";
+  /**
    * 是否在新建任务 / 切换会话 / 挂载后自动把光标聚焦到输入框（默认开）。
    * 竖切多 pane 时由宿主传入 SessionPane.focused，仅焦点 pane 聚焦、后台 pane 不抢焦点。
    */
@@ -534,6 +539,7 @@ function ConversationComposerImpl({
   blockingRequestId = null,
   disabled = false,
   editingDisabled = disabled,
+  sessionSendGate = "ready",
   autoFocusEnabled = true,
   workspacePath,
   workspaceIdentity,
@@ -584,9 +590,11 @@ function ConversationComposerImpl({
     sessionId ??
     (rootDraftScopeKey ? `${V4_DRAFT_SCOPE_ROOT}:${rootDraftScopeKey}` : V4_DRAFT_SCOPE_ROOT);
   const workspaceKey = workspaceIdentity?.trim() || workspacePath;
-  const configPickerScopeKey = `${workspaceKey}\0${draftScopeId}`;
+  const composerScopeKey = `${workspaceKey}\0${draftScopeId}`;
+  const configPickerScopeKey = composerScopeKey;
   const [text, setText] = useState("");
   const [pending, setPending] = useState(false);
+  const [queuedSendScope, setQueuedSendScope] = useState<string | null>(null);
   const [retryPending, setRetryPending] = useState(false);
   const [configPickerState, setConfigPickerState] = useState<{
     scopeKey: string;
@@ -606,6 +614,7 @@ function ConversationComposerImpl({
   }
   const activeConfigPicker =
     configPickerState.scopeKey === configPickerScopeKey ? configPickerState.activePicker : null;
+  const waitingForSession = queuedSendScope === composerScopeKey;
   const handleConfigPickerOpenChange = useCallback(
     (picker: V4ComposerConfigPicker, open: boolean) => {
       // composer 内容为导航 rail 恢复 pointer-events 后，三个 Radix modal
@@ -632,8 +641,25 @@ function ConversationComposerImpl({
   const textRef = useRef("");
   const contentRevisionRef = useRef(0);
   const pendingRef = useRef(false);
+  const queuedSendRef = useRef<{
+    scopeKey: string;
+    args: [
+      heldQueueDisposition?: "clearQueueAndSend" | "keepQueueAndSend",
+      expectedHeldQueueItemIds?: readonly string[],
+      requestedDelivery?: "startNow" | "queue" | "guide",
+    ];
+  } | null>(null);
   const snapshotRef = useRef(snapshot);
   snapshotRef.current = snapshot;
+  const clearQueuedSend = useCallback(() => {
+    queuedSendRef.current = null;
+    setQueuedSendScope(null);
+  }, []);
+  useEffect(() => {
+    if (queuedSendScope !== null && queuedSendScope !== composerScopeKey) {
+      clearQueuedSend();
+    }
+  }, [clearQueuedSend, composerScopeKey, queuedSendScope]);
   // 这条线断过一次：composer 原本读一个平行的 sharedContextImport prop，而 SessionPane 从没
   // 传过它（全仓 `sharedContextImport=` 零命中），于是首条消息永远不带 sharedContextRefs。
   // 现在从必然拿到的 snapshot 推导，理由与边界见 resolveAttachableShareContext。
@@ -1194,21 +1220,37 @@ function ConversationComposerImpl({
   useEffect(() => {
     onDraftStateChange?.({
       hasContent: hasComposerDraftContent,
-      busy: pending,
+      busy: pending || waitingForSession,
     });
-  }, [hasComposerDraftContent, onDraftStateChange, pending]);
+  }, [hasComposerDraftContent, onDraftStateChange, pending, waitingForSession]);
   // choice 保留正常发送按钮；提交后由 SessionPane 按 slash 语义决定是否弹确认框。
   // V4 重构时把 guide 当成“不可提交”状态，导致按钮和 Enter 同时失效；
   // guide 是 CLI 已授权的 busy 输入路由，是否最终 steer 或回退 queue 由命令层裁决。
   const routingAllowsSend = draftMode || (snapshot !== null && mode !== "reject");
   const attachmentsReady = !attachmentsApi.hasUnreadyAttachments;
-  const canSend =
-    !disabled &&
+  const canQueueSendWhileLoading =
+    sessionSendGate === "loading" &&
+    !editingDisabled &&
     !pending &&
+    !waitingForSession &&
     hasDraftToSubmit &&
-    routingAllowsSend &&
     attachmentsReady &&
-    submissionReady;
+    (snapshot === null || mode !== "reject");
+  const canSend =
+    canQueueSendWhileLoading ||
+    (!disabled &&
+      !pending &&
+      !waitingForSession &&
+      hasDraftToSubmit &&
+      routingAllowsSend &&
+      attachmentsReady &&
+      submissionReady);
+  const editorSubmitDisabled =
+    pending ||
+    waitingForSession ||
+    editingDisabled ||
+    !attachmentsReady ||
+    (!canQueueSendWhileLoading && (!routingAllowsSend || !submissionReady));
   // 旧 UI 状态机：streaming + 空草稿 → Stop；有草稿 → 发送键（入队）。
   const showStopControl = canStop && !hasDraftToSubmit;
   const turnPaused = Boolean(snapshot?.control.turnPaused);
@@ -1258,19 +1300,35 @@ function ConversationComposerImpl({
       let cleanupRevision = contentRevisionRef.current;
       const submission = createSubmissionFromComposer?.() ?? null;
       const submittedAttachmentIds = attachmentsApi.attachments.map((item) => item.id);
+      const hasSubmissionContent =
+        Boolean(trimmed) ||
+        hasPendingAttachments ||
+        hasPendingCodeCommentContexts ||
+        hasPendingWebElementContexts ||
+        hasPendingPptxElementReferences ||
+        hasPendingConversationSelections ||
+        Boolean(submittedShareContext);
       if (
-        (!trimmed &&
-          !hasPendingAttachments &&
-          !hasPendingCodeCommentContexts &&
-          !hasPendingWebElementContexts &&
-          !hasPendingPptxElementReferences &&
-          !hasPendingConversationSelections &&
-          !submittedShareContext) ||
+        !hasSubmissionContent ||
         pendingRef.current ||
-        !submissionReady ||
-        (createSubmissionFromComposer !== undefined && submission === null) ||
+        queuedSendRef.current?.scopeKey === composerScopeKey ||
         attachmentsApi.hasUnreadyAttachments
       ) {
+        return;
+      }
+      if (
+        sessionSendGate === "loading" &&
+        !editingDisabled &&
+        (snapshotRef.current === null || mode !== "reject")
+      ) {
+        queuedSendRef.current = {
+          scopeKey: composerScopeKey,
+          args: [heldQueueDisposition, expectedHeldQueueItemIds, requestedDelivery],
+        };
+        setQueuedSendScope(composerScopeKey);
+        return;
+      }
+      if (!submissionReady || (createSubmissionFromComposer !== undefined && submission === null)) {
         return;
       }
       pendingRef.current = true;
@@ -1470,9 +1528,13 @@ function ConversationComposerImpl({
     },
     [
       attachmentsApi,
+      composerScopeKey,
       conversationSelectionReferences,
       draftConfig,
       createSubmissionFromComposer,
+      editingDisabled,
+      mode,
+      sessionSendGate,
       submissionReady,
       getCodeCommentContexts,
       modelSelectionView,
@@ -1493,6 +1555,57 @@ function ConversationComposerImpl({
       workspacePath,
     ],
   );
+
+  useEffect(() => {
+    if (!waitingForSession) return;
+    if (
+      !hasDraftToSubmit ||
+      editingDisabled ||
+      (snapshot !== null && mode === "reject") ||
+      sessionSendGate === "blocked"
+    ) {
+      clearQueuedSend();
+      return;
+    }
+    if (sessionSendGate === "loading") return;
+    if (disabled || !routingAllowsSend) {
+      clearQueuedSend();
+      return;
+    }
+    if (
+      modelSelectionState.status === "error" ||
+      modelSelectionState.status === "unavailable" ||
+      (modelSelectionState.status === "ready" && !submissionReady)
+    ) {
+      clearQueuedSend();
+      return;
+    }
+    if (pending || !submissionReady || !attachmentsReady) return;
+    const queued = queuedSendRef.current;
+    if (!queued || queued.scopeKey !== composerScopeKey) {
+      clearQueuedSend();
+      return;
+    }
+    queuedSendRef.current = null;
+    setQueuedSendScope(null);
+    void submit(...queued.args);
+  }, [
+    attachmentsReady,
+    clearQueuedSend,
+    composerScopeKey,
+    disabled,
+    editingDisabled,
+    hasDraftToSubmit,
+    mode,
+    modelSelectionState.status,
+    pending,
+    routingAllowsSend,
+    sessionSendGate,
+    snapshot,
+    submissionReady,
+    submit,
+    waitingForSession,
+  ]);
 
   // Lexical onChange（首字符也稳定回传，见 LexicalChatInput.TextContentPlugin）。
   const handleEditorChange = useCallback(
@@ -2129,7 +2242,11 @@ function ConversationComposerImpl({
               aria-label={resolvedSendTooltipTitle}
               className="cursor-pointer gap-1 rounded-full bg-brand text-ui-base text-foreground-inverse hover:bg-brand/80"
             >
-              {pending ? <Spinner className="size-4" /> : <ArrowUpIcon className="size-4" />}
+              {pending || waitingForSession ? (
+                <Spinner className="size-4" />
+              ) : (
+                <ArrowUpIcon className="size-4" />
+              )}
               <span className="sr-only">{resolvedSendTooltipTitle}</span>
             </Button>
           </ControlHintTooltip>
@@ -2140,7 +2257,7 @@ function ConversationComposerImpl({
               type="button"
               variant="secondary"
               size="icon-md"
-              disabled={retryPending || pending}
+              disabled={retryPending || pending || waitingForSession}
               onClick={handleRetryClick}
               data-testid={TID_V4_COMPOSER_RETRY}
               aria-label={retryTooltipTitle}
@@ -2192,6 +2309,7 @@ function ConversationComposerImpl({
       showStopControl,
       stopTooltipTitle,
       turnPaused,
+      waitingForSession,
       workspaceIdentity,
       workspacePath,
     ],
@@ -2317,8 +2435,8 @@ function ConversationComposerImpl({
           placeholder={normalPlaceholder}
           disabled={editingDisabled || mode === "reject"}
           actionMenuDisabled={disabled || mode === "reject"}
-          submitting={pending}
-          submitDisabled={pending || !routingAllowsSend || !attachmentsReady || !submissionReady}
+          submitting={pending || waitingForSession}
+          submitDisabled={editorSubmitDisabled}
           allowSubmitWhenEmpty={
             // 发送按钮已把代码评论视为可发送上下文，但这里曾漏掉同一状态，
             // 导致空文本仅附代码评论时 Enter 被编辑器判为空，必须改点发送按钮。
