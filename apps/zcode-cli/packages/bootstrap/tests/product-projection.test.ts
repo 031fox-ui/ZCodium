@@ -7094,7 +7094,7 @@ describe("fork / modelChange marker", () => {
     expect(projection.getSnapshot().control.turnPaused).not.toBe(true);
   });
 
-  it("A/B：请求错误且无 assistantText 行时 resolveLatestRetryTarget 命中最近真实用户输入", () => {
+  it("A/B：请求错误且无 assistantText 行时 resolveLatestRetryTarget 只校验最新失败轮", () => {
     const log = new EventLog();
     log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
     log.push(
@@ -7114,11 +7114,40 @@ describe("fork / modelChange marker", () => {
     expect(resolution).toMatchObject({
       ok: true,
       action: "retryTurn",
-      messageId: "message-user-retry",
-      editTarget: {
-        transcriptMessageId: "message-user-retry",
-        intent: { kind: "sendText", text: "请重试我" },
+      row: { kind: "turnHeader", state: "failed", turnId: "message-user-retry" },
+    });
+    expect(resolution).not.toHaveProperty("editTarget");
+  });
+
+  it("A/B：model-only 续跑轮再次失败时 resolveLatestRetryTarget 仍可命中（不依赖真实用户行）", () => {
+    const log = new EventLog();
+    log.push(SessionEventType.SessionCreated, { mode: "default", contextWindow: 200_000 });
+    log.push(
+      SessionEventType.TurnStarted,
+      {
+        turnNumber: 2,
+        input: "",
+        messageId: "message-model-retry",
+        inputSource: "model_retry",
+        inputVisibility: "model-only",
       },
+      { turnId: "t2" },
+    );
+    log.push(
+      SessionEventType.TurnError,
+      { error: { type: "ProviderError", message: "boom again" }, turnPhase: "model" },
+      { turnId: "t2" },
+    );
+    const { projection } = runAll(log.events);
+    expect(
+      projection.getSnapshot().rows.window.some(
+        (row) => row.kind === "userInput" && row.origin === "realUser",
+      ),
+    ).toBe(false);
+    expect(projection.resolveLatestRetryTarget()).toMatchObject({
+      ok: true,
+      action: "retryTurn",
+      row: { kind: "turnHeader", state: "failed", turnId: "message-model-retry" },
     });
   });
 

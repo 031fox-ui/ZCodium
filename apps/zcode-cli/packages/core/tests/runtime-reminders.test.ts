@@ -37,6 +37,13 @@ describe("runtime request reminders", () => {
     });
   });
 
+  it("maps model retry continuation to target continuation like goal continuation", () => {
+    // 错误态重试的续跑指令是“继续”语义，和 /goal 自动续跑同源，不能落成 rewind_notice。
+    expect(runtimeMetadataForSyntheticUserMessageSource("model_retry")).toEqual({
+      source: "target_continuation",
+    });
+  });
+
   it("builds a one-time plan mode exit reminder", () => {
     const body = buildPlanModeExitReminderBody();
 

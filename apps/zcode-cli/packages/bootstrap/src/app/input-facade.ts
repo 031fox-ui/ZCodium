@@ -22,6 +22,7 @@ import type { CliDefaultSelection } from "./cli-default-selection.js";
 type InputFacade = Pick<
   ZCodeApp,
   | "continueActiveTarget"
+  | "retryInterruptedRequest"
   | "enqueueDeferredInput"
   | "recordInputHistory"
   | "editQueueItem"
@@ -55,6 +56,9 @@ interface CreateInputFacadeDeps {
   sessionId: SessionId;
   traceContext: TraceContext;
 }
+
+export const RETRY_INTERRUPTED_REQUEST_PROMPT =
+  "The previous model request was interrupted. Continue the task directly from the current conversation state — no apology, no recap, and do not repeat completed work.";
 
 export function createInputFacade(deps: CreateInputFacadeDeps): InputFacade {
   const preparePromptBoundary = async (options?: SubmitPromptOptions): Promise<void> => {
@@ -182,6 +186,28 @@ export function createInputFacade(deps: CreateInputFacadeDeps): InputFacade {
       } finally {
         unsubscribe?.();
       }
+    },
+    retryInterruptedRequest: async (options) => {
+      await preparePromptBoundary(options);
+      // 错误态重试不是用户重新提问：续跑轮用 model-only 合成输入承载内部续跑指令，
+      // 不产生可见 user row；不 rewind，也不重放/展示上一条用户消息。
+      const completion = deps.runtime.executeTurn(RETRY_INTERRUPTED_REQUEST_PROMPT, undefined, {
+        abortSignal: options?.abortSignal,
+        inputSource: "model_retry",
+        inputId: options?.inputId,
+        inputVisibility: "model-only",
+        skipUserPromptSubmitHooks: true,
+        traceContext: options?.traceContext ?? deps.traceContext,
+      });
+      void completion.catch((error: unknown) => {
+        deps.logger.warn("Retry interrupted request failed", {
+          ...traceContextToLogContext(options?.traceContext ?? deps.traceContext),
+          errorMessage: error instanceof Error ? error.message : String(error),
+          event: "turn.retry.failed",
+          module: "bootstrap",
+          status: "failed",
+        });
+      });
     },
     recordInputHistory: async (input, kind = "slash_command") => {
       const promptInput = normalizePromptInput(input);

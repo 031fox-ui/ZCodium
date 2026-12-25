@@ -14166,6 +14166,72 @@ describe("AgentRuntime tool loop", () => {
       eventTypes.indexOf(SessionEventType.ToolCallStarted),
     );
   });
+
+  it("retry continuation keeps committed tool results and user history without replaying input", async () => {
+    const sessionId = createSessionId("runtime-retry-continuation-keeps-tools");
+    const eventStore = createTestSessionEventStore();
+    const registry = createToolRegistry();
+    registry.register({
+      inputSchema: {},
+      metadata: {
+        concurrentSafe: true,
+        destructive: false,
+        name: "RetryProbeTool",
+        needsApproval: false,
+        readOnly: true,
+        riskLevel: "low",
+        sideEffectScope: "none",
+      },
+      handler: async () => "tool-result-preserved",
+    });
+    let modelCallCount = 0;
+    let continuationMessages: any[] = [];
+    const runtime = createTestAgentRuntime(
+      sessionId,
+      { mode: "yolo", workingDirectory: "/tmp/zcode-retry-continuation" },
+      {
+        eventStore,
+        toolRegistry: registry,
+        modelFactory: createTestModelFactory({
+          async generateText(request: any) {
+            modelCallCount++;
+            if (modelCallCount === 1) {
+              return {
+                finishReason: "tool-calls",
+                providerMetadata: undefined,
+                text: "",
+                toolCalls: [{ id: "retry-probe", name: "RetryProbeTool", input: {} }],
+                usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+              };
+            }
+            if (modelCallCount === 2) throw new Error("network down after tool");
+            continuationMessages = request.messages;
+            return {
+              finishReason: "stop",
+              providerMetadata: undefined,
+              text: "resumed after tool",
+              usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            };
+          },
+        } as never),
+      },
+    );
+
+    await expect(runtime.executeTurn("original task with tools")).rejects.toThrow();
+    const result = await runtime.executeTurn("continue from where it stopped", undefined, {
+      inputSource: "model_retry",
+      inputVisibility: "model-only",
+      skipUserPromptSubmitHooks: true,
+    });
+
+    expect(result.response).toBe("resumed after tool");
+    expect(modelCallCount).toBe(3);
+    const continuationText = providerMessagesToText(continuationMessages);
+    expect(continuationText).toContain("tool-result-preserved");
+    expect(continuationText).toContain("continue from where it stopped");
+    const originalTaskOccurrences = continuationText.split("original task with tools").length - 1;
+    expect(originalTaskOccurrences).toBe(1);
+  });
 });
 
 class RecordingArtifactStore implements ToolArtifactStorePort {

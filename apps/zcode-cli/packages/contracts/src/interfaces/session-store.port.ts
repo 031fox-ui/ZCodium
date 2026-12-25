@@ -56,6 +56,7 @@ export const SYNTHETIC_USER_MESSAGE_SOURCES = [
   "fork",
   "goal_state_change",
   "goal-continuation",
+  "model_retry",
   "plugin_reference",
   "bot_topic_context",
   "rewind",

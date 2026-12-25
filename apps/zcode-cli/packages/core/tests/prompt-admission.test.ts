@@ -488,3 +488,35 @@ it("renders a human guide through real admission and keeps the ongoing turn", as
       "<system-reminder>\nThe user sent a new message while you were working:\nshort B\n\nThis is how ZCode surfaces messages the user sends mid-turn — within the running turn, often alongside the next tool result, rather than as a separate conversation turn. Address the message above as you continue this turn.\n</system-reminder>",
   });
 });
+
+it("continues a failed request with the current history instead of replaying user input", async () => {
+  const requests: Array<{ messages: Array<{ role: string; content: unknown }> }> = [];
+  const runtime = createRuntime("retry-interrupted-request", async (request) => {
+    requests.push(request as { messages: Array<{ role: string; content: unknown }> });
+    if (requests.length === 1) throw new Error("network down");
+    return {
+      finishReason: "stop",
+      text: "resumed",
+      usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+    };
+  });
+
+  await expect(runtime.executeTurn("original task")).rejects.toThrow();
+  const result = await runtime.executeTurn("continue from where it stopped", undefined, {
+    inputSource: "model_retry",
+    inputVisibility: "model-only",
+    skipUserPromptSubmitHooks: true,
+  });
+
+  expect(result.response).toBe("resumed");
+  expect(requests).toHaveLength(2);
+  const userTexts = requests[1]!.messages
+    .filter((message) => message.role === "user")
+    .map((message) =>
+      typeof message.content === "string"
+        ? message.content
+        : JSON.stringify(message.content),
+    )
+    .filter((text) => text.includes("original task"));
+  expect(userTexts).toHaveLength(1);
+});

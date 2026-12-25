@@ -39,7 +39,7 @@
 ### 输入框暂停/继续与请求错误重试按钮（`sessionPauseButtonEnabled` / `composerRetryButtonEnabled`，默认 true）
 
 - 会话活跃时输入框右下角显示暂停按钮；暂停后变为继续。暂停在当前模型步骤（含工具调用）结束后、下一次模型请求前生效；暂停期间可输入提示词以 guide 插话并恢复，或不输入内容直接继续，会话不切轮。
-- 模型请求错误/中断（`control.phase === "error"` 或 `control.lastError` 且非运行中）时输入框右下角显示重试按钮；点击重发最近一轮真实用户输入，再失败可再次点击。
+- 模型请求错误/中断（`control.phase === "error"` 或 `control.lastError` 且非运行中）时输入框右下角显示重试按钮；点击后沿用当前对话历史继续模型请求，不回退或重发上一条用户消息，再失败可再次点击。
 - 行为与协议细节见 `composer-pause-retry.md`；关闭对应开关后不渲染按钮。
 
 ### 思考块流式自动展开（`autoExpandReasoningWhileStreaming`，默认 true）

@@ -135,7 +135,11 @@ export function runtimeMetadataForSyntheticUserMessageSource(
     return systemReminderRuntimeMetadata("selection_side_chat");
   }
   if (source === "bot_topic_context") return systemReminderRuntimeMetadata("bot_topic_context");
-  if (source === "goal-continuation") {
+  // model_retry 是错误态重试的内部续跑指令，语义与 /goal 自动续跑一致：
+  // 都是在一段已有历史上追加一条“继续”的 user-role 注入，而不是 rewind 通知。
+  // 复用 target_continuation（real_user 通道、isMeta=false），让它在 provider 请求里
+  // 作为普通用户消息呈现，而不是被误当成 rewind 历史连续性提示。
+  if (source === "goal-continuation" || source === "model_retry") {
     return systemReminderRuntimeMetadata("target_continuation");
   }
   return systemReminderRuntimeMetadata("rewind_notice");
